@@ -36,11 +36,13 @@ export default async function handler(req,res) {
       'Analiza la misión y elige de 1 a 2 especialistas que aporten trabajo sustancial. Devuelve ÚNICAMENTE JSON válido con esta forma: {"agents":["opportunity-hunter","money-growth"],"reason":"motivo breve"}. IDs permitidos: '+SPECIALISTS.join(", ")+'. No incluyas suprema. Misión: '+task,
       memoryContext,500);
     const plan=parsePlan(planner.answer);
-    const settled=await Promise.allSettled(plan.agents.map(async agent=>{
-      const delegated="MISIÓN DELEGADA POR SUPREMA. Objetivo principal: "+task+"\nTu responsabilidad: aporta tu análisis especializado, concreto y accionable. No repitas el trabajo de otros agentes. REGLA DE EVIDENCIA: no inventes empresas, clientes, entrevistas, registros, métricas, volúmenes, infraestructuras, presupuestos, fuentes ni hechos locales. Si la misión no aporta un dato, decláralo DESCONOCIDO o preséntalo explícitamente como HIPÓTESIS ILUSTRATIVA que requiere validación. Nunca atribuyas cifras a registros internos ni a declaraciones de terceros inexistentes. Separa HECHOS aportados en la misión, HIPÓTESIS y VALIDACIONES PENDIENTES.";
-      return await executeAgent(agent,delegated);
-    }));
-    const results=settled.map((item,i)=>item.status==="fulfilled"?item.value:{ok:false,agent:plan.agents[i],error:item.reason?.message||"Error desconocido"});
+    const results=[];
+    // Sequential specialist calls avoid concurrent bursts against free-provider RPM/TPM quotas.
+    for(const agent of plan.agents) {
+      const delegated="MISIÓN DELEGADA POR SUPREMA. Objetivo principal: "+task+"\\nTu responsabilidad: aporta tu análisis especializado, concreto y accionable. No repitas el trabajo de otros agentes. REGLA DE EVIDENCIA: no inventes empresas, clientes, entrevistas, registros, métricas, volúmenes, infraestructuras, presupuestos, fuentes ni hechos locales. Si la misión no aporta un dato, decláralo DESCONOCIDO o preséntalo explícitamente como HIPÓTESIS ILUSTRATIVA que requiere validación. Nunca atribuyas cifras a registros internos ni a declaraciones de terceros inexistentes. Separa HECHOS aportados en la misión, HIPÓTESIS y VALIDACIONES PENDIENTES.";
+      try { results.push(await executeAgent(agent,delegated)); }
+      catch(error) { results.push({ok:false,agent,error:error?.message||"Error desconocido"}); }
+    }
     const successful=results.filter(r=>r.ok);
     if(!successful.length) throw new Error("Todos los especialistas fallaron: "+results.map(r=>r.agent+": "+r.error).join(" | "));
     const failures=results.filter(r=>!r.ok).map(r=>r.agent+": "+r.error).join("\n");
