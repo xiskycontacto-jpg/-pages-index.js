@@ -48,15 +48,16 @@ export async function executeAgent(agent, task) {
   const context=durableMemories.map(m=>"["+m.agent+"/"+m.kind+"] "+m.content).join("\n").slice(0,3000);
   const verifiedRuntimeContext = agent === "automation-engineer" ? [
     "CONTEXTO TÉCNICO VERIFICADO DEL REPOSITORIO NEXORA (archivos inspeccionados; no extrapolar):",
+    "- Los únicos archivos API inspeccionados son src/api/health.js, src/api/agents.js, src/api/tasks.js, src/api/run.js, src/api/orchestrate.js y src/api/image.js.",
+    "- Los otros archivos inspeccionados son src/lib/memory.js, src/package.json y src/vercel.json. No cites src/routes/*.js, src/config/*.js ni scripts de migración: no aparecen en el árbol inspeccionado.",
     "- Rutas existentes: GET /api/health, GET /api/agents, GET /api/tasks, POST /api/run, POST /api/orchestrate y POST /api/image.",
-    "- POST /api/orchestrate registra la tarea, selecciona especialistas y llama a executeAgent dentro del runtime.",
-    "- Proveedores LLM configurables: Groq y OpenRouter. El health del preview confirmó Groq operativo con openai/gpt-oss-120b.",
+    "- src/api/run.js configura Groq y OpenRouter. El health del preview confirmó Groq operativo con openai/gpt-oss-120b.",
     "- src/lib/memory.js crea nexora_memory y nexora_task_runs en Neon/Postgres.",
-    "- /api/health solo comprueba que FIRECRAWL_API_KEY existe; no se ha demostrado una búsqueda Firecrawl desde SUPREMA.",
-    "- /api/image llama a Cloudflare Workers AI con @cf/black-forest-labs/flux-1-schnell; el health de preview informó que faltan CLOUDFLARE_API_TOKEN y CLOUDFLARE_ACCOUNT_ID.",
+    "- src/api/health.js comprueba Groq, Neon, la presencia de FIRECRAWL_API_KEY y el endpoint de modelos Cloudflare. La presencia de la clave Firecrawl NO prueba una búsqueda.",
+    "- src/api/image.js llama a Cloudflare Workers AI con @cf/black-forest-labs/flux-1-schnell; el health de preview informó que faltan CLOUDFLARE_API_TOKEN y CLOUDFLARE_ACCOUNT_ID.",
     "- En el código inspeccionado NO constan /suprema/ingreso, JWT/RSA/JWKS, SupremaService, SupremaVerifier, suprema_events ni suprema_audit.log.",
     "- No consta una capa que publique en redes sociales o ejecute acciones en cuentas externas.",
-    "REGLA: distingue VERIFICADO EN CÓDIGO (cita ruta), NO CONSTA EN CÓDIGO INSPECCIONADO y PRUEBA PENDIENTE. Nunca inventes endpoints, clases, tablas, protocolos, tokens, logs ni componentes."
+    "REGLA: distingue VERIFICADO EN CÓDIGO (cita únicamente una ruta exacta de la lista), NO CONSTA EN CÓDIGO INSPECCIONADO y PRUEBA PENDIENTE. Nunca inventes archivos, endpoints, clases, tablas, protocolos, tokens, logs ni componentes."
   ].join("\n") : "";
   const specialistSystem = role + [
     "REGLAS DE EJECUCIÓN DE ESTA DELEGACIÓN:",
