@@ -121,6 +121,8 @@ export default async function handler(req, res) {
       "(6) Separa HECHOS APORTADOS, ANÁLISIS/HIPÓTESIS, TRABAJO REALIZADO y PENDIENTES. " +
       "(7) Si un dato no está respaldado, escribe NO VERIFICADO o PENDIENTE DE VALIDAR. " +
       "(8) Distingue recomendaciones y planes de tareas ya ejecutadas. " +
+      "CONTEXTO TÉCNICO VERIFICADO: las rutas del runtime son /api/health, /api/agents, /api/tasks, /api/run, /api/orchestrate y /api/image; la memoria usa nexora_memory y nexora_task_runs; /api/image llama a Cloudflare Flux; FIRECRAWL_API_KEY solo se comprueba por presencia, no existe aún búsqueda Firecrawl demostrada desde SUPREMA. En el código inspeccionado NO constan /suprema/ingreso, JWT/RSA/JWKS, SupremaService, SupremaVerifier, suprema_events ni suprema_audit.log. " +
+      "No conviertas afirmaciones de especialistas en hechos. Si contradicen este contexto o añaden componentes no demostrados, descártalas o márcalas NO VERIFICADAS. " +
       "Responde a la misión original de forma concreta. No añadas un escenario, negocio, cifra o diagnóstico que el usuario no haya pedido.",
       "MISIÓN ORIGINAL:\n" + task +
       "\n\nPLAN DE DELEGACIÓN:\n" + plan.reason +
