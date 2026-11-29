@@ -96,8 +96,29 @@ export default async function handler(req, res) {
         "REGLAS DE EVIDENCIA: no inventes empresas, clientes, entrevistas, registros, métricas, volúmenes, infraestructuras, presupuestos, fuentes ni hechos locales. " +
         "No conviertas ejemplos hipotéticos en recomendaciones factuales. Si falta un dato, decláralo DESCONOCIDO o PENDIENTE DE VALIDAR. " +
         "Separa HECHOS APORTADOS, ANÁLISIS/HIPÓTESIS y VALIDACIONES PENDIENTES. No afirmes que has usado herramientas ni ejecutado acciones externas.";
-      try { results.push(await executeAgent(agent, delegated)); }
-      catch (error) { results.push({ ok: false, agent, error: error?.message || "Error desconocido" }); }
+      try {
+        const result = await executeAgent(agent, delegated);
+        if (agent === "automation-engineer") {
+          const allowedFiles = new Set([
+            "src/api/health.js", "src/api/agents.js", "src/api/tasks.js",
+            "src/api/run.js", "src/api/orchestrate.js", "src/api/image.js",
+            "src/lib/memory.js", "src/package.json", "src/vercel.json"
+          ]);
+          const citedFiles = [...new Set(String(result.answer || "").match(/src\/[A-Za-z0-9_.*\/-]+\.js/g) || [])];
+          const unsupportedFiles = citedFiles.filter(path => !allowedFiles.has(path));
+          if (unsupportedFiles.length) {
+            results.push({
+              ok: false, agent,
+              error: "Respuesta rechazada por citar archivos no presentes en el repositorio: " + unsupportedFiles.join(", "),
+              evidence_validation: "failed"
+            });
+            continue;
+          }
+        }
+        results.push(result);
+      } catch (error) {
+        results.push({ ok: false, agent, error: error?.message || "Error desconocido" });
+      }
     }
 
     const successful = results.filter(r => r.ok);
