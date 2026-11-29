@@ -20,7 +20,7 @@ export async function ask(system, task, context, maxTokens=1800) {
     try {
       let response=null, data={}, rateLimitError=null;
       for(let attempt=0;attempt<3;attempt++) {
-        response=await fetch(p.url,{method:"POST",headers:{Authorization:"Bearer "+p.key,"Content-Type":"application/json","HTTP-Referer":"https://agencia-ia-agent-0.vercel.app","X-Title":"Nexora IA"},body:JSON.stringify({model:p.model,messages:[{role:"system",content:system+(context?"\\n\\nMEMORIA RECIENTE:\\n"+context:"")},{role:"user",content:task}],temperature:0.45,max_completion_tokens:maxTokens}),signal:AbortSignal.timeout(120000)});
+        response=await fetch(p.url,{method:"POST",headers:{Authorization:"Bearer "+p.key,"Content-Type":"application/json","HTTP-Referer":"https://agencia-ia-agent-0.vercel.app","X-Title":"Nexora IA"},body:JSON.stringify({model:p.model,messages:[{role:"system",content:system+(context?"\n\nMEMORIA RECIENTE:\n"+context:"")},{role:"user",content:task}],temperature:0.45,max_completion_tokens:maxTokens}),signal:AbortSignal.timeout(120000)});
         data=await response.json().catch(()=>({}));
         if(response.ok) break;
         last=p.name+" HTTP "+response.status+": "+(data.error?.message||JSON.stringify(data).slice(0,500));
@@ -42,10 +42,10 @@ export async function executeAgent(agent, task) {
   if(!role || agent==="suprema") throw new Error("Agente especialista no válido: "+agent);
   let memories=[], memoryRead=false;
   try { memories=await readMemory(agent,8); memoryRead=true; } catch(e) {}
-  const context=memories.map(m=>"["+m.agent+"/"+m.kind+"] "+m.content).join("\\n");
+  const context=memories.map(m=>"["+m.agent+"/"+m.kind+"] "+m.content).join("\n");
   const result=await ask(role,task,context);
   let memorySaved=false;
-  try { await writeMemory(agent,"interaction","Tarea: "+task.slice(0,1200)+"\\nRespuesta: "+result.answer.slice(0,1800),{provider:result.provider,model:result.model}); memorySaved=true; } catch(e) {}
+  try { await writeMemory(agent,"interaction","Tarea: "+task.slice(0,1200)+"\nRespuesta: "+result.answer.slice(0,1800),{provider:result.provider,model:result.model}); memorySaved=true; } catch(e) {}
   return {ok:true,agent,answer:result.answer,provider:result.provider,model:result.model,memory_read:memoryRead,memory_saved:memorySaved};
 }
 export default async function handler(req,res) {
