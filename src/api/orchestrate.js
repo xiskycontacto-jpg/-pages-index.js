@@ -42,6 +42,8 @@ function requestedMoneyFields(task) {
   const fields=[];
   if(/precio|precios|tarifa|tarifas|pricing|cu[aá]nto cobrar/.test(t)) fields.push("precios con importes o rango explícito");
   if(/coste|costes|costo|costos|gastos|inversi[oó]n inicial/.test(t)) fields.push("costes con importes o indicación expresa de dato desconocido");
+  if(/costes?\s+fijos|gastos?\s+fijos|fixed costs/.test(t)) fields.push("costes fijos mensuales con importe numérico");
+  if(/punto de equilibrio|break[- ]even|umbral de rentabilidad/.test(t)) fields.push("punto de equilibrio expresado en número de clínicas o fórmula");
   if(/margen|rentabilidad|beneficio/.test(t)) fields.push("margen o rentabilidad con cálculo/porcentaje o dato pendiente");
   if(/go\s*\/\s*test|no-go|go-no-go|decisi[oó]n\s+(?:go|test)|criterio\s+go/.test(t)) fields.push("decisión GO / TEST / NO-GO razonada");
   return fields;
@@ -55,7 +57,9 @@ function validateMoneyAnswer(task, answer) {
   const arithmetic=/\d+(?:[.,]\d+)?\s*(?:€|eur)?\s*[-+*/]\s*\d+(?:[.,]\d+)?/;
   const missing=[];
   if(requested.some(x=>x.startsWith("precios")) && !(/precio|tarifa|plan|paquete/.test(a) && euroAmount.test(a))) missing.push("precios con importes numéricos en euros (las etiquetas PENDIENTE DE VALIDAR no cuentan como importe)");
-  if(requested.some(x=>x.startsWith("costes")) && !(/coste|costo|gasto|inversi[oó]n/.test(a) && euroAmount.test(a))) missing.push("costes con importes numéricos en euros (las etiquetas PENDIENTE DE VALIDAR no cuentan como importe)");
+  if(requested.some(x=>x.startsWith("costes con")) && !(/coste|costo|gasto|inversi[oó]n/.test(a) && euroAmount.test(a))) missing.push("costes con importes numéricos en euros (las etiquetas PENDIENTE DE VALIDAR no cuentan como importe)");
+  if(requested.some(x=>x.startsWith("costes fijos")) && !(/(?:costes?|gastos?)\s+fijos[\s\S]{0,100}?(?:€\s*\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?\s*(?:€|eur|euros?))/i.test(a))) missing.push("costes fijos mensuales con importe numérico explícito");
+  if(requested.some(x=>x.startsWith("punto de equilibrio")) && !(/(?:punto de equilibrio|break[- ]even)[\s\S]{0,100}?\d+(?:[.,]\d+)?\s*(?:cl[ií]nicas?|clientes?|unidades?)/i.test(a))) missing.push("punto de equilibrio expresado con número de clínicas/clientes o fórmula");
   if(requested.some(x=>x.startsWith("margen")) && !(/margen|rentabilidad|beneficio/.test(a) && (pct.test(a)||arithmetic.test(a)))) missing.push("margen con porcentaje numérico o fórmula aritmética con cifras (PENDIENTE DE VALIDAR no cuenta)");
   if(requested.some(x=>x.startsWith("decisión")) && !(/decisi[oó]n[\s\S]{0,120}?\b(go|test|no-go)\b/i.test(a))) missing.push("decisión GO / TEST / NO-GO expresamente etiquetada y razonada");
   return missing;
@@ -100,7 +104,7 @@ function validateAgentAnswer(task, agent, answer) {
   return [...missing,...validateTaskAlignment(task,answer)];
 }
 
-function validateFinancialConsistency(answer) {
+function validateFinancialConsistency(task,answer) {
   const marker="COMPLEMENTO DE SÍNTESIS";
   const index=String(answer||"").indexOf(marker);
   if(index<0) return [];
@@ -114,6 +118,20 @@ function validateFinancialConsistency(answer) {
   if(!Number.isFinite(price)||!Number.isFinite(cost)||!Number.isFinite(margin)||price<=0) return ["no se pudieron interpretar las cifras del complemento financiero"];
   const expected=(price-cost)/price*100;
   if(Math.abs(expected-margin)>2) return ["el porcentaje de margen no coincide con el precio y el coste del complemento financiero"];
+  const needsFixed=/costes?\s+fijos|gastos?\s+fijos|fixed costs/i.test(String(task||""));
+  const needsBreakEven=/punto de equilibrio|break[- ]even|umbral de rentabilidad/i.test(String(task||""));
+  if(needsFixed||needsBreakEven) {
+    const fixedMatch=section.match(/(?:costes?|gastos?)\s+fijos(?:\s+mensuales?)?[\s\S]{0,100}?(?:=\s*)?€\s*([\d.,]+)/i);
+    const breakEvenMatch=section.match(/punto de equilibrio[\s\S]{0,100}?(\d+(?:[.,]\d+)?)\s*cl[ií]nicas?/i);
+    if(needsFixed&&!fixedMatch) return ["el modelo consolidado debe indicar los costes fijos mensuales con un importe explícito"];
+    if(needsBreakEven&&!breakEvenMatch) return ["el modelo consolidado debe expresar el punto de equilibrio en número de clínicas"];
+    if(fixedMatch&&breakEvenMatch) {
+      const fixed=num(fixedMatch[1]), clinics=num(breakEvenMatch[1]);
+      if(!Number.isFinite(fixed)||!Number.isFinite(clinics)||price<=cost) return ["no se pudieron interpretar los costes fijos o el punto de equilibrio"];
+      const expectedClinics=fixed/(price-cost);
+      if(Math.abs(expectedClinics-clinics)>1) return ["el punto de equilibrio no coincide con costes fijos / (precio - coste directo)"];
+    }
+  }
   return [];
 }
 
@@ -163,24 +181,24 @@ export default async function handler(req,res) {
     const missingDeliverables=results.flatMap(r=>(r.deliverables_missing||[]).map(item=>r.agent+": "+item));
     const failures=results.filter(r=>!r.ok).map(r=>r.agent+": "+r.error).join("\n");
     const synthesisInput=successful.map(r=>"ESPECIALISTA "+r.agent+" ("+r.provider+"/"+r.model+"):\n"+String(r.answer||"").slice(0,4500)).join("\n\n---\n\n");
-    const synthesisSystem=ROLES.suprema+" Eres la directora de Nexora IA y sintetizas el trabajo realmente recibido. REGLAS DE VERACIDAD: (1) Los datos explícitos de la misión son hechos aportados por el usuario. (2) Las respuestas de especialistas son análisis generados, no pruebas externas: no las conviertas en hechos verificados. (3) No inventes clientes, personas, empresas, entrevistas, métricas, presupuestos, fuentes, enlaces, acciones realizadas ni resultados. (4) No afirmes que has navegado, consultado registros, contactado a nadie, publicado contenido o ejecutado acciones externas salvo que exista una herramienta y un resultado verificable que lo demuestre. (5) No inventes nombres de modelos, plataformas, registros internos ni fuentes. (6) Separa claramente HECHOS APORTADOS, ANÁLISIS / HIPÓTESIS y VALIDACIONES PENDIENTES. (7) Distingue recomendaciones y planes de tareas ya ejecutadas. (8) No omitas precios, costes, márgenes ni decisión GO/TEST/NO-GO si aparecen en la respuesta de Money & Growth. (9) Si se delegó Money & Growth, ese agente es la única fuente de hipótesis financieras: no mezcles ni repitas precios o costes propuestos por otros especialistas; si hay discrepancias, indícalas y no las presentes como un modelo único. (10) Si la misión pide decisión, incluye un apartado con la etiqueta exacta 'Decisión: GO', 'Decisión: TEST' o 'Decisión: NO-GO' y una razón. (11) Si pide un modelo financiero, incluye una única sección con precio piloto, coste directo total, margen bruto y fórmula; separa costes fijos y explica si están excluidos del margen bruto. Responde a la misión original de forma concreta y conserva los entregables específicos.";
+    const synthesisSystem=ROLES.suprema+" Eres la directora de Nexora IA y sintetizas el trabajo realmente recibido. REGLAS DE VERACIDAD: (1) Los datos explícitos de la misión son hechos aportados por el usuario. (2) Las respuestas de especialistas son análisis generados, no pruebas externas: no las conviertas en hechos verificados. (3) No inventes clientes, personas, empresas, entrevistas, métricas, presupuestos, fuentes, enlaces, acciones realizadas ni resultados. (4) No afirmes que has navegado, consultado registros, contactado a nadie, publicado contenido o ejecutado acciones externas salvo que exista una herramienta y un resultado verificable que lo demuestre. (5) No inventes nombres de modelos, plataformas, registros internos ni fuentes. (6) Separa claramente HECHOS APORTADOS, ANÁLISIS / HIPÓTESIS y VALIDACIONES PENDIENTES. (7) Distingue recomendaciones y planes de tareas ya ejecutadas. (8) No omitas precios, costes, márgenes ni decisión GO/TEST/NO-GO si aparecen en la respuesta de Money & Growth. (9) Si se delegó Money & Growth, ese agente es la única fuente de hipótesis financieras: no mezcles ni repitas precios o costes propuestos por otros especialistas; si hay discrepancias, indícalas y no las presentes como un modelo único. (10) Si la misión pide decisión, incluye un apartado con la etiqueta exacta 'Decisión: GO', 'Decisión: TEST' o 'Decisión: NO-GO' y una razón. (11) Si pide un modelo financiero, incluye una única sección con precio piloto, coste directo total, margen bruto y fórmula; separa costes fijos y explica si están excluidos del margen bruto. (12) Si se piden costes fijos o punto de equilibrio, incluye el importe mensual de costes fijos y el número de clínicas de equilibrio, con la fórmula costes fijos / (precio - coste directo). Responde a la misión original de forma concreta y conserva los entregables específicos.";
     const synthesisTask="MISIÓN ORIGINAL:\n"+task+"\n\nPLAN DE DELEGACIÓN:\n"+plan.reason+"\n\nRESULTADOS COMPLETOS DE LOS ESPECIALISTAS (no son pruebas externas):\n"+synthesisInput+(failures?"\n\nESPECIALISTAS QUE FALLARON:\n"+failures:"");
     const final=await ask(synthesisSystem,synthesisTask,memoryContext,1400);
     let answer=String(final.answer||"");
     // Validate SUPREMA's synthesis; if it omits required sections, give it one bounded repair attempt.
-    let synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer),...validateTaskAlignment(task,answer),...validateFinancialConsistency(answer)];
+    let synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer),...validateTaskAlignment(task,answer),...validateFinancialConsistency(task,answer)];
     let synthesisRetryUsed=false, synthesisRetryError=null;
     if(synthesisMissing.length) {
       synthesisRetryUsed=true;
       try {
-        const repairSystem="Eres SUPREMA. Completa únicamente los entregables que faltan. Usa los datos de Money & Growth como única fuente de hipótesis financieras si está delegado; no uses cifras de Opportunity Hunter para el modelo financiero. No inventes cifras ni evidencias. Si un dato no existe, decláralo pendiente. Si hay una decisión solicitada, escribe una línea explícita 'Decisión: GO', 'Decisión: TEST' o 'Decisión: NO-GO' seguida de su justificación. Si hay modelo financiero, escribe en una sola sección y con estas etiquetas: 'Precio piloto: €X por clínica/mes'; 'Coste directo total = €Y por clínica/mes'; 'Margen bruto ≈ Z % (fórmula: (precio - coste directo) / precio × 100)'; añade costes fijos por separado e indica que no se incluyen en el margen bruto.";
-        const repairTask="COMPLEMENTA LA SÍNTESIS EXISTENTE; no la reescribas. Campos que faltan: "+synthesisMissing.join("; ")+".\nMISIÓN: "+task.slice(0,1200)+"\nDATOS DE LOS ESPECIALISTAS:\n"+synthesisInput.slice(0,6500)+"\nREGLAS: usa un solo modelo financiero coherente y solo las cifras de Money & Growth; si existen discrepancias con otro especialista, no las mezcles. Devuelve exactamente las etiquetas 'Precio piloto: €X por clínica/mes', 'Coste directo total = €Y por clínica/mes', 'Margen bruto ≈ Z %' y su fórmula; añade los costes fijos por separado. Incluye la línea 'Decisión: GO/TEST/NO-GO — razón'. Si no puedes respaldar un dato ni como hipótesis, marca ese campo PENDIENTE DE VALIDAR.";
+        const repairSystem="Eres SUPREMA. Completa únicamente los entregables que faltan. Usa los datos de Money & Growth como única fuente de hipótesis financieras si está delegado; no uses cifras de Opportunity Hunter para el modelo financiero. No inventes cifras ni evidencias. Si un dato no existe, decláralo pendiente. Si hay una decisión solicitada, escribe una línea explícita 'Decisión: GO', 'Decisión: TEST' o 'Decisión: NO-GO' seguida de su justificación. Si hay modelo financiero, escribe en una sola sección y con estas etiquetas: 'Precio piloto: €X por clínica/mes'; 'Coste directo total = €Y por clínica/mes'; 'Margen bruto ≈ Z % (fórmula: (precio - coste directo) / precio × 100)'; añade 'Costes fijos mensuales: €Z' y 'Punto de equilibrio: N clínicas (fórmula: costes fijos / (precio - coste directo))' cuando la misión lo solicite, e indica que los costes fijos no se incluyen en el margen bruto.";
+        const repairTask="COMPLEMENTA LA SÍNTESIS EXISTENTE; no la reescribas. Campos que faltan: "+synthesisMissing.join("; ")+".\nMISIÓN: "+task.slice(0,1200)+"\nDATOS DE LOS ESPECIALISTAS:\n"+synthesisInput.slice(0,6500)+"\nREGLAS: usa un solo modelo financiero coherente y solo las cifras de Money & Growth; si existen discrepancias con otro especialista, no las mezcles. Devuelve exactamente las etiquetas 'Precio piloto: €X por clínica/mes', 'Coste directo total = €Y por clínica/mes', 'Margen bruto ≈ Z %' y su fórmula; añade 'Costes fijos mensuales: €Z' y 'Punto de equilibrio: N clínicas' con fórmula si se solicitan. Incluye la línea 'Decisión: GO/TEST/NO-GO — razón'. Si no puedes respaldar un dato ni como hipótesis, marca ese campo PENDIENTE DE VALIDAR.";
         const repaired=await ask(repairSystem,repairTask,memoryContext,900);
         if(repaired.answer) answer+="\n\nCOMPLEMENTO DE SÍNTESIS — REINTENTO DE SUPREMA\nEsta sección prevalece y sustituye cualquier cifra financiera contradictoria indicada anteriormente.\n"+String(repaired.answer);
       } catch(retryError) {
         synthesisRetryError=retryError?.message||"Falló el reintento de síntesis.";
       }
-      synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer),...validateTaskAlignment(task,answer),...validateFinancialConsistency(answer)];
+      synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer),...validateTaskAlignment(task,answer),...validateFinancialConsistency(task,answer)];
     }
     const synthesisMissingLabels=synthesisMissing.map(x=>"SUPREMA: "+x);
     const allMissing=[...new Set([...missingDeliverables,...synthesisMissingLabels])];
