@@ -109,17 +109,17 @@ function validateFinancialConsistency(task,answer) {
   const asksPrice=/precio|precios|tarifa|tarifas|pricing|cu[aá]nto cobrar/.test(t);
   const asksDirectCost=/coste directo|coste variable|coste por cl[ií]nica|coste unitario|coste mensual por cl[ií]nica|costos? directos?|costos? variables?/.test(t);
   const asksMargin=/margen|rentabilidad|beneficio/.test(t);
-  const asksFixed=/costes?\\s+fijos|gastos?\\s+fijos|fixed costs/.test(t);
+  const asksFixed=/costes?\s+fijos|gastos?\s+fijos|fixed costs/.test(t);
   const asksBreakEven=/punto de equilibrio|break[- ]even|umbral de rentabilidad/.test(t);
   if(!(asksPrice||asksDirectCost||asksMargin||asksFixed||asksBreakEven)) return [];
   const marker="COMPLEMENTO DE SÍNTESIS";
   const index=String(answer||"").indexOf(marker);
   const section=index<0?String(answer||""):String(answer||"").slice(index);
-  const priceMatch=section.match(/precio piloto[\\s\\S]{0,100}?€\\s*([\\d.,]+)/i);
-  const costMatch=section.match(/coste directo total[\\s\\S]{0,260}?=\\s*\\*{0,2}€\\s*([\\d.,]+)/i);
-  const marginMatch=section.match(/margen bruto[\\s\\S]{0,260}?≈\\s*\\*{0,2}([\\d.,]+)\\s*%/i);
-  const fixedMatch=section.match(/(?:costes?|gastos?)\\s+fijos(?:\\s+mensuales?)?[\\s\\S]{0,100}?(?:=\\s*)?€\\s*([\\d.,]+)/i);
-  const breakEvenMatch=section.match(/punto de equilibrio[\\s\\S]{0,100}?(\\d+(?:[.,]\\d+)?)\\s*cl[ií]nicas?/i);
+  const priceMatch=section.match(/precio piloto[\s\S]{0,100}?€\s*([\d.,]+)/i);
+  const costMatch=section.match(/coste directo total[\s\S]{0,260}?=\s*\*{0,2}€\s*([\d.,]+)/i);
+  const marginMatch=section.match(/margen bruto[\s\S]{0,260}?≈\s*\*{0,2}([\d.,]+)\s*%/i);
+  const fixedMatch=section.match(/(?:costes?|gastos?)\s+fijos(?:\s+mensuales?)?[\s\S]{0,100}?(?:=\s*)?€\s*([\d.,]+)/i);
+  const breakEvenMatch=section.match(/punto de equilibrio[\s\S]{0,100}?(\d+(?:[.,]\d+)?)\s*cl[ií]nicas?/i);
   const missing=[];
   if((asksPrice||asksMargin||asksBreakEven)&&!priceMatch) missing.push("el modelo consolidado debe indicar el precio piloto con importe explícito");
   if((asksDirectCost||asksMargin||asksBreakEven)&&!costMatch) missing.push("el modelo consolidado debe indicar el coste directo total con importe explícito");
@@ -127,7 +127,7 @@ function validateFinancialConsistency(task,answer) {
   if(asksFixed&&!fixedMatch) missing.push("el modelo consolidado debe indicar los costes fijos mensuales con un importe explícito");
   if(asksBreakEven&&!breakEvenMatch) missing.push("el modelo consolidado debe expresar el punto de equilibrio en número de clínicas");
   if(missing.length) return missing;
-  const num=s=>Number(String(s).replace(/\\./g,"").replace(",",".")); 
+  const num=s=>Number(String(s).replace(/\./g,"").replace(",",".")); 
   if(priceMatch&&costMatch&&marginMatch) {
     const price=num(priceMatch[1]), cost=num(costMatch[1]), margin=num(marginMatch[1]);
     if(!Number.isFinite(price)||!Number.isFinite(cost)||!Number.isFinite(margin)||price<=0) return ["no se pudieron interpretar las cifras del complemento financiero"];
