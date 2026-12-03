@@ -3,7 +3,19 @@ import { readMemory, writeMemory, createTaskRun, finishTaskRun } from "../lib/me
 export const config = { maxDuration: 300 };
 const SPECIALISTS = Object.keys(ROLES).filter(x=>x!=="suprema");
 
-function parsePlan(raw) {
+function explicitlyRequestedAgents(task) {
+  const t=String(task||"").toLowerCase();
+  const requested=[];
+  if(/opportunity\\s*[-& ]?\\s*hunter/.test(t)) requested.push("opportunity-hunter");
+  if(/money\\s*(?:&|and)\\s*growth|money-growth/.test(t)) requested.push("money-growth");
+  if(/sales\\s*copilot/.test(t)) requested.push("sales-copilot");
+  if(/social\\s*media(?:\\s*manager)?/.test(t)) requested.push("social-media");
+  if(/content\\s*factory/.test(t)) requested.push("content-factory");
+  if(/music(?:\\s*(?:&|and)\\s*video)?\\s*producer|music-video/.test(t)) requested.push("music-video");
+  if(/automation\\s*engineer/.test(t)) requested.push("automation-engineer");
+  return [...new Set(requested)].filter(x=>SPECIALISTS.includes(x)).slice(0,2);
+}
+function parsePlan(raw, task) {
   const cleaned=String(raw||"").replace(/```(?:json)?/gi,"").replace(/```/g,"").trim();
   const start=cleaned.indexOf("{");
   if(start<0) throw new Error("SUPREMA no devolvió un plan JSON válido.");
@@ -19,7 +31,8 @@ function parsePlan(raw) {
   let parsed;
   try { parsed=JSON.parse(cleaned.slice(start,end)); } catch { throw new Error("SUPREMA devolvió un JSON de plan inválido."); }
   if(!Array.isArray(parsed.agents)) throw new Error("El plan no contiene una lista de agentes.");
-  const chosen=[...new Set(parsed.agents)].filter(x=>SPECIALISTS.includes(x)).slice(0,2);
+  const forced=explicitlyRequestedAgents(task);
+  const chosen=[...new Set([...forced,...parsed.agents])].filter(x=>SPECIALISTS.includes(x)).slice(0,2);
   if(!chosen.length) throw new Error("SUPREMA no seleccionó ningún especialista válido.");
   return {agents:chosen,reason:String(parsed.reason||"Especialistas seleccionados según la tarea.")};
 }
@@ -62,7 +75,7 @@ export default async function handler(req,res) {
     const planner=await ask(ROLES.suprema+" Eres también la directora de un equipo multiagente. Debes delegar trabajo real a especialistas. Respeta expresamente los especialistas y entregables que el usuario haya pedido.", 
       'Analiza la misión y elige de 1 a 2 especialistas que aporten trabajo sustancial. Si la misión nombra especialistas concretos, inclúyelos obligatoriamente siempre que sean IDs permitidos. Devuelve ÚNICAMENTE JSON válido con esta forma: {"agents":["opportunity-hunter","money-growth"],"reason":"motivo breve"}. IDs permitidos: '+SPECIALISTS.join(", ")+'. No incluyas suprema. Misión: '+task,
       memoryContext,500);
-    const plan=parsePlan(planner.answer);
+    const plan=parsePlan(planner.answer,task);
     const results=[];
     // Sequential specialist calls avoid concurrent bursts against free-provider RPM/TPM quotas.
     for(const agent of plan.agents) {
@@ -72,10 +85,14 @@ export default async function handler(req,res) {
         let missing=agent==="money-growth"?validateMoneyAnswer(task,result.answer):[];
         if(missing.length) {
           const retryTask=delegated+"\n\nREVISIÓN OBLIGATORIA: tu primera respuesta no cubrió de forma comprobable estos puntos: "+missing.join("; ")+". Completa únicamente los puntos que faltan, con cifras marcadas como hipótesis cuando no estén verificadas, o declara qué dato concreto no se conoce. No omitas los apartados solicitados.";
-          const retry=await executeAgent(agent,retryTask);
-          const retryMissing=validateMoneyAnswer(task,retry.answer);
-          if(retry.answer && retry.answer.length>80) result={...retry,answer:"RESPUESTA REVISADA TRAS CONTROL DE COBERTURA:\n"+retry.answer+"\n\nRESPUESTA INICIAL:\n"+result.answer};
-          missing=retryMissing;
+          try {
+            const retry=await executeAgent(agent,retryTask);
+            const retryMissing=validateMoneyAnswer(task,retry.answer);
+            if(retry.answer) result={...retry,answer:"RESPUESTA REVISADA TRAS CONTROL DE COBERTURA:\n"+retry.answer+"\n\nRESPUESTA INICIAL:\n"+result.answer};
+            missing=retryMissing;
+          } catch(retryError) {
+            result={...result,retry_error:retryError?.message||"Falló el reintento de cobertura."};
+          }
         }
         results.push({...result,deliverables_missing:missing});
       } catch(error) { results.push({ok:false,agent,error:error?.message||"Error desconocido",deliverables_missing:[]}); }
