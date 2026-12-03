@@ -151,9 +151,9 @@ export default async function handler(req,res) {
     if(synthesisMissing.length) {
       synthesisRetryUsed=true;
       try {
-        const repaired=await ask(synthesisSystem+"\n\nCONTROL DE CALIDAD: la respuesta anterior omitió entregables obligatorios. Debes corregirlos todos antes de responder. Conserva los hechos de la misión, incorpora los apartados pertinentes de los especialistas, marca las cifras como hipótesis ilustrativas y no inventes evidencias. No te limites a enumerar faltantes: entrega una síntesis completa.",
-          "REESCRIBE LA SÍNTESIS COMPLETA. Entregables que faltan: "+synthesisMissing.join("; ")+".\n\nRESPUESTA ANTERIOR DE SUPREMA:\n"+answer+"\n\nMISIÓN ORIGINAL:\n"+synthesisTask+"\n\nRESULTADOS DE ESPECIALISTAS:\n"+synthesisInput,
-          memoryContext,1600);
+        const repaired=await ask(synthesisSystem+"\n\nCONTROL DE CALIDAD: corrige solo los entregables que faltan. Conserva la veracidad, no inventes evidencias y etiqueta las cifras como hipótesis. Entrega la síntesis completa, no una lista de carencias.",
+          "REESCRIBE LA SÍNTESIS COMPLETA. Entregables que faltan: "+synthesisMissing.join("; ")+".\n\nMISIÓN Y RESULTADOS DE ESPECIALISTAS:\n"+synthesisTask.slice(0,10000)+"\n\nPRIMERA SÍNTESIS A CORREGIR:\n"+answer.slice(0,1800),
+          memoryContext,1100);
         if(repaired.answer) answer=String(repaired.answer);
       } catch(retryError) {
         synthesisRetryError=retryError?.message||"Falló el reintento de síntesis.";
