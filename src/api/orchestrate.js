@@ -215,11 +215,21 @@ export default async function handler(req,res) {
     if(allMissing.length) answer+="\n\nENTREGABLES NO COMPLETADOS — CONTROL DE CALIDAD\n"+allMissing.map(x=>"- "+x).join("\n")+"\nLa misión queda PARCIAL; no debe considerarse completada.";
     if(synthesisRetryError) answer+="\n\nERROR EN REINTENTO DE SÍNTESIS\n"+synthesisRetryError;
     if(failures) answer+="\n\nESPECIALISTAS CON ERROR\n"+failures+"\nLa misión queda PARCIAL; no debe considerarse completada.";
-    const status=allMissing.length||failures?"partial":"completed";
+    const persistenceMissing=[];
+    if(!memoryRead) persistenceMissing.push("SUPREMA: no pudo leer la memoria antes de ejecutar la misión");
+    for(const r of results) {
+      if(r.ok && !r.memory_read) persistenceMissing.push(r.agent+": no pudo leer su memoria");
+      if(r.ok && !r.memory_saved) persistenceMissing.push(r.agent+": no pudo guardar su registro de interacción");
+    }
+    const preWriteStatus=allMissing.length||failures||persistenceMissing.length?"partial":"completed";
     let memorySaved=false;
-    try { await writeMemory("suprema","orchestration","Misión: "+task.slice(0,1000)+"\nAgentes: "+plan.agents.join(", ")+"\nEstado: "+status+"\nEntregables pendientes: "+missingDeliverables.join("; ")+"\nSíntesis: "+answer.slice(0,1500),{delegated:plan.agents,provider:final.provider,status}); memorySaved=true; } catch(e) {}
-    await finishTaskRun(taskRunId,{status,agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,answer:r.answer,error:r.error,deliverables_missing:r.deliverables_missing})),answer,provider:final.provider,model:final.model});
-    return res.status(200).json({ok:status==="completed",status:status.toUpperCase(),task_run_id:taskRunId,agent:"suprema",answer,provider:final.provider,model:final.model,delegation:{reason:plan.reason,agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,error:r.error,memory_read:r.memory_read,memory_saved:r.memory_saved,deliverables_missing:r.deliverables_missing,answer:r.answer}))},missing_deliverables:allMissing,synthesis_retry_used:synthesisRetryUsed,synthesis_retry_error:synthesisRetryError,memory_read:memoryRead,memory_saved:memorySaved});
+    try { await writeMemory("suprema","orchestration","Misión: "+task.slice(0,1000)+"\nAgentes: "+plan.agents.join(", ")+"\nEstado: "+preWriteStatus+"\nEntregables pendientes: "+missingDeliverables.join("; ")+"\nSíntesis: "+answer.slice(0,1500),{delegated:plan.agents,provider:final.provider,status:preWriteStatus}); memorySaved=true; } catch(e) {}
+    if(!memorySaved) persistenceMissing.push("SUPREMA: no pudo guardar el registro de orquestación");
+    const finalMissing=[...new Set([...allMissing,...persistenceMissing])];
+    if(persistenceMissing.length) answer+="\n\nPERSISTENCIA NO CERTIFICADA — CONTROL DE CALIDAD\n"+persistenceMissing.map(x=>"- "+x).join("\n")+"\nLa misión queda PARCIAL porque la lectura o el guardado de memoria no se ha podido confirmar.";
+    const status=finalMissing.length||failures?"partial":"completed";
+    await finishTaskRun(taskRunId,{status,agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,answer:r.answer,error:r.error,deliverables_missing:r.deliverables_missing,memory_read:r.memory_read,memory_saved:r.memory_saved})),answer,provider:final.provider,model:final.model});
+    return res.status(200).json({ok:status==="completed",status:status.toUpperCase(),task_run_id:taskRunId,agent:"suprema",answer,provider:final.provider,model:final.model,delegation:{reason:plan.reason,agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,error:r.error,memory_read:r.memory_read,memory_saved:r.memory_saved,deliverables_missing:r.deliverables_missing,answer:r.answer}))},missing_deliverables:finalMissing,synthesis_retry_used:synthesisRetryUsed,synthesis_retry_error:synthesisRetryError,memory_read:memoryRead,memory_saved:memorySaved});
   } catch(e) {
     let taskLogError=null;
     try { await finishTaskRun(taskRunId,{status:"failed",error:e.message}); } catch(logError) { taskLogError=logError.message||"No se pudo guardar el estado fallido."; }
