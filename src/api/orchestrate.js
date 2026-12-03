@@ -105,11 +105,11 @@ function validateFinancialConsistency(answer) {
   const index=String(answer||"").indexOf(marker);
   if(index<0) return [];
   const section=String(answer).slice(index);
-  const priceMatch=section.match(/precio piloto[\\s\\S]{0,100}?€\\s*([\\d.,]+)/i);
-  const costMatch=section.match(/coste directo total[\\s\\S]{0,260}?=\\s*\\*{0,2}€\\s*([\\d.,]+)/i);
-  const marginMatch=section.match(/margen bruto[\\s\\S]{0,260}?≈\\s*\\*{0,2}([\\d.,]+)\\s*%/i);
+  const priceMatch=section.match(/precio piloto[\s\S]{0,100}?€\s*([\d.,]+)/i);
+  const costMatch=section.match(/coste directo total[\s\S]{0,260}?=\s*\*{0,2}€\s*([\d.,]+)/i);
+  const marginMatch=section.match(/margen bruto[\s\S]{0,260}?≈\s*\*{0,2}([\d.,]+)\s*%/i);
   if(!priceMatch||!costMatch||!marginMatch) return ["el complemento financiero debe mostrar precio, coste total y margen calculado en una misma sección"];
-  const num=s=>Number(String(s).replace(/\\./g,"").replace(",","."));
+  const num=s=>Number(String(s).replace(/\./g,"").replace(",","."));
   const price=num(priceMatch[1]), cost=num(costMatch[1]), margin=num(marginMatch[1]);
   if(!Number.isFinite(price)||!Number.isFinite(cost)||!Number.isFinite(margin)||price<=0) return ["no se pudieron interpretar las cifras del complemento financiero"];
   const expected=(price-cost)/price*100;
