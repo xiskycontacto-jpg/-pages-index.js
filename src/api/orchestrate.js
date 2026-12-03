@@ -61,6 +61,33 @@ function validateMoneyAnswer(task, answer) {
   return missing;
 }
 
+function requestedOpportunityFields(task) {
+  const t=String(task||"").toLowerCase();
+  const fields=[];
+  if(/problema|dolor|necesidad/.test(t)) fields.push("problema o necesidad del cliente");
+  if(/cliente|p[uú]blico objetivo|segmento/.test(t)) fields.push("cliente objetivo");
+  if(/oportunidad|demanda|mercado/.test(t)) fields.push("oportunidad o demanda");
+  if(/evidencia|fuente|validaci[oó]n|validar/.test(t)) fields.push("evidencias y validaciones necesarias");
+  return fields;
+}
+function validateOpportunityAnswer(task, answer) {
+  const requested=requestedOpportunityFields(task);
+  if(!requested.length) return [];
+  const a=String(answer||"").toLowerCase();
+  const unknown=/(pendiente|desconocido|no disponible|no verificable|requiere validaci[oó]n|no se dispone)/i;
+  const missing=[];
+  if(requested.some(x=>x.startsWith("problema")) && !(/problema|dolor|necesidad/.test(a))) missing.push("problema o necesidad del cliente");
+  if(requested.some(x=>x.startsWith("cliente")) && !(/cliente|p[uú]blico objetivo|segmento/.test(a))) missing.push("cliente objetivo");
+  if(requested.some(x=>x.startsWith("oportunidad")) && !(/oportunidad|demanda|mercado/.test(a))) missing.push("oportunidad o demanda");
+  if(requested.some(x=>x.startsWith("evidencias")) && !(/evidencia|fuente|validaci[oó]n|validar/.test(a) || unknown.test(a))) missing.push("evidencias y validaciones necesarias");
+  return missing;
+}
+function validateAgentAnswer(task, agent, answer) {
+  if(agent==="money-growth") return validateMoneyAnswer(task,answer);
+  if(agent==="opportunity-hunter") return validateOpportunityAnswer(task,answer);
+  return [];
+}
+
 export default async function handler(req,res) {
   if(req.method!=="POST") return res.status(405).json({ok:false,error:"Método no permitido"});
   const task=String(req.body?.task||"").trim();
@@ -82,12 +109,12 @@ export default async function handler(req,res) {
       const delegated="MISIÓN DELEGADA POR SUPREMA. Objetivo principal: "+task+"\nTu responsabilidad: aporta tu análisis especializado, concreto y accionable. Cumple todos los entregables expresamente solicitados para tu especialidad y utiliza encabezados separados para cada uno. Si faltan datos, no inventes: cuantifica solo como hipótesis ilustrativa claramente etiquetada o declara PENDIENTE DE VALIDAR. Para precios, costes y márgenes, muestra importes, fórmulas y supuestos; si no hay base fiable, indícalo expresamente. Termina con una lista de entregables completados y pendientes. REGLA DE EVIDENCIA: no inventes empresas, clientes, entrevistas, registros, métricas, volúmenes, infraestructuras, presupuestos, fuentes ni hechos locales. Separa HECHOS aportados, HIPÓTESIS y VALIDACIONES PENDIENTES.";
       try {
         let result=await executeAgent(agent,delegated);
-        let missing=agent==="money-growth"?validateMoneyAnswer(task,result.answer):[];
+        let missing=validateAgentAnswer(task,agent,result.answer);
         if(missing.length) {
           const retryTask=delegated+"\n\nREVISIÓN OBLIGATORIA: tu primera respuesta no cubrió de forma comprobable estos puntos: "+missing.join("; ")+". Completa únicamente los puntos que faltan, con cifras marcadas como hipótesis cuando no estén verificadas, o declara qué dato concreto no se conoce. No omitas los apartados solicitados.";
           try {
             const retry=await executeAgent(agent,retryTask);
-            const retryMissing=validateMoneyAnswer(task,retry.answer);
+            const retryMissing=validateAgentAnswer(task,agent,retry.answer);
             if(retry.answer) result={...retry,answer:"RESPUESTA REVISADA TRAS CONTROL DE COBERTURA:\n"+retry.answer+"\n\nRESPUESTA INICIAL:\n"+result.answer};
             missing=retryMissing;
           } catch(retryError) {
@@ -108,7 +135,7 @@ export default async function handler(req,res) {
     let answer=String(final.answer||"");
     // Validate the final synthesis as well: a specialist may deliver the figures correctly
     // while SUPREMA accidentally omits them from the user-facing answer.
-    const synthesisMissing=validateMoneyAnswer(task,answer).map(x=>"SUPREMA: "+x);
+    const synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer)].map(x=>"SUPREMA: "+x);
     const allMissing=[...new Set([...missingDeliverables,...synthesisMissing])];
     if(allMissing.length) answer+="\n\nENTREGABLES NO COMPLETADOS — CONTROL DE CALIDAD\n"+allMissing.map(x=>"- "+x).join("\n")+"\nLa misión queda PARCIAL; no debe considerarse completada.";
     if(failures) answer+="\n\nESPECIALISTAS CON ERROR\n"+failures+"\nLa misión queda PARCIAL; no debe considerarse completada.";
