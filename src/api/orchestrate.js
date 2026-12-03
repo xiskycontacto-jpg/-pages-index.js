@@ -107,8 +107,7 @@ function validateAgentAnswer(task, agent, answer) {
 function validateFinancialConsistency(task,answer) {
   const marker="COMPLEMENTO DE SÍNTESIS";
   const index=String(answer||"").indexOf(marker);
-  if(index<0) return [];
-  const section=String(answer).slice(index);
+  const section=index<0?String(answer||""):String(answer||"").slice(index);
   const priceMatch=section.match(/precio piloto[\s\S]{0,100}?€\s*([\d.,]+)/i);
   const costMatch=section.match(/coste directo total[\s\S]{0,260}?=\s*\*{0,2}€\s*([\d.,]+)/i);
   const marginMatch=section.match(/margen bruto[\s\S]{0,260}?≈\s*\*{0,2}([\d.,]+)\s*%/i);
