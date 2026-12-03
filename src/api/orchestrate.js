@@ -82,10 +82,22 @@ function validateOpportunityAnswer(task, answer) {
   if(requested.some(x=>x.startsWith("evidencias")) && !(/evidencia|fuente|validaci[oó]n|validar/.test(a) || unknown.test(a))) missing.push("evidencias y validaciones necesarias");
   return missing;
 }
+function validateTaskAlignment(task, answer) {
+  const t=String(task||"").toLowerCase();
+  const a=String(answer||"").toLowerCase();
+  const missing=[];
+  const rules=[
+    {when:/llamadas?\\s+(?:perdidas?|no\\s+atendidas?)/,has:/llamadas?\\s+(?:perdidas?|no\\s+atendidas?)|llamadas?\\s+sin\\s+responder/,label:"la respuesta debe abordar expresamente las llamadas perdidas/no atendidas"},
+    {when:/solicitudes?\\s+de\\s+cita/,has:/solicitudes?\\s+de\\s+cita|citas?|agenda/,label:"la respuesta debe abordar las solicitudes de cita o la agenda"},
+    {when:/cl[ií]nicas?\\s+dentales?/,has:/cl[ií]nicas?\\s+dentales?|consultorios?\\s+odontol[oó]gicos?/,label:"la respuesta debe mantenerse centrada en clínicas dentales"},
+    {when:/automatizaci[oó]n|automatizar/,has:/automatiz|autom[aá]tic/,label:"la respuesta debe abordar la automatización solicitada"}
+  ];
+  for(const rule of rules) if(rule.when.test(t)&&!rule.has.test(a)) missing.push(rule.label);
+  return missing;
+}
 function validateAgentAnswer(task, agent, answer) {
-  if(agent==="money-growth") return validateMoneyAnswer(task,answer);
-  if(agent==="opportunity-hunter") return validateOpportunityAnswer(task,answer);
-  return [];
+  const missing=agent==="money-growth"?validateMoneyAnswer(task,answer):agent==="opportunity-hunter"?validateOpportunityAnswer(task,answer):[];
+  return [...missing,...validateTaskAlignment(task,answer)];
 }
 
 export default async function handler(req,res) {
@@ -135,7 +147,7 @@ export default async function handler(req,res) {
     let answer=String(final.answer||"");
     // Validate the final synthesis as well: a specialist may deliver the figures correctly
     // while SUPREMA accidentally omits them from the user-facing answer.
-    const synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer)].map(x=>"SUPREMA: "+x);
+    const synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer),...validateTaskAlignment(task,answer)].map(x=>"SUPREMA: "+x);
     const allMissing=[...new Set([...missingDeliverables,...synthesisMissing])];
     if(allMissing.length) answer+="\n\nENTREGABLES NO COMPLETADOS — CONTROL DE CALIDAD\n"+allMissing.map(x=>"- "+x).join("\n")+"\nLa misión queda PARCIAL; no debe considerarse completada.";
     if(failures) answer+="\n\nESPECIALISTAS CON ERROR\n"+failures+"\nLa misión queda PARCIAL; no debe considerarse completada.";
