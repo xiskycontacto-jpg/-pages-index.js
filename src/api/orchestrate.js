@@ -10,7 +10,7 @@ function parsePlan(raw) {
   let depth=0, quoted=false, escaped=false, end=-1;
   for(let i=start;i<cleaned.length;i++) {
     const ch=cleaned[i];
-    if(quoted) { if(escaped) escaped=false; else if(ch==="\\\\") escaped=true; else if(ch==='"') quoted=false; continue; }
+    if(quoted) { if(escaped) escaped=false; else if(ch==="\\") escaped=true; else if(ch==='"') quoted=false; continue; }
     if(ch==='"') quoted=true;
     else if(ch==="{") depth++;
     else if(ch==="}" && --depth===0) { end=i+1; break; }
