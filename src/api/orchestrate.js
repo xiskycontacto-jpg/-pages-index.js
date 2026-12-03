@@ -151,10 +151,10 @@ export default async function handler(req,res) {
     if(synthesisMissing.length) {
       synthesisRetryUsed=true;
       try {
-        const repaired=await ask(synthesisSystem+"\n\nCONTROL DE CALIDAD: corrige solo los entregables que faltan. Conserva la veracidad, no inventes evidencias y etiqueta las cifras como hipótesis. Entrega la síntesis completa, no una lista de carencias.",
-          "REESCRIBE LA SÍNTESIS COMPLETA. Entregables que faltan: "+synthesisMissing.join("; ")+".\n\nMISIÓN Y RESULTADOS DE ESPECIALISTAS:\n"+synthesisTask.slice(0,10000)+"\n\nPRIMERA SÍNTESIS A CORREGIR:\n"+answer.slice(0,1800),
-          memoryContext,1100);
-        if(repaired.answer) answer=String(repaired.answer);
+        const repairSystem="Eres SUPREMA. Completa únicamente los entregables que faltan. Usa los datos de los especialistas como hipótesis, nunca como hechos verificados. No inventes cifras ni evidencias. Si un dato no existe, decláralo pendiente.";
+        const repairTask="COMPLEMENTA LA SÍNTESIS EXISTENTE; no la reescribas. Campos que faltan: "+synthesisMissing.join("; ")+".\nMISIÓN: "+task.slice(0,1200)+"\nDATOS DE LOS ESPECIALISTAS:\n"+synthesisInput.slice(0,6500)+"\nEntrega solo los apartados faltantes, con importes en euros, porcentajes y decisión razonada cuando esos datos estén disponibles.";
+        const repaired=await ask(repairSystem,repairTask,memoryContext,900);
+        if(repaired.answer) answer+="\n\nCOMPLEMENTO DE SÍNTESIS — REINTENTO DE SUPREMA\n"+String(repaired.answer);
       } catch(retryError) {
         synthesisRetryError=retryError?.message||"Falló el reintento de síntesis.";
       }
