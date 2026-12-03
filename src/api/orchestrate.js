@@ -141,21 +141,35 @@ export default async function handler(req,res) {
     const missingDeliverables=results.flatMap(r=>(r.deliverables_missing||[]).map(item=>r.agent+": "+item));
     const failures=results.filter(r=>!r.ok).map(r=>r.agent+": "+r.error).join("\n");
     const synthesisInput=successful.map(r=>"ESPECIALISTA "+r.agent+" ("+r.provider+"/"+r.model+"):\n"+String(r.answer||"").slice(0,4500)).join("\n\n---\n\n");
-    const final=await ask(ROLES.suprema+" Eres la directora de Nexora IA y sintetizas el trabajo realmente recibido. REGLAS DE VERACIDAD: (1) Los datos explícitos de la misión son hechos aportados por el usuario. (2) Las respuestas de especialistas son análisis generados, no pruebas externas: no las conviertas en hechos verificados. (3) No inventes clientes, personas, empresas, entrevistas, métricas, presupuestos, fuentes, enlaces, acciones realizadas ni resultados. (4) No afirmes que has navegado, consultado registros, contactado a nadie, publicado contenido o ejecutado acciones externas salvo que exista una herramienta y un resultado verificable que lo demuestre. (5) No inventes nombres de modelos, plataformas, registros internos ni fuentes. (6) Separa claramente HECHOS APORTADOS, ANÁLISIS / HIPÓTESIS y VALIDACIONES PENDIENTES. (7) Distingue recomendaciones y planes de tareas ya ejecutadas. (8) No omitas precios, costes, márgenes ni decisión GO/TEST/NO-GO si aparecen en la respuesta de Money & Growth. Responde a la misión original de forma concreta y conserva los entregables específicos.",
-      "MISIÓN ORIGINAL:\n"+task+"\n\nPLAN DE DELEGACIÓN:\n"+plan.reason+"\n\nRESULTADOS COMPLETOS DE LOS ESPECIALISTAS (no son pruebas externas):\n"+synthesisInput+(failures?"\n\nESPECIALISTAS QUE FALLARON:\n"+failures:""),
-      memoryContext,1400);
+    const synthesisSystem=ROLES.suprema+" Eres la directora de Nexora IA y sintetizas el trabajo realmente recibido. REGLAS DE VERACIDAD: (1) Los datos explícitos de la misión son hechos aportados por el usuario. (2) Las respuestas de especialistas son análisis generados, no pruebas externas: no las conviertas en hechos verificados. (3) No inventes clientes, personas, empresas, entrevistas, métricas, presupuestos, fuentes, enlaces, acciones realizadas ni resultados. (4) No afirmes que has navegado, consultado registros, contactado a nadie, publicado contenido o ejecutado acciones externas salvo que exista una herramienta y un resultado verificable que lo demuestre. (5) No inventes nombres de modelos, plataformas, registros internos ni fuentes. (6) Separa claramente HECHOS APORTADOS, ANÁLISIS / HIPÓTESIS y VALIDACIONES PENDIENTES. (7) Distingue recomendaciones y planes de tareas ya ejecutadas. (8) No omitas precios, costes, márgenes ni decisión GO/TEST/NO-GO si aparecen en la respuesta de Money & Growth. Responde a la misión original de forma concreta y conserva los entregables específicos.";
+    const synthesisTask="MISIÓN ORIGINAL:\n"+task+"\n\nPLAN DE DELEGACIÓN:\n"+plan.reason+"\n\nRESULTADOS COMPLETOS DE LOS ESPECIALISTAS (no son pruebas externas):\n"+synthesisInput+(failures?"\n\nESPECIALISTAS QUE FALLARON:\n"+failures:"");
+    const final=await ask(synthesisSystem,synthesisTask,memoryContext,1400);
     let answer=String(final.answer||"");
-    // Validate the final synthesis as well: a specialist may deliver the figures correctly
-    // while SUPREMA accidentally omits them from the user-facing answer.
-    const synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer),...validateTaskAlignment(task,answer)].map(x=>"SUPREMA: "+x);
-    const allMissing=[...new Set([...missingDeliverables,...synthesisMissing])];
+    // Validate SUPREMA's synthesis; if it omits required sections, give it one bounded repair attempt.
+    let synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer),...validateTaskAlignment(task,answer)];
+    let synthesisRetryUsed=false, synthesisRetryError=null;
+    if(synthesisMissing.length) {
+      synthesisRetryUsed=true;
+      try {
+        const repaired=await ask(synthesisSystem+"\n\nCONTROL DE CALIDAD: la respuesta anterior omitió entregables obligatorios. Debes corregirlos todos antes de responder. Conserva los hechos de la misión, incorpora los apartados pertinentes de los especialistas, marca las cifras como hipótesis ilustrativas y no inventes evidencias. No te limites a enumerar faltantes: entrega una síntesis completa.",
+          "REESCRIBE LA SÍNTESIS COMPLETA. Entregables que faltan: "+synthesisMissing.join("; ")+".\n\nRESPUESTA ANTERIOR DE SUPREMA:\n"+answer+"\n\nMISIÓN ORIGINAL:\n"+synthesisTask+"\n\nRESULTADOS DE ESPECIALISTAS:\n"+synthesisInput,
+          memoryContext,1600);
+        if(repaired.answer) answer=String(repaired.answer);
+      } catch(retryError) {
+        synthesisRetryError=retryError?.message||"Falló el reintento de síntesis.";
+      }
+      synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer),...validateTaskAlignment(task,answer)];
+    }
+    const synthesisMissingLabels=synthesisMissing.map(x=>"SUPREMA: "+x);
+    const allMissing=[...new Set([...missingDeliverables,...synthesisMissingLabels])];
     if(allMissing.length) answer+="\n\nENTREGABLES NO COMPLETADOS — CONTROL DE CALIDAD\n"+allMissing.map(x=>"- "+x).join("\n")+"\nLa misión queda PARCIAL; no debe considerarse completada.";
+    if(synthesisRetryError) answer+="\n\nERROR EN REINTENTO DE SÍNTESIS\n"+synthesisRetryError;
     if(failures) answer+="\n\nESPECIALISTAS CON ERROR\n"+failures+"\nLa misión queda PARCIAL; no debe considerarse completada.";
     const status=allMissing.length||failures?"partial":"completed";
     let memorySaved=false;
     try { await writeMemory("suprema","orchestration","Misión: "+task.slice(0,1000)+"\nAgentes: "+plan.agents.join(", ")+"\nEstado: "+status+"\nEntregables pendientes: "+missingDeliverables.join("; ")+"\nSíntesis: "+answer.slice(0,1500),{delegated:plan.agents,provider:final.provider,status}); memorySaved=true; } catch(e) {}
     await finishTaskRun(taskRunId,{status,agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,answer:r.answer,error:r.error,deliverables_missing:r.deliverables_missing})),answer,provider:final.provider,model:final.model});
-    return res.status(200).json({ok:status==="completed",status:status.toUpperCase(),task_run_id:taskRunId,agent:"suprema",answer,provider:final.provider,model:final.model,delegation:{reason:plan.reason,agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,error:r.error,memory_read:r.memory_read,memory_saved:r.memory_saved,deliverables_missing:r.deliverables_missing,answer:r.answer}))},missing_deliverables:allMissing,memory_read:memoryRead,memory_saved:memorySaved});
+    return res.status(200).json({ok:status==="completed",status:status.toUpperCase(),task_run_id:taskRunId,agent:"suprema",answer,provider:final.provider,model:final.model,delegation:{reason:plan.reason,agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,error:r.error,memory_read:r.memory_read,memory_saved:r.memory_saved,deliverables_missing:r.deliverables_missing,answer:r.answer}))},missing_deliverables:allMissing,synthesis_retry_used:synthesisRetryUsed,synthesis_retry_error:synthesisRetryError,memory_read:memoryRead,memory_saved:memorySaved});
   } catch(e) {
     let taskLogError=null;
     try { await finishTaskRun(taskRunId,{status:"failed",error:e.message}); } catch(logError) { taskLogError=logError.message||"No se pudo guardar el estado fallido."; }
