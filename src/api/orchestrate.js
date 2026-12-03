@@ -6,13 +6,13 @@ const SPECIALISTS = Object.keys(ROLES).filter(x=>x!=="suprema");
 function explicitlyRequestedAgents(task) {
   const t=String(task||"").toLowerCase();
   const requested=[];
-  if(/opportunity\\s*[-& ]?\\s*hunter/.test(t)) requested.push("opportunity-hunter");
-  if(/money\\s*(?:&|and)\\s*growth|money-growth/.test(t)) requested.push("money-growth");
-  if(/sales\\s*copilot/.test(t)) requested.push("sales-copilot");
-  if(/social\\s*media(?:\\s*manager)?/.test(t)) requested.push("social-media");
-  if(/content\\s*factory/.test(t)) requested.push("content-factory");
-  if(/music(?:\\s*(?:&|and)\\s*video)?\\s*producer|music-video/.test(t)) requested.push("music-video");
-  if(/automation\\s*engineer/.test(t)) requested.push("automation-engineer");
+  if(/opportunity\s*[-& ]?\s*hunter/.test(t)) requested.push("opportunity-hunter");
+  if(/money\s*(?:&|and)\s*growth|money-growth/.test(t)) requested.push("money-growth");
+  if(/sales\s*copilot/.test(t)) requested.push("sales-copilot");
+  if(/social\s*media(?:\s*manager)?/.test(t)) requested.push("social-media");
+  if(/content\s*factory/.test(t)) requested.push("content-factory");
+  if(/music(?:\s*(?:&|and)\s*video)?\s*producer|music-video/.test(t)) requested.push("music-video");
+  if(/automation\s*engineer/.test(t)) requested.push("automation-engineer");
   return [...new Set(requested)].filter(x=>SPECIALISTS.includes(x)).slice(0,2);
 }
 function parsePlan(raw, task) {
