@@ -46,7 +46,28 @@ export async function executeAgent(agent, task) {
   // Injecting them caused specialists to recycle unrelated missions and contradict live checks.
   const durableMemories=memories.filter(m=>m.kind!=="interaction");
   const context=durableMemories.map(m=>"["+m.agent+"/"+m.kind+"] "+m.content).join("\n").slice(0,3000);
-  const specialistSystem=role+"\n\nREGLAS DE EJECUCIÓN DE ESTA DELEGACIÓN:\n- Atiende exclusivamente la misión incluida en el mensaje actual.\n- No reutilices ni inventes conversaciones, misiones, entregables, archivos, métricas o datos anteriores.\n- No afirmes que has navegado, llamado APIs, consultado archivos o accedido a sistemas externos si esta ejecución no te proporciona una herramienta y una prueba.\n- No digas que has leído o escrito en bases de datos; la persistencia la gestiona el orquestador.\n- Si faltan datos, marca DESCONOCIDO o PENDIENTE DE VALIDAR.\n- Entrega trabajo concreto para la misión actual, no una auditoría genérica de Nexora.";
+  const verifiedRuntimeContext = agent === "automation-engineer" ? [
+    "CONTEXTO TÉCNICO VERIFICADO DEL REPOSITORIO NEXORA (archivos inspeccionados; no extrapolar):",
+    "- Los únicos archivos API inspeccionados son src/api/health.js, src/api/agents.js, src/api/tasks.js, src/api/run.js, src/api/orchestrate.js y src/api/image.js.",
+    "- Los otros archivos inspeccionados son src/lib/memory.js, src/package.json y src/vercel.json. No cites src/routes/*.js, src/config/*.js ni scripts de migración: no aparecen en el árbol inspeccionado.",
+    "- Rutas existentes: GET /api/health, GET /api/agents, GET /api/tasks, POST /api/run, POST /api/orchestrate y POST /api/image.",
+    "- src/api/run.js configura Groq y OpenRouter. El health del preview confirmó Groq operativo con openai/gpt-oss-120b.",
+    "- src/lib/memory.js crea nexora_memory y nexora_task_runs en Neon/Postgres.",
+    "- src/api/health.js comprueba Groq, Neon, la presencia de FIRECRAWL_API_KEY y el endpoint de modelos Cloudflare. La presencia de la clave Firecrawl NO prueba una búsqueda.",
+    "- src/api/image.js llama a Cloudflare Workers AI con @cf/black-forest-labs/flux-1-schnell; el health de preview informó que faltan CLOUDFLARE_API_TOKEN y CLOUDFLARE_ACCOUNT_ID.",
+    "- En el código inspeccionado NO constan /suprema/ingreso, JWT/RSA/JWKS, SupremaService, SupremaVerifier, suprema_events ni suprema_audit.log.",
+    "- No consta una capa que publique en redes sociales o ejecute acciones en cuentas externas.",
+    "REGLA: distingue VERIFICADO EN CÓDIGO (cita únicamente una ruta exacta de la lista), NO CONSTA EN CÓDIGO INSPECCIONADO y PRUEBA PENDIENTE. Nunca inventes archivos, endpoints, clases, tablas, protocolos, tokens, logs ni componentes."
+  ].join("\n") : "";
+  const specialistSystem = role + [
+    "REGLAS DE EJECUCIÓN DE ESTA DELEGACIÓN:",
+    "- Atiende exclusivamente la misión actual.",
+    "- No inventes conversaciones, misiones, entregables, archivos, métricas o datos anteriores.",
+    "- No afirmes que has navegado, llamado APIs o accedido a sistemas externos sin herramienta y prueba.",
+    "- No digas que has leído o escrito en bases de datos; la persistencia la gestiona el orquestador.",
+    "- Si faltan datos, marca DESCONOCIDO o PENDIENTE DE VALIDAR.",
+    "- Entrega trabajo concreto para la misión actual, no una auditoría genérica de Nexora."
+  ].join("\n") + verifiedRuntimeContext;
   const result=await ask(specialistSystem,task,context);
   let memorySaved=false;
   try { await writeMemory(agent,"interaction","Tarea: "+task.slice(0,1200)+"\nRespuesta: "+result.answer.slice(0,1800),{provider:result.provider,model:result.model}); memorySaved=true; } catch(e) {}
