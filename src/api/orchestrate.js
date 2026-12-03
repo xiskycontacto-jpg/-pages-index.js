@@ -106,13 +106,17 @@ export default async function handler(req,res) {
       "MISIÓN ORIGINAL:\n"+task+"\n\nPLAN DE DELEGACIÓN:\n"+plan.reason+"\n\nRESULTADOS COMPLETOS DE LOS ESPECIALISTAS (no son pruebas externas):\n"+synthesisInput+(failures?"\n\nESPECIALISTAS QUE FALLARON:\n"+failures:""),
       memoryContext,1400);
     let answer=String(final.answer||"");
-    // Never let synthesis silently discard a required financial deliverable.
-    if(missingDeliverables.length) answer+="\n\nENTREGABLES NO COMPLETADOS — CONTROL DE CALIDAD\n"+missingDeliverables.map(x=>"- "+x).join("\n")+"\nLa misión queda PARCIAL; no debe considerarse completada.";
-    const status=missingDeliverables.length||failures?"partial":"completed";
+    // Validate the final synthesis as well: a specialist may deliver the figures correctly
+    // while SUPREMA accidentally omits them from the user-facing answer.
+    const synthesisMissing=validateMoneyAnswer(task,answer).map(x=>"SUPREMA: "+x);
+    const allMissing=[...new Set([...missingDeliverables,...synthesisMissing])];
+    if(allMissing.length) answer+="\n\nENTREGABLES NO COMPLETADOS — CONTROL DE CALIDAD\n"+allMissing.map(x=>"- "+x).join("\n")+"\nLa misión queda PARCIAL; no debe considerarse completada.";
+    if(failures) answer+="\n\nESPECIALISTAS CON ERROR\n"+failures+"\nLa misión queda PARCIAL; no debe considerarse completada.";
+    const status=allMissing.length||failures?"partial":"completed";
     let memorySaved=false;
     try { await writeMemory("suprema","orchestration","Misión: "+task.slice(0,1000)+"\nAgentes: "+plan.agents.join(", ")+"\nEstado: "+status+"\nEntregables pendientes: "+missingDeliverables.join("; ")+"\nSíntesis: "+answer.slice(0,1500),{delegated:plan.agents,provider:final.provider,status}); memorySaved=true; } catch(e) {}
     await finishTaskRun(taskRunId,{status,agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,answer:r.answer,error:r.error,deliverables_missing:r.deliverables_missing})),answer,provider:final.provider,model:final.model});
-    return res.status(200).json({ok:status==="completed",status:status.toUpperCase(),task_run_id:taskRunId,agent:"suprema",answer,provider:final.provider,model:final.model,delegation:{reason:plan.reason,agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,error:r.error,memory_read:r.memory_read,memory_saved:r.memory_saved,deliverables_missing:r.deliverables_missing,answer:r.answer}))},missing_deliverables:missingDeliverables,memory_read:memoryRead,memory_saved:memorySaved});
+    return res.status(200).json({ok:status==="completed",status:status.toUpperCase(),task_run_id:taskRunId,agent:"suprema",answer,provider:final.provider,model:final.model,delegation:{reason:plan.reason,agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,error:r.error,memory_read:r.memory_read,memory_saved:r.memory_saved,deliverables_missing:r.deliverables_missing,answer:r.answer}))},missing_deliverables:allMissing,memory_read:memoryRead,memory_saved:memorySaved});
   } catch(e) {
     let taskLogError=null;
     try { await finishTaskRun(taskRunId,{status:"failed",error:e.message}); } catch(logError) { taskLogError=logError.message||"No se pudo guardar el estado fallido."; }
