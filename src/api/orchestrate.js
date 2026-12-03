@@ -50,13 +50,13 @@ function validateMoneyAnswer(task, answer) {
   const requested=requestedMoneyFields(task);
   if(!requested.length) return [];
   const a=String(answer||"").toLowerCase();
-  const unknown=/(pendiente|desconocido|no disponible|no verificable|requiere validaci[oó]n)/i;
-  const amount=/(\d+(?:[.,]\d+)?\s*(?:€|eur|euros?))/i;
-  const pct=/(\d+(?:[.,]\d+)?\s*%)/;
+  const euroAmount=/\d+(?:[.,]\d+)?\s*(?:€|eur|euros?)/i;
+  const pct=/\d+(?:[.,]\d+)?\s*%/;
+  const arithmetic=/\d+(?:[.,]\d+)?\s*(?:€|eur)?\s*[-+*/]\s*\d+(?:[.,]\d+)?/;
   const missing=[];
-  if(requested.some(x=>x.startsWith("precios")) && !(/precio|tarifa|plan|paquete/.test(a) && (amount.test(a)||unknown.test(a)))) missing.push("precios con importes o rango explícito");
-  if(requested.some(x=>x.startsWith("costes")) && !(/coste|costo|gasto|inversi[oó]n/.test(a) && (amount.test(a)||unknown.test(a)))) missing.push("costes con importes o indicación expresa de dato desconocido");
-  if(requested.some(x=>x.startsWith("margen")) && !(/margen|rentabilidad|beneficio/.test(a) && (pct.test(a)||amount.test(a)||unknown.test(a)))) missing.push("margen o rentabilidad con cálculo/porcentaje o dato pendiente");
+  if(requested.some(x=>x.startsWith("precios")) && !(/precio|tarifa|plan|paquete/.test(a) && euroAmount.test(a))) missing.push("precios con importes numéricos en euros (las etiquetas PENDIENTE DE VALIDAR no cuentan como importe)");
+  if(requested.some(x=>x.startsWith("costes")) && !(/coste|costo|gasto|inversi[oó]n/.test(a) && euroAmount.test(a))) missing.push("costes con importes numéricos en euros (las etiquetas PENDIENTE DE VALIDAR no cuentan como importe)");
+  if(requested.some(x=>x.startsWith("margen")) && !(/margen|rentabilidad|beneficio/.test(a) && (pct.test(a)||arithmetic.test(a)))) missing.push("margen con porcentaje numérico o fórmula aritmética con cifras (PENDIENTE DE VALIDAR no cuenta)");
   if(requested.some(x=>x.startsWith("decisión")) && !(/\b(go|test|no-go)\b/i.test(a))) missing.push("decisión GO / TEST / NO-GO razonada");
   return missing;
 }
@@ -106,7 +106,7 @@ export default async function handler(req,res) {
     const results=[];
     // Sequential specialist calls avoid concurrent bursts against free-provider RPM/TPM quotas.
     for(const agent of plan.agents) {
-      const delegated="MISIÓN DELEGADA POR SUPREMA. Objetivo principal: "+task+"\nTu responsabilidad: aporta tu análisis especializado, concreto y accionable. Cumple todos los entregables expresamente solicitados para tu especialidad y utiliza encabezados separados para cada uno. Si faltan datos, no inventes: cuantifica solo como hipótesis ilustrativa claramente etiquetada o declara PENDIENTE DE VALIDAR. Para precios, costes y márgenes, muestra importes, fórmulas y supuestos; si no hay base fiable, indícalo expresamente. Termina con una lista de entregables completados y pendientes. REGLA DE EVIDENCIA: no inventes empresas, clientes, entrevistas, registros, métricas, volúmenes, infraestructuras, presupuestos, fuentes ni hechos locales. Separa HECHOS aportados, HIPÓTESIS y VALIDACIONES PENDIENTES.";
+      const delegated="MISIÓN DELEGADA POR SUPREMA. Objetivo principal: "+task+"\nTu responsabilidad: aporta tu análisis especializado, concreto y accionable. Cumple todos los entregables expresamente solicitados para tu especialidad y utiliza encabezados separados para cada uno. Si se solicitan precios, costes o márgenes, proporciona estimaciones numéricas conservadoras etiquetadas HIPÓTESIS ILUSTRATIVA, con supuestos y fórmula; nunca las presentes como hechos verificados. Usa PENDIENTE DE VALIDAR solo cuando sea imposible construir una estimación responsable; en ese caso el control de calidad dejará la misión PARCIAL. Para precios, costes y márgenes, muestra importes, fórmulas y supuestos; si no hay base fiable, indícalo expresamente. Termina con una lista de entregables completados y pendientes. REGLA DE EVIDENCIA: no inventes empresas, clientes, entrevistas, registros, métricas, volúmenes, infraestructuras, presupuestos, fuentes ni hechos locales. Separa HECHOS aportados, HIPÓTESIS y VALIDACIONES PENDIENTES.";
       try {
         let result=await executeAgent(agent,delegated);
         let missing=validateAgentAnswer(task,agent,result.answer);
