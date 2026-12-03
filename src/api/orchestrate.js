@@ -87,9 +87,9 @@ function validateTaskAlignment(task, answer) {
   const a=String(answer||"").toLowerCase();
   const missing=[];
   const rules=[
-    {when:/llamadas?\\s+(?:perdidas?|no\\s+atendidas?)/,has:/llamadas?\\s+(?:perdidas?|no\\s+atendidas?)|llamadas?\\s+sin\\s+responder/,label:"la respuesta debe abordar expresamente las llamadas perdidas/no atendidas"},
-    {when:/solicitudes?\\s+de\\s+cita/,has:/solicitudes?\\s+de\\s+cita|citas?|agenda/,label:"la respuesta debe abordar las solicitudes de cita o la agenda"},
-    {when:/cl[ií]nicas?\\s+dentales?/,has:/cl[ií]nicas?\\s+dentales?|consultorios?\\s+odontol[oó]gicos?/,label:"la respuesta debe mantenerse centrada en clínicas dentales"},
+    {when:/llamadas?\s+(?:perdidas?|no\s+atendidas?)/,has:/llamadas?\s+(?:perdidas?|no\s+atendidas?)|llamadas?\s+sin\s+responder/,label:"la respuesta debe abordar expresamente las llamadas perdidas/no atendidas"},
+    {when:/solicitudes?\s+de\s+cita/,has:/solicitudes?\s+de\s+cita|citas?|agenda/,label:"la respuesta debe abordar las solicitudes de cita o la agenda"},
+    {when:/cl[ií]nicas?\s+dentales?/,has:/cl[ií]nicas?\s+dentales?|consultorios?\s+odontol[oó]gicos?/,label:"la respuesta debe mantenerse centrada en clínicas dentales"},
     {when:/automatizaci[oó]n|automatizar/,has:/automatiz|autom[aá]tic/,label:"la respuesta debe abordar la automatización solicitada"}
   ];
   for(const rule of rules) if(rule.when.test(t)&&!rule.has.test(a)) missing.push(rule.label);
