@@ -57,7 +57,7 @@ function validateMoneyAnswer(task, answer) {
   if(requested.some(x=>x.startsWith("precios")) && !(/precio|tarifa|plan|paquete/.test(a) && euroAmount.test(a))) missing.push("precios con importes numéricos en euros (las etiquetas PENDIENTE DE VALIDAR no cuentan como importe)");
   if(requested.some(x=>x.startsWith("costes")) && !(/coste|costo|gasto|inversi[oó]n/.test(a) && euroAmount.test(a))) missing.push("costes con importes numéricos en euros (las etiquetas PENDIENTE DE VALIDAR no cuentan como importe)");
   if(requested.some(x=>x.startsWith("margen")) && !(/margen|rentabilidad|beneficio/.test(a) && (pct.test(a)||arithmetic.test(a)))) missing.push("margen con porcentaje numérico o fórmula aritmética con cifras (PENDIENTE DE VALIDAR no cuenta)");
-  if(requested.some(x=>x.startsWith("decisión")) && !(/decisi[oó]n[\\s\\S]{0,120}?\\b(go|test|no-go)\\b/i.test(a))) missing.push("decisión GO / TEST / NO-GO expresamente etiquetada y razonada");
+  if(requested.some(x=>x.startsWith("decisión")) && !(/decisi[oó]n[\s\S]{0,120}?\b(go|test|no-go)\b/i.test(a))) missing.push("decisión GO / TEST / NO-GO expresamente etiquetada y razonada");
   return missing;
 }
 
