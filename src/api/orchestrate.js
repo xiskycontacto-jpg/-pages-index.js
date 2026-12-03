@@ -50,7 +50,7 @@ function validateMoneyAnswer(task, answer) {
   const requested=requestedMoneyFields(task);
   if(!requested.length) return [];
   const a=String(answer||"").toLowerCase();
-  const euroAmount=/\d+(?:[.,]\d+)?\s*(?:€|eur|euros?)/i;
+  const euroAmount=/(?:€\s*\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?\s*(?:€|eur|euros?))/i;
   const pct=/\d+(?:[.,]\d+)?\s*%/;
   const arithmetic=/\d+(?:[.,]\d+)?\s*(?:€|eur)?\s*[-+*/]\s*\d+(?:[.,]\d+)?/;
   const missing=[];
