@@ -100,6 +100,23 @@ function validateAgentAnswer(task, agent, answer) {
   return [...missing,...validateTaskAlignment(task,answer)];
 }
 
+function validateFinancialConsistency(answer) {
+  const marker="COMPLEMENTO DE SÍNTESIS";
+  const index=String(answer||"").indexOf(marker);
+  if(index<0) return [];
+  const section=String(answer).slice(index);
+  const priceMatch=section.match(/precio piloto[\\s\\S]{0,100}?€\\s*([\\d.,]+)/i);
+  const costMatch=section.match(/coste directo total[\\s\\S]{0,260}?=\\s*\\*{0,2}€\\s*([\\d.,]+)/i);
+  const marginMatch=section.match(/margen bruto[\\s\\S]{0,260}?≈\\s*\\*{0,2}([\\d.,]+)\\s*%/i);
+  if(!priceMatch||!costMatch||!marginMatch) return ["el complemento financiero debe mostrar precio, coste total y margen calculado en una misma sección"];
+  const num=s=>Number(String(s).replace(/\\./g,"").replace(",","."));
+  const price=num(priceMatch[1]), cost=num(costMatch[1]), margin=num(marginMatch[1]);
+  if(!Number.isFinite(price)||!Number.isFinite(cost)||!Number.isFinite(margin)||price<=0) return ["no se pudieron interpretar las cifras del complemento financiero"];
+  const expected=(price-cost)/price*100;
+  if(Math.abs(expected-margin)>2) return ["el porcentaje de margen no coincide con el precio y el coste del complemento financiero"];
+  return [];
+}
+
 export default async function handler(req,res) {
   if(req.method!=="POST") return res.status(405).json({ok:false,error:"Método no permitido"});
   const task=String(req.body?.task||"").trim();
@@ -146,7 +163,7 @@ export default async function handler(req,res) {
     const final=await ask(synthesisSystem,synthesisTask,memoryContext,1400);
     let answer=String(final.answer||"");
     // Validate SUPREMA's synthesis; if it omits required sections, give it one bounded repair attempt.
-    let synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer),...validateTaskAlignment(task,answer)];
+    let synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer),...validateTaskAlignment(task,answer),...validateFinancialConsistency(answer)];
     let synthesisRetryUsed=false, synthesisRetryError=null;
     if(synthesisMissing.length) {
       synthesisRetryUsed=true;
@@ -154,11 +171,11 @@ export default async function handler(req,res) {
         const repairSystem="Eres SUPREMA. Completa únicamente los entregables que faltan. Usa los datos de los especialistas como hipótesis, nunca como hechos verificados. No inventes cifras ni evidencias. Si un dato no existe, decláralo pendiente.";
         const repairTask="COMPLEMENTA LA SÍNTESIS EXISTENTE; no la reescribas. Campos que faltan: "+synthesisMissing.join("; ")+".\nMISIÓN: "+task.slice(0,1200)+"\nDATOS DE LOS ESPECIALISTAS:\n"+synthesisInput.slice(0,6500)+"\nEntrega solo los apartados faltantes, con importes en euros, porcentajes y decisión razonada cuando esos datos estén disponibles.";
         const repaired=await ask(repairSystem,repairTask,memoryContext,900);
-        if(repaired.answer) answer+="\n\nCOMPLEMENTO DE SÍNTESIS — REINTENTO DE SUPREMA\n"+String(repaired.answer);
+        if(repaired.answer) answer+="\n\nCOMPLEMENTO DE SÍNTESIS — REINTENTO DE SUPREMA\nEsta sección prevalece y sustituye cualquier cifra financiera contradictoria indicada anteriormente.\n"+String(repaired.answer);
       } catch(retryError) {
         synthesisRetryError=retryError?.message||"Falló el reintento de síntesis.";
       }
-      synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer),...validateTaskAlignment(task,answer)];
+      synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer),...validateTaskAlignment(task,answer),...validateFinancialConsistency(answer)];
     }
     const synthesisMissingLabels=synthesisMissing.map(x=>"SUPREMA: "+x);
     const allMissing=[...new Set([...missingDeliverables,...synthesisMissingLabels])];
