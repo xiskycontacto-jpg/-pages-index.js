@@ -40,7 +40,7 @@ function validateSupremaAnswer(answer, task, plan) {
       issues.push("SUPREMA mencionó un especialista que no fue ejecutado: "+id+".");
     }
   }
-  const inventedRole=/especialista en [a-záéíóúñ /-]{4,90}|especialista recomendado|especialista asignado|designar al especialista|asignar a este especialista|notificarle la misión|analista de mercado b2b/i.test(output);
+  const inventedRole=/especialista en [a-záéíóúñ \/-]{4,90}|especialista recomendado|especialista asignado|designar al especialista|asignar a este especialista|notificarle la misión|analista de mercado b2b/i.test(output);
   if(inventedRole && !/crear un nuevo especialista|contratar un especialista|recomendar un perfil/i.test(request)) {
     issues.push("SUPREMA añadió un perfil o una acción de personal no solicitada.");
   }
