@@ -77,7 +77,7 @@ export function validateSpecialistAnswer(answer, task="") {
   if(/especialista recomendado|especialista asignado|analista de producto\\s*[–-]|perfil con experiencia en|quien podrá diseñar|perfil recomendado/i.test(output)) {
     issues.push("El agente inventa un cargo, perfil profesional o responsable humano.");
   }
-  if(/benchmark (?:de|interno|basado)|según estudios|los estudios (?:muestran|indican|confirman)|estudios (?:demuestran|confirman|indican que)|tendencia de digitalización|observación general|métricas? (?:de impacto )?(?:comunes|habituales)|estrategia típica|problemas habituales|datos de mercado indican|precios observados|rango de precios observado|basado en estudios|según datos del mercado|prácticas habituales del sector/i.test(output)) {
+  if(/benchmark (?:de|interno|basado)|según (?:los )?estudios|los estudios (?:muestran|indican|confirman)|estudios (?:demuestran|confirman|indican que)|datos de mercado indican|precios observados|rango de precios observado|basado en estudios|según datos del mercado|según informes|según plataformas freelance/i.test(output)) {
     issues.push("El agente atribuye afirmaciones a estudios, tendencias o referencias externas que no se han aportado ni verificado.");
   }
   if(/hemos (?:entrevistado|contactado|hablado con)|clientes (?:reales|confirmados) han|se ha comprobado con clientes|datos recopilados en campo/i.test(output)) {
