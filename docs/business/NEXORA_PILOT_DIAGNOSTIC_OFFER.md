@@ -47,9 +47,13 @@ Antes de fijarlo, medir el tiempo real de preparación y entrega, definir númer
 
 No usar el modelo hipotético de 199 €/clínica/mes ni las cifras de 70 € y 12.000 € como tarifas o costes de este servicio.
 
-## Cliente y segmento
+## Cliente y segmento — primera hipótesis
 
-No se fija aún un único sector. En la primera ronda se entrevistarán negocios locales de servicios con tareas administrativas o comerciales repetitivas. Se elegirá un solo segmento cuando haya evidencia de un problema común y disposición a pagar.
+Primer segmento a validar: talleres mecánicos independientes. Es una hipótesis de prospección, no una afirmación de que los talleres listados tengan un problema concreto.
+
+Motivo de elección: suelen tener procesos observables que se pueden analizar sin acceder a datos sensibles —consultas, solicitudes de presupuesto, coordinación de citas y seguimiento de presupuestos— y permiten empezar con un diagnóstico sin instalar software.
+
+La primera ronda comprobará si estos procesos realmente generan trabajo repetitivo, retrasos o pérdida de oportunidades. Si las conversaciones no lo confirman, se cambia de segmento. No se presupone que los talleres acepten una solución ni que necesiten automatización.
 
 ## Criterios para aceptar un piloto
 
