@@ -109,7 +109,7 @@ function firstEuroAmount(text, patterns) {
   for(const pattern of patterns) {
     const m=source.match(pattern);
     if(m) {
-      const raw=String(m[1]).replace(/\s/g,"").replace(/\.(?=\d{3}(?:\D|$))/g,"").replace(",",".");
+      const raw=String(m[1]||m[2]||"").replace(/\s/g,"").replace(/\.(?=\d{3}(?:\D|$))/g,"").replace(",",".");
       const value=Number(raw);
       if(Number.isFinite(value)&&value>=0) return value;
     }
