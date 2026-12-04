@@ -99,9 +99,16 @@ function validateTaskAlignment(task, answer) {
   for(const rule of rules) if(rule.when.test(t)&&!rule.has.test(a)) missing.push(rule.label);
   return missing;
 }
+function validateAnswerCompleteness(answer) {
+  const value=String(answer||"").trim();
+  if(!value) return ["respuesta vacía"];
+  const tail=value.slice(-180).trim();
+  if(/[–—,:;]$/.test(tail) || /\\b(?:y|o|de|para|con|en|que|el|la|un|una|los|las)\\s*$/i.test(tail)) return ["respuesta aparentemente truncada: termina en una frase o lista sin cerrar"];
+  return [];
+}
 function validateAgentAnswer(task, agent, answer) {
   const missing=agent==="money-growth"?validateMoneyAnswer(task,answer):agent==="opportunity-hunter"?validateOpportunityAnswer(task,answer):[];
-  return [...missing,...validateTaskAlignment(task,answer)];
+  return [...missing,...validateTaskAlignment(task,answer),...validateAnswerCompleteness(answer)];
 }
 
 function firstEuroAmount(text, patterns) {
@@ -298,7 +305,7 @@ export default async function handler(req,res) {
     } catch(error) {
       synthesisProviderError=error?.message||"Falló el proveedor de síntesis.";
       const market=results.find(r=>r.agent==="opportunity-hunter"&&r.ok);
-      answer="# SUPREMA — Síntesis de contingencia\n\nLa síntesis automática no estuvo disponible. Se conserva el trabajo real de los especialistas sin presentarlo como evidencia externa.\n\n## Problema y cliente objetivo\n"+(market?String(market.answer||"").slice(0,3000):"Pendiente de análisis.")+"\n\n## Modelo financiero\nSe incorpora el bloque financiero estructurado de Money & Growth cuando sus importes en euros pueden extraerse y comprobarse.\n\n## Estado de la evidencia\nNo se han verificado fuentes externas en esta ejecución. Las cifras y descripciones de mercado son hipótesis pendientes de validar.";
+      answer="# SUPREMA — Síntesis de contingencia\n\nLa síntesis automática no estuvo disponible. Se conserva el trabajo real de los especialistas sin presentarlo como evidencia externa.\n\n## Problema y cliente objetivo\n"+(market?String(market.answer||"").slice(0,5000):"Pendiente de análisis.")+"\n\n## Modelo financiero\nSe incorpora el bloque financiero estructurado de Money & Growth cuando sus importes en euros pueden extraerse y comprobarse.\n\n## Estado de la evidencia\nNo se han verificado fuentes externas en esta ejecución. Las cifras y descripciones de mercado son hipótesis pendientes de validar.";
     }
     const financialSupplement=buildFinancialSupplement(task,results);
     if(financialSupplement) {
