@@ -24,7 +24,7 @@ function parsePlan(raw) {
 }
 export default async function handler(req,res) {
   if(req.method!=="POST") return res.status(405).json({ok:false,error:"Método no permitido"});
-  let limit; try { limit=await consumeApiLimit(req,"orchestrate",6,600); } catch(e) { return res.status(503).json({ok:false,error:"Control de uso temporalmente no disponible; no se ha ejecutado la misión."}); }
+  let limit; try { limit=await consumeApiLimit(req,"orchestrate",3,600); } catch(e) { return res.status(503).json({ok:false,error:"Control de uso temporalmente no disponible; no se ha ejecutado la misión."}); }
   if(!limit.allowed) { res.setHeader("Retry-After",String(limit.retryAfter)); return res.status(429).json({ok:false,error:"Límite temporal de ejecuciones de SUPREMA alcanzado. Inténtalo más tarde.",retry_after_seconds:limit.retryAfter}); }
   const task=String(req.body?.task||"").trim();
   if(!task) return res.status(400).json({ok:false,error:"Escribe una tarea para SUPREMA."});
