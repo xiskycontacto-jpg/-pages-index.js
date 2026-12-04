@@ -1,4 +1,5 @@
 import { neon } from "@neondatabase/serverless";
+import { createHash } from "node:crypto";
 
 let client;
 function sql() {
@@ -28,6 +29,11 @@ export async function ensureMemory() {
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`;
   await db`CREATE INDEX IF NOT EXISTS nexora_task_runs_created_idx ON nexora_task_runs(created_at DESC)`;
+  await db`CREATE TABLE IF NOT EXISTS nexora_api_limits (
+    bucket TEXT PRIMARY KEY,
+    hits INTEGER NOT NULL DEFAULT 0,
+    window_start TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`;
   return db;
 }
 export async function readMemory(agent, limit = 8) {
@@ -62,4 +68,22 @@ export async function listTaskRuns(limit = 20) {
   const db = await ensureMemory();
   return await db`SELECT id,task,status,agents,answer,error,provider,model,created_at,updated_at
     FROM nexora_task_runs ORDER BY created_at DESC LIMIT ${Math.max(1,Math.min(50,Number(limit)||20))}`;
+}
+
+// Per-IP execution throttling. Only a one-way hash of the address is persisted.
+export async function consumeApiLimit(req, route, maxHits = 8, windowSeconds = 600) {
+  const forwarded = String(req.headers?.["x-forwarded-for"] || req.headers?.["x-real-ip"] || "unknown").split(",")[0].trim();
+  const ipHash = createHash("sha256").update(forwarded).digest("hex");
+  const bucket = route + ":" + ipHash;
+  const db = await ensureMemory();
+  const rows = await db\`INSERT INTO nexora_api_limits(bucket,hits,window_start)
+    VALUES(\${bucket},1,NOW())
+    ON CONFLICT(bucket) DO UPDATE SET
+      hits=CASE WHEN nexora_api_limits.window_start <= NOW() - (\${windowSeconds} * INTERVAL '1 second') THEN 1 ELSE nexora_api_limits.hits+1 END,
+      window_start=CASE WHEN nexora_api_limits.window_start <= NOW() - (\${windowSeconds} * INTERVAL '1 second') THEN NOW() ELSE nexora_api_limits.window_start END
+    RETURNING hits,window_start\`;
+  const hits = Number(rows[0]?.hits || 1);
+  const started = new Date(rows[0]?.window_start || Date.now()).getTime();
+  const retryAfter = Math.max(1, Math.ceil((started + windowSeconds * 1000 - Date.now()) / 1000));
+  return { allowed: hits <= maxHits, remaining: Math.max(0, maxHits - hits), retryAfter };
 }
