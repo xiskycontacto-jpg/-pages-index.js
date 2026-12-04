@@ -76,12 +76,12 @@ export async function consumeApiLimit(req, route, maxHits = 8, windowSeconds = 6
   const ipHash = createHash("sha256").update(forwarded).digest("hex");
   const bucket = route + ":" + ipHash;
   const db = await ensureMemory();
-  const rows = await db\`INSERT INTO nexora_api_limits(bucket,hits,window_start)
-    VALUES(\${bucket},1,NOW())
+  const rows = await db`INSERT INTO nexora_api_limits(bucket,hits,window_start)
+    VALUES(${bucket},1,NOW())
     ON CONFLICT(bucket) DO UPDATE SET
-      hits=CASE WHEN nexora_api_limits.window_start <= NOW() - (\${windowSeconds} * INTERVAL '1 second') THEN 1 ELSE nexora_api_limits.hits+1 END,
-      window_start=CASE WHEN nexora_api_limits.window_start <= NOW() - (\${windowSeconds} * INTERVAL '1 second') THEN NOW() ELSE nexora_api_limits.window_start END
-    RETURNING hits,window_start\`;
+      hits=CASE WHEN nexora_api_limits.window_start <= NOW() - (${windowSeconds} * INTERVAL '1 second') THEN 1 ELSE nexora_api_limits.hits+1 END,
+      window_start=CASE WHEN nexora_api_limits.window_start <= NOW() - (${windowSeconds} * INTERVAL '1 second') THEN NOW() ELSE nexora_api_limits.window_start END
+    RETURNING hits,window_start`;
   const hits = Number(rows[0]?.hits || 1);
   const started = new Date(rows[0]?.window_start || Date.now()).getTime();
   const retryAfter = Math.max(1, Math.ceil((started + windowSeconds * 1000 - Date.now()) / 1000));
