@@ -51,11 +51,11 @@ export function validateSpecialistAnswer(answer, task="") {
   const output=String(answer||"").toLowerCase();
   const input=String(task||"").toLowerCase();
   const issues=[];
-  const factsMatch=output.match(/(?:hechos aportados|hechos explícitos|información explícita recibida)([\\s\\S]*?)(?=hipótesis|validaciones pendientes|$)/i);
+  const factsMatch=output.match(/(?:hechos aportados|hechos explícitos|información explícita recibida)([\s\S]*?)(?=hipótesis|validaciones pendientes|$)/i);
   const facts=factsMatch?.[1]||"";
   const factTerms=[
-    ["agenda",/\\bagenda\\b/i],
-    ["facturación",/factur(?:a|as|ación|ar|ar\\b)/i],
+    ["agenda",/\bagenda\b/i],
+    ["facturación",/factur(?:a|as|ación|ar|ar\b)/i],
     ["atención al cliente",/atención al cliente/i],
     ["suscripción",/suscripci[oó]n/i],
     ["personal administrativo interno",/personal administrativo interno/i],
