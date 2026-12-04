@@ -133,6 +133,11 @@ function buildFinancialSupplement(task, results) {
     /coste\s+variable\s+total[^\n]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
     /coste\s+directo\s+por\s+cl[ií]nica[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i
   ]);
+  const fixed=firstEuroAmount(source,[
+    /costes?\s+fijos\s+(?:totales?\s+)?mensuales?[^\n]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /gastos?\s+fijos\s+(?:totales?\s+)?mensuales?[^\n]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /total\s+costes?\s+fijos[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i
+  ]);
   // Currency values outside EUR are intentionally not converted or treated as euros.
   if(price===null||direct===null||price<=0||direct<0||direct>=price) return "";
   const margin=(price-direct)/price*100;
