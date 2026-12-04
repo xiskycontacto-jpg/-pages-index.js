@@ -57,11 +57,19 @@ export function validateSpecialistAnswer(answer, task="") {
     ["agenda",/\bagenda\b/i],
     ["facturación",/factur(?:a|as|ación|ar|ar\b)/i],
     ["atención al cliente",/atención al cliente/i],
-    ["suscripción",/suscripci[oó]n/i],
+    ["suscripción o tarifa mensual",/suscripci[oó]n|tarifa fija mensual|precio mensual/i],
     ["personal administrativo interno",/personal administrativo interno/i],
     ["inventario",/inventario/i],
     ["WhatsApp",/whatsapp/i],
-    ["conciliación bancaria",/conciliación bancaria/i]
+    ["conciliación bancaria",/conciliación bancaria/i],
+    ["modalidad remota o presencial",/remot[oa]|online|presencial/i],
+    ["horas de servicio",/horas? (?:semanales|por semana)|\b\d+\s*horas/i],
+    ["periodo de prueba",/periodo de prueba|semanas? de prueba/i],
+    ["atención telefónica",/atención telefónica|llamadas/i],
+    ["gestión de citas",/gestión de citas|citas/i],
+    ["informes",/informes? básicos/i],
+    ["CRM",/\bcrm\b/i],
+    ["segmentos de negocio concretos",/caf[eé]s|peluquer[ií]as|restaurantes|minoristas/i]
   ];
   for(const [label,pattern] of factTerms) {
     if(pattern.test(facts) && !pattern.test(input)) issues.push("El agente presentó como hecho aportado un detalle no incluido en la misión: "+label+".");
@@ -86,7 +94,7 @@ export async function executeAgent(agent, task) {
   // Injecting them caused specialists to recycle unrelated missions and contradict live checks.
   const durableMemories=memories.filter(m=>m.kind!=="interaction");
   const context=durableMemories.map(m=>"["+m.agent+"/"+m.kind+"] "+m.content).join("\n").slice(0,3000);
-  const specialistSystem=role+"\n\nREGLAS DE EJECUCIÓN DE ESTA DELEGACIÓN:\n- Atiende exclusivamente la misión incluida en el mensaje actual.\n- No reutilices ni inventes conversaciones, misiones, entregables, archivos, métricas o datos anteriores.\n- No afirmes que has navegado, llamado APIs, consultado archivos o accedido a sistemas externos si esta ejecución no te proporciona una herramienta y una prueba.\n- No digas que has leído o escrito en bases de datos; la persistencia la gestiona el orquestador.\n- Si faltan datos, marca DESCONOCIDO o PENDIENTE DE VALIDAR.\n- No inventes un cargo humano, perfil profesional ni equipo adicional; tu identidad es únicamente el ID del agente asignado.\n- No atribuyas afirmaciones a benchmarks, estudios, tendencias, estadísticas, precios de mercado, prácticas habituales o plataformas externas si la misión no aporta una fuente concreta.\n- No uses expresiones como según estudios, benchmark, observación general, tendencia del mercado, habitual o típico para dar apariencia de evidencia. Si es una idea propia, etiquétala como HIPÓTESIS NO VERIFICADA y explica que no procede de datos externos.\n- No inventes rangos de precios, porcentajes ni métricas como si fueran referencias reales; solo propón cifras ilustrativas si la misión pide expresamente ejemplos y etiquétalas como tales.\n- Entrega trabajo concreto para la misión actual, no una auditoría genérica de Nexora.";
+  const specialistSystem=role+"\n\nREGLAS DE EJECUCIÓN DE ESTA DELEGACIÓN:\n- Atiende exclusivamente la misión incluida en el mensaje actual.\n- No reutilices ni inventes conversaciones, misiones, entregables, archivos, métricas o datos anteriores.\n- No afirmes que has navegado, llamado APIs, consultado archivos o accedido a sistemas externos si esta ejecución no te proporciona una herramienta y una prueba.\n- No digas que has leído o escrito en bases de datos; la persistencia la gestiona el orquestador.\n- Si faltan datos, marca DESCONOCIDO o PENDIENTE DE VALIDAR.\n- No inventes un cargo humano, perfil profesional ni equipo adicional; tu identidad es únicamente el ID del agente asignado.\n- En HECHOS APORTADOS, incluye únicamente datos expresamente escritos en la misión actual. No completes ni supongas funciones, precios, modalidad, duración, clientes, sectores, características o condiciones. Si no se indican, escribe NO APORTADO. Los ejemplos que tú propongas nunca son hechos.\n- No atribuyas afirmaciones a benchmarks, estudios, tendencias, estadísticas, precios de mercado, prácticas habituales o plataformas externas si la misión no aporta una fuente concreta.\n- No uses expresiones como según estudios, benchmark, observación general, tendencia del mercado, habitual o típico para dar apariencia de evidencia. Si es una idea propia, etiquétala como HIPÓTESIS NO VERIFICADA y explica que no procede de datos externos.\n- No inventes rangos de precios, porcentajes ni métricas como si fueran referencias reales; solo propón cifras ilustrativas si la misión pide expresamente ejemplos y etiquétalas como tales.\n- Entrega trabajo concreto para la misión actual, no una auditoría genérica de Nexora.";
   const result=await ask(specialistSystem,task,context);
   const qualityIssues=validateSpecialistAnswer(result.answer,task);
   let memorySaved=false;
