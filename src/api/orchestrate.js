@@ -315,7 +315,7 @@ export default async function handler(req,res) {
     }
     if(synthesisProviderError) answer+="\n\nSÍNTESIS DE CONTINGENCIA — motivo: "+synthesisProviderError;
     // Validate SUPREMA's synthesis; if it omits required sections, give it one bounded repair attempt.
-    let synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer),...validateTaskAlignment(task,answer),...validateFinancialConsistency(task,answer)];
+    let synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer),...validateTaskAlignment(task,answer),...validateFinancialConsistency(task,answer),...validateAnswerCompleteness(answer)];
     let synthesisRetryUsed=false, synthesisRetryError=null;
     if(synthesisMissing.length) {
       synthesisRetryUsed=true;
@@ -327,7 +327,7 @@ export default async function handler(req,res) {
       } catch(retryError) {
         synthesisRetryError=retryError?.message||"Falló el reintento de síntesis.";
       }
-      synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer),...validateTaskAlignment(task,answer),...validateFinancialConsistency(task,answer)];
+      synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer),...validateTaskAlignment(task,answer),...validateFinancialConsistency(task,answer),...validateAnswerCompleteness(answer)];
     }
     const synthesisMissingLabels=synthesisMissing.map(x=>"SUPREMA: "+x);
     const allMissing=[...new Set([...missingDeliverables,...synthesisMissingLabels])];
