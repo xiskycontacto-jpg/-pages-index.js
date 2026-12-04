@@ -1,6 +1,9 @@
+import { consumeApiLimit } from "../lib/memory.js";
 export const config = { maxDuration: 180 };
 export default async function handler(req,res) {
   if(req.method!=="POST") return res.status(405).json({error:"Método no permitido"});
+  let limit; try { limit=await consumeApiLimit(req,"image",3,600); } catch(e) { return res.status(503).json({ok:false,error:"Control de uso temporalmente no disponible."}); }
+  if(!limit.allowed) { res.setHeader("Retry-After",String(limit.retryAfter)); return res.status(429).json({ok:false,error:"Límite temporal de imágenes alcanzado.",retry_after_seconds:limit.retryAfter}); }
   const prompt=String(req.body?.prompt||"").trim();
   if(!prompt) return res.status(400).json({error:"Escribe una descripción de imagen."});
   if(prompt.length>1800) return res.status(413).json({error:"El prompt supera 1.800 caracteres."});
