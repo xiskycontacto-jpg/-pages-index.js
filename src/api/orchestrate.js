@@ -103,7 +103,7 @@ function validateAnswerCompleteness(answer) {
   const value=String(answer||"").trim();
   if(!value) return ["respuesta vacía"];
   const tail=value.slice(-180).trim();
-  if(/[–—,:;]$/.test(tail) || /\\b(?:y|o|de|para|con|en|que|el|la|un|una|los|las)\\s*$/i.test(tail)) return ["respuesta aparentemente truncada: termina en una frase o lista sin cerrar"];
+  if(/[–—,:;]$/.test(tail) || /\b(?:y|o|de|para|con|en|que|el|la|un|una|los|las)\s*$/i.test(tail)) return ["respuesta aparentemente truncada: termina en una frase o lista sin cerrar"];
   return [];
 }
 function validateAgentAnswer(task, agent, answer) {
@@ -316,6 +316,7 @@ export default async function handler(req,res) {
     if(synthesisProviderError) answer+="\n\nSÍNTESIS DE CONTINGENCIA — motivo: "+synthesisProviderError;
     // Validate SUPREMA's synthesis; if it omits required sections, give it one bounded repair attempt.
     let synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer),...validateTaskAlignment(task,answer),...validateFinancialConsistency(task,answer),...validateAnswerCompleteness(answer)];
+    if(synthesisProviderError) synthesisMissing.push("SUPREMA no pudo generar la síntesis automática; la contingencia determinista requiere recuperación para certificarse.");
     let synthesisRetryUsed=false, synthesisRetryError=null;
     if(synthesisMissing.length) {
       synthesisRetryUsed=true;
@@ -323,11 +324,12 @@ export default async function handler(req,res) {
         const repairSystem="Eres SUPREMA. Completa únicamente los entregables que faltan. Usa los datos de Money & Growth como única fuente de hipótesis financieras si está delegado; no uses cifras de Opportunity Hunter para el modelo financiero. No inventes cifras ni evidencias. Si un dato no existe, decláralo pendiente. Si hay una decisión solicitada, escribe una línea explícita 'Decisión: GO', 'Decisión: TEST' o 'Decisión: NO-GO' seguida de su justificación. Si hay modelo financiero, escribe en una sola sección y con estas etiquetas: 'Precio piloto: €X por clínica/mes'; 'Coste directo total = €Y por clínica/mes'; 'Margen bruto ≈ Z % (fórmula: (precio - coste directo) / precio × 100)'; añade 'Costes fijos mensuales: €Z' y 'Punto de equilibrio: N clínicas (fórmula: costes fijos / (precio - coste directo))' cuando la misión lo solicite, e indica que los costes fijos no se incluyen en el margen bruto.";
         const repairTask="COMPLEMENTA LA SÍNTESIS EXISTENTE; no la reescribas. Campos que faltan: "+synthesisMissing.join("; ")+".\nMISIÓN: "+task.slice(0,1200)+"\nDATOS DE LOS ESPECIALISTAS:\n"+synthesisInput.slice(0,3500)+"\nREGLAS: usa un solo modelo financiero coherente y solo las cifras de Money & Growth; si existen discrepancias con otro especialista, no las mezcles. Devuelve exactamente las etiquetas 'Precio piloto: €X por clínica/mes', 'Coste directo total = €Y por clínica/mes', 'Margen bruto ≈ Z %' y su fórmula; añade 'Costes fijos mensuales: €Z' y 'Punto de equilibrio: N clínicas' con fórmula si se solicitan. Incluye la línea 'Decisión: GO/TEST/NO-GO — razón'. Si no puedes respaldar un dato ni como hipótesis, marca ese campo PENDIENTE DE VALIDAR.";
         const repaired=await ask(repairSystem,repairTask,memoryContext,900);
-        if(repaired.answer) answer+="\n\nCOMPLEMENTO DE SÍNTESIS — REINTENTO DE SUPREMA\nEsta sección prevalece y sustituye cualquier cifra financiera contradictoria indicada anteriormente.\n"+String(repaired.answer);
+        if(repaired.answer) { answer+="\n\nCOMPLEMENTO DE SÍNTESIS — REINTENTO DE SUPREMA\nEsta sección prevalece y sustituye cualquier cifra financiera contradictoria indicada anteriormente.\n"+String(repaired.answer); synthesisProviderError=null; }
       } catch(retryError) {
         synthesisRetryError=retryError?.message||"Falló el reintento de síntesis.";
       }
       synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer),...validateTaskAlignment(task,answer),...validateFinancialConsistency(task,answer),...validateAnswerCompleteness(answer)];
+      if(synthesisProviderError) synthesisMissing.push("SUPREMA no pudo recuperar la síntesis automática; la misión no puede certificarse como COMPLETED.");
     }
     const synthesisMissingLabels=synthesisMissing.map(x=>"SUPREMA: "+x);
     const allMissing=[...new Set([...missingDeliverables,...synthesisMissingLabels])];
