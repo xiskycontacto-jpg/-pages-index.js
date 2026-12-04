@@ -25,5 +25,5 @@ export default async function handler(req,res) {
     } catch(e) { imageError=e.message; }
   } else imageError="Faltan CLOUDFLARE_API_TOKEN o CLOUDFLARE_ACCOUNT_ID.";
   const status=llm&&memory?"operational":"degraded";
-  return res.status(200).json({status,version:"3.7.4",llm_connected:llm,provider,model,llm_error,memory_connected:memory,memory_error,firecrawl_connected:research,research_configured:research,image_generation_configured:imageOk,image_generation_error:imageError});
+  return res.status(200).json({status,version:"3.8.0",llm_connected:llm,llm_check_scope:"model_catalog_only; generation quota is verified only during execution",provider,model,llm_error,execution_rate_limits:{run:"6 per 10 minutes per IP",orchestrate:"3 per 10 minutes per IP",image:"2 per 10 minutes per IP"},memory_connected:memory,memory_error,firecrawl_connected:research,research_configured:research,image_generation_configured:imageOk,image_generation_error:imageError});
 }
