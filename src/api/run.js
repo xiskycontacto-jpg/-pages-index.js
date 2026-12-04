@@ -12,22 +12,32 @@ export const ROLES = {
 };
 export async function ask(system, task, context, maxTokens=1800) {
   const providers=[];
-  if(process.env.GROQ_API_KEY) providers.push({name:"Groq",key:process.env.GROQ_API_KEY,url:"https://api.groq.com/openai/v1/chat/completions",model:([ "llama-3.3-70b-versatile", "llama-3.1-8b-instant" ].includes(process.env.GROQ_MODEL) ? "openai/gpt-oss-120b" : (process.env.GROQ_MODEL||"openai/gpt-oss-120b"))});
+  if(process.env.GROQ_API_KEY) providers.push({name:"Groq",key:process.env.GROQ_API_KEY,url:"https://api.groq.com/openai/v1/chat/completions",model:(process.env.GROQ_MODEL||"openai/gpt-oss-120b")});
   if(process.env.OPENROUTER_API_KEY) providers.push({name:"OpenRouter",key:process.env.OPENROUTER_API_KEY,url:"https://openrouter.ai/api/v1/chat/completions",model:process.env.OPENROUTER_MODEL||"openrouter/free"});
   if(!providers.length) throw new Error("No hay proveedor LLM configurado.");
   let last="No se pudo conectar con ningún proveedor."; const failures=[];
   for(const p of providers) {
     try {
       let response=null, data={}, rateLimitError=null;
-      for(let attempt=0;attempt<3;attempt++) {
-        response=await fetch(p.url,{method:"POST",headers:{Authorization:"Bearer "+p.key,"Content-Type":"application/json","HTTP-Referer":"https://agencia-ia-agent-0.vercel.app","X-Title":"Nexora IA"},body:JSON.stringify({model:p.model,messages:[{role:"system",content:system+(context?"\n\nMEMORIA RECIENTE:\n"+context:"")},{role:"user",content:task}],temperature:0.45,max_completion_tokens:maxTokens}),signal:AbortSignal.timeout(120000)});
+      for(let attempt=0;attempt<2;attempt++) {
+        response=await fetch(p.url,{method:"POST",headers:{Authorization:"Bearer "+p.key,"Content-Type":"application/json","HTTP-Referer":"https://agencia-ia-agent-0.vercel.app","X-Title":"Nexora IA"},body:JSON.stringify({model:p.model,messages:[{role:"system",content:system+(context?"\n\nMEMORIA RECIENTE:\n"+context:"")},{role:"user",content:task}],temperature:0.45,max_completion_tokens:maxTokens}),signal:AbortSignal.timeout(90000)});
         data=await response.json().catch(()=>({}));
         if(response.ok) break;
         last=p.name+" HTTP "+response.status+": "+(data.error?.message||JSON.stringify(data).slice(0,500));
-        if(response.status!==429 || attempt===2) { rateLimitError=last; break; }
-        const retryHeader=Number(response.headers.get("retry-after"));
-        const delay=Number.isFinite(retryHeader)&&retryHeader>0?Math.min(retryHeader*1000,20000):3000*(attempt+1);
-        await new Promise(resolve=>setTimeout(resolve,delay));
+        if(response.status===429) {
+          const quotaExhausted=/tokens per day|TPD|daily (?:token|request) limit|quota.*exceed/i.test(last);
+          const retryHeader=Number(response.headers.get("retry-after"));
+          if(quotaExhausted || attempt===1 || (Number.isFinite(retryHeader)&&retryHeader>30)) {
+            rateLimitError=last;
+            break;
+          }
+          const delay=Number.isFinite(retryHeader)&&retryHeader>0?Math.min(retryHeader*1000,10000):2500;
+          await new Promise(resolve=>setTimeout(resolve,delay));
+          continue;
+        }
+        if(response.status>=500 && attempt===0) { await new Promise(resolve=>setTimeout(resolve,1000)); continue; }
+        rateLimitError=last;
+        break;
       }
       if(!response?.ok) { failures.push(rateLimitError||last); continue; }
       const answer=data.choices?.[0]?.message?.content;
