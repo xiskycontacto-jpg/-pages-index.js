@@ -109,7 +109,17 @@ function firstEuroAmount(text, patterns) {
   for(const pattern of patterns) {
     const m=source.match(pattern);
     if(m) {
-      const raw=String(m[1]||m[2]||"").replace(/\s/g,"").replace(/\.(?=\d{3}(?:\D|$))/g,"").replace(",",".");
+      let raw=String(m[1]||m[2]||"").replace(/\s/g,"");
+      const comma=raw.lastIndexOf(","), dot=raw.lastIndexOf(".");
+      if(comma>=0&&dot>=0) {
+        raw=comma>dot?raw.replace(/\./g,"").replace(",","."):raw.replace(/,/g,"");
+      } else if(comma>=0) {
+        const decimals=raw.length-comma-1;
+        raw=decimals===3&&!/^0,/.test(raw)?raw.replace(/,/g,""):raw.replace(",",".");
+      } else if(dot>=0) {
+        const decimals=raw.length-dot-1;
+        if(decimals===3&&!/^0\./.test(raw)) raw=raw.replace(/\./g,"");
+      }
       const value=Number(raw);
       if(Number.isFinite(value)&&value>=0) return value;
     }
