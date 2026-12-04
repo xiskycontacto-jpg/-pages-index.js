@@ -104,6 +104,59 @@ function validateAgentAnswer(task, agent, answer) {
   return [...missing,...validateTaskAlignment(task,answer)];
 }
 
+function firstEuroAmount(text, patterns) {
+  const source=String(text||"").split(/RESPUESTA INICIAL:/i)[0];
+  for(const pattern of patterns) {
+    const m=source.match(pattern);
+    if(m) {
+      const raw=String(m[1]).replace(/\s/g,"").replace(/\.(?=\d{3}(?:\D|$))/g,"").replace(",",".");
+      const value=Number(raw);
+      if(Number.isFinite(value)&&value>=0) return value;
+    }
+  }
+  return null;
+}
+function buildFinancialSupplement(task, results) {
+  const t=String(task||"").toLowerCase();
+  const wantsFinance=/precio|precios|tarifa|coste|costes|costo|costos|gastos|margen|rentabilidad|beneficio|punto de equilibrio|break[- ]even/.test(t);
+  if(!wantsFinance) return "";
+  const money=results.find(r=>r.agent==="money-growth"&&r.ok);
+  if(!money) return "";
+  const source=String(money.answer||"");
+  const price=firstEuroAmount(source,[
+    /precio\s+(?:mensual|piloto)[^\n]{0,180}?(?:€\s*([\d.,]+)|([\d.,]+)\s*€)/i,
+    /(?:suscripci[oó]n|tarifa)[^\n]{0,160}?(?:€\s*([\d.,]+)|([\d.,]+)\s*€)/i
+  ]);
+  const direct=firstEuroAmount(source,[
+    /coste\s+directo\s+total[^\n]{0,220}?(?:€\s*([\d.,]+)|([\d.,]+)\s*€)/i,
+    /coste\s+variable\s+total[^\n]{0,220}?(?:€\s*([\d.,]+)|([\d.,]+)\s*€)/i
+  ]);
+  const fixed=firstEuroAmount(source,[
+    /costes\s+fijos\s+(?:totales?\s+)?mensuales?[^\n]{0,220}?(?:€\s*([\d.,]+)|([\d.,]+)\s*€)/i,
+    /total\s+costes\s+fijos[^\n]{0,180}?(?:€\s*([\d.,]+)|([\d.,]+)\s*€)/i
+  ]);
+  // Currency values outside EUR are intentionally not converted or treated as euros.
+  if(price===null||direct===null||price<=0||direct<0||direct>=price) return "";
+  const margin=(price-direct)/price*100;
+  const lines=[
+    "COMPLEMENTO DE SÍNTESIS — MODELO FINANCIERO EXTRAÍDO DEL ESPECIALISTA",
+    "Este bloque consolida exclusivamente el primer escenario expresado en euros por Money & Growth. Las cifras siguen siendo hipótesis, no datos verificados.",
+    "Precio piloto: €"+price+" por clínica/mes",
+    "Coste directo total = €"+direct+" por clínica/mes",
+    "Margen bruto ≈ "+margin.toFixed(1)+" % (fórmula: (precio - coste directo) / precio × 100)",
+    "Los costes fijos no se incluyen en el margen bruto."
+  ];
+  if(fixed!==null) {
+    lines.push("Costes fijos mensuales: €"+fixed);
+    const breakEven= Math.ceil(fixed/(price-direct));
+    lines.push("Punto de equilibrio: "+breakEven+" clínicas (fórmula: costes fijos / (precio - coste directo)).");
+  } else if(/costes?\s+fijos|gastos?\s+fijos|punto de equilibrio|break[- ]even/.test(t)) {
+    lines.push("Costes fijos mensuales: PENDIENTE DE VALIDAR; no se ha podido extraer un importe en euros del especialista.");
+    lines.push("Punto de equilibrio: PENDIENTE DE VALIDAR; depende de los costes fijos mensuales.");
+  }
+  return lines.join("\n");
+}
+
 function validateFinancialConsistency(task,answer) {
   const t=String(task||"").toLowerCase();
   const asksPrice=/precio|precios|tarifa|tarifas|pricing|cu[aá]nto cobrar/.test(t);
@@ -193,8 +246,21 @@ export default async function handler(req,res) {
     const synthesisInput=successful.map(r=>"ESPECIALISTA "+r.agent+" ("+r.provider+"/"+r.model+"):\n"+String(r.answer||"").slice(0,2600)).join("\n\n---\n\n");
     const synthesisSystem=ROLES.suprema+" Eres la directora de Nexora IA y sintetizas el trabajo realmente recibido. REGLAS DE VERACIDAD: (1) Los datos explícitos de la misión son hechos aportados por el usuario. (2) Las respuestas de especialistas son análisis generados, no pruebas externas: no las conviertas en hechos verificados. (3) No inventes clientes, personas, empresas, entrevistas, métricas, presupuestos, fuentes, enlaces, acciones realizadas ni resultados. (4) No afirmes que has navegado, consultado registros, contactado a nadie, publicado contenido o ejecutado acciones externas salvo que exista una herramienta y un resultado verificable que lo demuestre. (5) No inventes nombres de modelos, plataformas, registros internos ni fuentes. (6) Separa claramente HECHOS APORTADOS, ANÁLISIS / HIPÓTESIS y VALIDACIONES PENDIENTES. (7) Distingue recomendaciones y planes de tareas ya ejecutadas. (8) No omitas precios, costes, márgenes ni decisión GO/TEST/NO-GO si aparecen en la respuesta de Money & Growth. (9) Si se delegó Money & Growth, ese agente es la única fuente de hipótesis financieras: no mezcles ni repitas precios o costes propuestos por otros especialistas; si hay discrepancias, indícalas y no las presentes como un modelo único. (10) Si la misión pide decisión, incluye un apartado con la etiqueta exacta 'Decisión: GO', 'Decisión: TEST' o 'Decisión: NO-GO' y una razón. (11) Si pide un modelo financiero, incluye una única sección con precio piloto, coste directo total, margen bruto y fórmula; separa costes fijos y explica si están excluidos del margen bruto. (12) Si se piden costes fijos o punto de equilibrio, incluye el importe mensual de costes fijos y el número de clínicas de equilibrio, con la fórmula costes fijos / (precio - coste directo). Responde a la misión original de forma concreta y conserva los entregables específicos.";
     const synthesisTask="INSTRUCCIÓN DE BREVEDAD: redacta una síntesis ejecutiva de máximo 550 palabras, sin tablas extensas ni repetir el informe de los especialistas. Incluye una sola sección financiera con precio, coste directo, margen calculado, costes fijos y punto de equilibrio si se solicitan. Usa exactamente las etiquetas requeridas por el control de calidad y termina con 'Decisión: TEST' (o la decisión que corresponda) y sus validaciones pendientes.\nMISIÓN ORIGINAL:\n"+task+"\n\nPLAN DE DELEGACIÓN:\n"+plan.reason+"\n\nRESULTADOS COMPLETOS DE LOS ESPECIALISTAS (no son pruebas externas):\n"+synthesisInput+(failures?"\n\nESPECIALISTAS QUE FALLARON:\n"+failures:"");
-    const final=await ask(synthesisSystem,synthesisTask,memoryContext,1400);
-    let answer=String(final.answer||"");
+    let final={answer:"",provider:"deterministic-fallback",model:"local-qa"};
+    let answer="";
+    let synthesisProviderError=null;
+    try {
+      final=await ask(synthesisSystem,synthesisTask,memoryContext,1100);
+      answer=String(final.answer||"");
+      if(!answer.trim()) throw new Error("SUPREMA devolvió una síntesis vacía.");
+    } catch(error) {
+      synthesisProviderError=error?.message||"Falló el proveedor de síntesis.";
+      const market=results.find(r=>r.agent==="opportunity-hunter"&&r.ok);
+      answer="# SUPREMA — Síntesis de contingencia\n\nLa síntesis automática no estuvo disponible. Se conserva el trabajo real de los especialistas sin presentarlo como evidencia externa.\n\n## Problema y cliente objetivo\n"+(market?String(market.answer||"").slice(0,1200):"Pendiente de análisis.")+"\n\n## Modelo financiero\nSe incorpora el bloque financiero estructurado de Money & Growth cuando sus importes en euros pueden extraerse y comprobarse.\n\n## Estado de la evidencia\nNo se han verificado fuentes externas en esta ejecución. Las cifras y descripciones de mercado son hipótesis pendientes de validar.";
+    }
+    const financialSupplement=buildFinancialSupplement(task,results);
+    if(financialSupplement) answer+="\n\n"+financialSupplement;
+    if(synthesisProviderError) answer+="\n\nSÍNTESIS DE CONTINGENCIA — motivo: "+synthesisProviderError;
     // Validate SUPREMA's synthesis; if it omits required sections, give it one bounded repair attempt.
     let synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer),...validateTaskAlignment(task,answer),...validateFinancialConsistency(task,answer)];
     let synthesisRetryUsed=false, synthesisRetryError=null;
