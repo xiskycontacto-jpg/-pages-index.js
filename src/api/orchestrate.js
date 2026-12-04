@@ -205,7 +205,12 @@ function validateFinancialConsistency(task,answer) {
   if(asksFixed&&!fixedMatch) missing.push("el modelo consolidado debe indicar los costes fijos mensuales con un importe explícito");
   if(asksBreakEven&&!breakEvenMatch) missing.push("el modelo consolidado debe expresar el punto de equilibrio en número de clínicas");
   if(missing.length) return missing;
-  const num=s=>Number(String(s).replace(/\./g,"").replace(",",".")); 
+  const num=s=>{
+    const raw=String(s).replace(/\s/g,"");
+    if(raw.includes(",")&&raw.includes(".")) return Number(raw.replace(/\./g,"").replace(",","."));
+    if(raw.includes(",")) return Number(raw.replace(",","."));
+    return Number(raw);
+  }; 
   if(priceMatch&&costMatch&&marginMatch) {
     const price=num(priceMatch[1]), cost=num(costMatch[1]), margin=num(marginMatch[1]);
     if(!Number.isFinite(price)||!Number.isFinite(cost)||!Number.isFinite(margin)||price<=0) return ["no se pudieron interpretar las cifras del complemento financiero"];
