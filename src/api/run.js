@@ -47,6 +47,20 @@ export async function ask(system, task, context, maxTokens=1800) {
   }
   throw new Error(failures.length?failures.join(" | "):last);
 }
+export function validateSpecialistAnswer(answer) {
+  const output=String(answer||"").toLowerCase();
+  const issues=[];
+  if(/especialista recomendado|especialista asignado|consultor de [a-záéíóúñ \/-]{4,90}|analista de [a-záéíóúñ \/-]{4,90}|perfil con experiencia en|quien podrá diseñar|perfil recomendado/i.test(output)) {
+    issues.push("El agente inventa un cargo, perfil profesional o responsable humano.");
+  }
+  if(/benchmarks?|plataformas freelance|según estudios|estudios de mercado|tendencia de digitalización|observación general|métricas? (?:de impacto )?(?:comunes|habituales)|estrategia típica|problemas habituales|datos de mercado indican|precios observados|rango de precios observado|basado en estudios|según datos del mercado/i.test(output)) {
+    issues.push("El agente atribuye afirmaciones a estudios, tendencias o referencias externas que no se han aportado ni verificado.");
+  }
+  if(/hemos (?:entrevistado|contactado|hablado con)|clientes (?:reales|confirmados) han|se ha comprobado con clientes|datos recopilados en campo/i.test(output)) {
+    issues.push("El agente afirma haber realizado validaciones externas sin evidencia de ejecución.");
+  }
+  return [...new Set(issues)];
+}
 export async function executeAgent(agent, task) {
   const role=ROLES[agent];
   if(!role || agent==="suprema") throw new Error("Agente especialista no válido: "+agent);
@@ -58,9 +72,12 @@ export async function executeAgent(agent, task) {
   const context=durableMemories.map(m=>"["+m.agent+"/"+m.kind+"] "+m.content).join("\n").slice(0,3000);
   const specialistSystem=role+"\n\nREGLAS DE EJECUCIÓN DE ESTA DELEGACIÓN:\n- Atiende exclusivamente la misión incluida en el mensaje actual.\n- No reutilices ni inventes conversaciones, misiones, entregables, archivos, métricas o datos anteriores.\n- No afirmes que has navegado, llamado APIs, consultado archivos o accedido a sistemas externos si esta ejecución no te proporciona una herramienta y una prueba.\n- No digas que has leído o escrito en bases de datos; la persistencia la gestiona el orquestador.\n- Si faltan datos, marca DESCONOCIDO o PENDIENTE DE VALIDAR.\n- No inventes un cargo humano, perfil profesional ni equipo adicional; tu identidad es únicamente el ID del agente asignado.\n- Entrega trabajo concreto para la misión actual, no una auditoría genérica de Nexora.";
   const result=await ask(specialistSystem,task,context);
+  const qualityIssues=validateSpecialistAnswer(result.answer);
   let memorySaved=false;
-  try { await writeMemory(agent,"interaction","Tarea: "+task.slice(0,1200)+"\nRespuesta: "+result.answer.slice(0,1800),{provider:result.provider,model:result.model}); memorySaved=true; } catch(e) {}
-  return {ok:true,agent,answer:result.answer,provider:result.provider,model:result.model,memory_read:memoryRead,memory_saved:memorySaved};
+  if(!qualityIssues.length) {
+    try { await writeMemory(agent,"interaction","Tarea: "+task.slice(0,1200)+"\\nRespuesta: "+result.answer.slice(0,1800),{provider:result.provider,model:result.model}); memorySaved=true; } catch(e) {}
+  }
+  return {ok:true,quality_ok:qualityIssues.length===0,quality_issues:qualityIssues,agent,answer:result.answer,provider:result.provider,model:result.model,memory_read:memoryRead,memory_saved:memorySaved};
 }
 export default async function handler(req,res) {
   if(req.method!=="POST") return res.status(405).json({error:"Método no permitido"});
