@@ -63,9 +63,16 @@ export default async function handler(req,res) {
   try {
     taskRunId=await createTaskRun(task); if(!taskRunId) throw new Error("No se pudo registrar la ejecución en la memoria persistente; se cancela para no perder trazabilidad.");
     const planner=await ask(ROLES.suprema+" Eres también la directora de un equipo multiagente. Debes delegar trabajo real a especialistas.",
-      'Analiza la misión y elige de 1 a 2 especialistas que aporten trabajo sustancial. REGLAS DE ENRUTAMIENTO: para investigar clientes, mercado, demanda, oportunidad o evidencias elige opportunity-hunter; para precios, costes, márgenes o rentabilidad elige money-growth; sales-copilot solo si se pide crear una propuesta comercial, argumentario u objeciones; social-media solo para redes; content-factory solo para crear contenido; music-video solo para música/vídeo; automation-engineer solo para automatizaciones. No elijas un agente por su nombre genérico si otro encaja mejor. Devuelve ÚNICAMENTE JSON válido con esta forma: {"agents":["opportunity-hunter","money-growth"],"reason":"motivo breve"}. IDs permitidos: '+SPECIALISTS.join(", ")+'. No incluyas suprema. Misión: '+task,
-      memoryContext,500);
-    const plan=parsePlan(planner.answer);
+      'Analiza la misión y elige de 1 a 2 especialistas que aporten trabajo sustancial. REGLAS DE ENRUTAMIENTO: para investigar clientes, mercado, demanda, oportunidad o evidencias elige opportunity-hunter; para precios, costes, márgenes o rentabilidad elige money-growth; sales-copilot solo si se pide crear una propuesta comercial, argumentario u objeciones; social-media solo para redes; content-factory solo para crear contenido; music-video solo para música/vídeo; automation-engineer solo para automatizaciones. No elijas un agente por su nombre genérico si otro encaja mejor. Devuelve ÚNICAMENTE un objeto JSON completo, sin markdown ni texto adicional, con esta forma: {"agents":["opportunity-hunter"],"reason":"motivo breve"}. IDs permitidos: '+SPECIALISTS.join(", ")+'. No incluyas suprema. Misión: '+task,
+      memoryContext,900);
+    let plan;
+    try { plan=parsePlan(planner.answer); }
+    catch(parseError) {
+      const repair=await ask("Devuelve exclusivamente un objeto JSON válido con agents (lista de IDs permitidos) y reason. No añadas markdown ni texto.",
+        "Corrige y completa el plan para esta misión. Elige un máximo de dos IDs entre: "+SPECIALISTS.join(", ")+". Misión: "+task+"\nRespuesta incompleta que debes corregir: "+String(planner.answer||"").slice(0,1200),
+        "",350);
+      plan=parsePlan(repair.answer);
+    }
     const results=[];
     // Sequential specialist calls avoid concurrent bursts against free-provider RPM/TPM quotas.
     for(const agent of plan.agents) {
