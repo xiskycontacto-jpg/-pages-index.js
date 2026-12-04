@@ -75,7 +75,7 @@ export async function executeAgent(agent, task) {
   const qualityIssues=validateSpecialistAnswer(result.answer);
   let memorySaved=false;
   if(!qualityIssues.length) {
-    try { await writeMemory(agent,"interaction","Tarea: "+task.slice(0,1200)+"\\nRespuesta: "+result.answer.slice(0,1800),{provider:result.provider,model:result.model}); memorySaved=true; } catch(e) {}
+    try { await writeMemory(agent,"interaction","Tarea: "+task.slice(0,1200)+"\nRespuesta: "+result.answer.slice(0,1800),{provider:result.provider,model:result.model}); memorySaved=true; } catch(e) {}
   }
   return {ok:true,quality_ok:qualityIssues.length===0,quality_issues:qualityIssues,agent,answer:result.answer,provider:result.provider,model:result.model,memory_read:memoryRead,memory_saved:memorySaved};
 }
