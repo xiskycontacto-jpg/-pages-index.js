@@ -26,8 +26,7 @@ function validateSupremaAnswer(answer, task, plan) {
   const output=String(answer||"").toLowerCase();
   const request=String(task||"").toLowerCase();
   const issues=[];
-  const selectedNames=plan.agents.map(id=>id.replace(/-/g," "));
-  const knownNames={
+    const knownNames={
     "opportunity-hunter":"opportunity hunter",
     "money-growth":"money & growth",
     "sales-copilot":"sales copilot",
@@ -85,10 +84,10 @@ export default async function handler(req,res) {
       "MISIÓN ORIGINAL:\n"+task+"\n\nPLAN DE DELEGACIÓN:\n"+plan.reason+"\n\nRESULTADOS REALES DE LOS ESPECIALISTAS (solo estos trabajos se han ejecutado):\n"+synthesisInput+(failures?"\n\nESPECIALISTAS QUE FALLARON:\n"+failures:"")+"\n\nRedacta una síntesis ejecutiva que responda a la misión original. Usa únicamente información respaldada por la misión o los resultados recibidos. No añadas un diagnóstico genérico de la agencia. Si faltan datos, identifícalos como pendientes de validar.",
       memoryContext,900);
     const qualityIssues=validateSupremaAnswer(final.answer,task,plan);
-    const finalAnswer=qualityIssues.length?final.answer+"\\n\\nCONTROL DE CALIDAD — PARCIAL\\n"+qualityIssues.map(x=>"- "+x).join("\\n"):final.answer;
+    const finalAnswer=qualityIssues.length?final.answer+"\n\nCONTROL DE CALIDAD — PARCIAL\n"+qualityIssues.map(x=>"- "+x).join("\n"):final.answer;
     const qualityStatus=qualityIssues.length?"partial":initialRunStatus;
     let memorySaved=false;
-    try { await writeMemory("suprema","orchestration","Misión: "+task.slice(0,1000)+"\nAgentes: "+plan.agents.join(", ")+"\nSíntesis: "+final.answer.slice(0,1500),{delegated:plan.agents,provider:final.provider}); memorySaved=true; } catch(e) {}
+    try { await writeMemory("suprema","orchestration","Misión: "+task.slice(0,1000)+"\nAgentes: "+plan.agents.join(", ")+"\nSíntesis: "+finalAnswer.slice(0,1500),{delegated:plan.agents,provider:final.provider}); memorySaved=true; } catch(e) {}
     await finishTaskRun(taskRunId,{status:qualityStatus,agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,answer:r.answer,error:r.error})),answer:finalAnswer,provider:final.provider,model:final.model});
     return res.status(200).json({ok:true,status:qualityStatus,quality_issues:qualityIssues,task_run_id:taskRunId,agent:"suprema",answer:finalAnswer,provider:final.provider,model:final.model,delegation:{reason:plan.reason,agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,error:r.error,memory_read:r.memory_read,memory_saved:r.memory_saved,answer:r.answer}))},memory_read:memoryRead,memory_saved:memorySaved});
   } catch(e) { let taskLogError=null; try { await finishTaskRun(taskRunId,{status:"failed",error:e.message}); } catch(logError) { taskLogError=logError.message||"No se pudo guardar el estado fallido."; } return res.status(503).json({ok:false,task_run_id:taskRunId,error:e.message,task_log_error:taskLogError,agent:"suprema",memory_read:memoryRead}); }
