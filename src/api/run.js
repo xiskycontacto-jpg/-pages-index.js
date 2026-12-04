@@ -20,11 +20,11 @@ export async function ask(system, task, context, maxTokens=1800) {
     try {
       let response=null, data={}, rateLimitError=null;
       for(let attempt=0;attempt<3;attempt++) {
-        response=await fetch(p.url,{method:"POST",headers:{Authorization:"Bearer "+p.key,"Content-Type":"application/json","HTTP-Referer":"https://agencia-ia-agent-0.vercel.app","X-Title":"Nexora IA"},body:JSON.stringify({model:p.model,messages:[{role:"system",content:system+(context?"\n\nMEMORIA RECIENTE:\n"+context:"")},{role:"user",content:task}],temperature:0.45,max_completion_tokens:maxTokens}),signal:AbortSignal.timeout(120000)});
+        response=await fetch(p.url,{method:"POST",headers:{Authorization:"Bearer "+p.key,"Content-Type":"application/json","HTTP-Referer":"https://agencia-ia-agent-0.vercel.app","X-Title":"Nexora IA"},body:JSON.stringify({model:p.model,messages:[{role:"system",content:system+(context?"\n\nMEMORIA RECIENTE:\n"+context:"")},{role:"user",content:task}],temperature:0.45,max_completion_tokens:maxTokens}),signal:AbortSignal.timeout(45000)});
         data=await response.json().catch(()=>({}));
         if(response.ok) break;
         last=p.name+" HTTP "+response.status+": "+(data.error?.message||JSON.stringify(data).slice(0,500));
-        if(response.status!==429 || attempt===2) { rateLimitError=last; break; }
+        if(response.status!==429 || attempt===2 || /tokens per day|daily token|TPD/i.test(last)) { rateLimitError=last; break; }
         const retryHeader=Number(response.headers.get("retry-after"));
         const delay=Number.isFinite(retryHeader)&&retryHeader>0?Math.min(retryHeader*1000,20000):3000*(attempt+1);
         await new Promise(resolve=>setTimeout(resolve,delay));
