@@ -52,7 +52,7 @@ export function validateSpecialistAnswer(answer, task="") {
   const input=String(task||"").toLowerCase();
   const issues=[];
   const factsMatch=output.match(/(?:hechos aportados|hechos explícitos|información explícita recibida)([\s\S]*?)(?=hipótesis|validaciones pendientes|$)/i);
-  const facts=factsMatch?.[1]||"";
+  const facts=(factsMatch?.[1]||"").replace(/no se (?:indica|menciona|describe|aporta|especifica)[^|\\n]*/gi,"").replace(/no aportado[^|\\n]*/gi,"").replace(/desconocido[^|\\n]*/gi,"");
   const factTerms=[
     ["agenda",/\bagenda\b/i],
     ["facturación",/factur(?:a|as|ación|ar|ar\b)/i],
