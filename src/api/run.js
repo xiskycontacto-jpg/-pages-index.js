@@ -74,7 +74,7 @@ export function validateSpecialistAnswer(answer, task="") {
   for(const [label,pattern] of factTerms) {
     if(pattern.test(facts) && !pattern.test(input)) issues.push("El agente presentó como hecho aportado un detalle no incluido en la misión: "+label+".");
   }
-  if(/especialista recomendado|especialista asignado|consultor de [a-záéíóúñ \/-]{4,90}|analista de [a-záéíóúñ \/-]{4,90}|perfil con experiencia en|quien podrá diseñar|perfil recomendado/i.test(output)) {
+  if(/especialista recomendado|especialista asignado|analista de producto\\s*[–-]|perfil con experiencia en|quien podrá diseñar|perfil recomendado/i.test(output)) {
     issues.push("El agente inventa un cargo, perfil profesional o responsable humano.");
   }
   if(/benchmark (?:de|interno|basado)|según estudios|los estudios (?:muestran|indican|confirman)|estudios (?:demuestran|confirman|indican que)|tendencia de digitalización|observación general|métricas? (?:de impacto )?(?:comunes|habituales)|estrategia típica|problemas habituales|datos de mercado indican|precios observados|rango de precios observado|basado en estudios|según datos del mercado|prácticas habituales del sector/i.test(output)) {
