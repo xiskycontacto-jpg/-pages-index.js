@@ -105,7 +105,7 @@ function validateAgentAnswer(task, agent, answer) {
 }
 
 function firstEuroAmount(text, patterns) {
-  const source=String(text||"").split(/RESPUESTA INICIAL:/i)[0];
+  const source=String(text||"");
   for(const pattern of patterns) {
     const m=source.match(pattern);
     if(m) {
@@ -116,6 +116,28 @@ function firstEuroAmount(text, patterns) {
   }
   return null;
 }
+function extractFinancialScenario(source) {
+  const price=firstEuroAmount(source,[
+    /precio\s+(?:mensual|piloto)[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /precio\s+medio(?:\s+esperado)?\s+por\s+cl[ií]nica[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /(?:suscripci[oó]n|tarifa)[^\n]{0,160}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i
+  ]);
+  const direct=firstEuroAmount(source,[
+    /coste\s+directo(?:\s+variable)?(?:\s+total)?[^\n]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /coste\s+variable\s+(?:directo\s+)?(?:total\s+)?por\s+cl[ií]nica[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /coste\s+variable\s+total[^\n]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /coste\s+directo\s+por\s+cl[ií]nica[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /total\s+cogs[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i
+  ]);
+  const fixed=firstEuroAmount(source,[
+    /costes?\s+fijos\s+(?:totales?\s+)?mensuales?[^\n]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /gastos?\s+fijos\s+(?:totales?\s+)?mensuales?[^\n]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /total\s+costes?\s+fijos[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /total\s+opex\s+fijo(?:\/mes)?[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /opex\s+fijo\/mes[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i
+  ]);
+  return {price,direct,fixed};
+}
 function buildFinancialSupplement(task, results) {
   const t=String(task||"").toLowerCase();
   const wantsFinance=/precio|precios|tarifa|coste|costes|costo|costos|gastos|margen|rentabilidad|beneficio|punto de equilibrio|break[- ]even/.test(t);
@@ -123,27 +145,21 @@ function buildFinancialSupplement(task, results) {
   const money=results.find(r=>r.agent==="money-growth"&&r.ok);
   if(!money) return "";
   const source=String(money.answer||"");
-  const price=firstEuroAmount(source,[
-    /precio\s+(?:mensual|piloto)[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
-    /(?:suscripci[oó]n|tarifa)[^\n]{0,160}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i
-  ]);
-  const direct=firstEuroAmount(source,[
-    /coste\s+directo(?:\s+variable)?(?:\s+total)?[^\n]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
-    /coste\s+variable\s+(?:directo\s+)?(?:total\s+)?por\s+cl[ií]nica[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
-    /coste\s+variable\s+total[^\n]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
-    /coste\s+directo\s+por\s+cl[ií]nica[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i
-  ]);
-  const fixed=firstEuroAmount(source,[
-    /costes?\s+fijos\s+(?:totales?\s+)?mensuales?[^\n]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
-    /gastos?\s+fijos\s+(?:totales?\s+)?mensuales?[^\n]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
-    /total\s+costes?\s+fijos[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i
-  ]);
+  const parts=source.split(/RESPUESTA INICIAL:/i);
+  let model=extractFinancialScenario(parts[0]);
+  const complete=m=>m.price!==null&&m.direct!==null&&m.fixed!==null&&m.price>0&&m.direct>=0&&m.direct<m.price&&m.fixed>=0;
+  let scenarioLabel="respuesta revisada";
+  if(!complete(model)&&parts.length>1) {
+    const initial=extractFinancialScenario(parts.slice(1).join("\n"));
+    if(complete(initial)) { model=initial; scenarioLabel="respuesta inicial completa, al faltar campos en la revisión"; }
+  }
+  const {price,direct,fixed}=model;
   // Currency values outside EUR are intentionally not converted or treated as euros.
   if(price===null||direct===null||price<=0||direct<0||direct>=price) return "";
   const margin=(price-direct)/price*100;
   const lines=[
     "COMPLEMENTO DE SÍNTESIS — MODELO FINANCIERO EXTRAÍDO DEL ESPECIALISTA",
-    "Este bloque consolida exclusivamente el primer escenario expresado en euros por Money & Growth. Las cifras siguen siendo hipótesis, no datos verificados.",
+    "Se utiliza un único escenario coherente de Money & Growth ("+scenarioLabel+"). Todas las cifras son HIPÓTESIS ILUSTRATIVAS, no datos verificados.",
     "Precio piloto: €"+price+" por clínica/mes",
     "Coste directo total = €"+direct+" por clínica/mes",
     "Margen bruto ≈ "+margin.toFixed(1)+" % (fórmula: (precio - coste directo) / precio × 100)",
@@ -151,7 +167,7 @@ function buildFinancialSupplement(task, results) {
   ];
   if(fixed!==null) {
     lines.push("Costes fijos mensuales: €"+fixed);
-    const breakEven= Math.ceil(fixed/(price-direct));
+    const breakEven=Math.ceil(fixed/(price-direct));
     lines.push("Punto de equilibrio: "+breakEven+" clínicas (fórmula: costes fijos / (precio - coste directo)).");
   } else if(/costes?\s+fijos|gastos?\s+fijos|punto de equilibrio|break[- ]even/.test(t)) {
     lines.push("Costes fijos mensuales: PENDIENTE DE VALIDAR; no se ha podido extraer un importe en euros del especialista.");
@@ -252,7 +268,7 @@ export default async function handler(req,res) {
     }
     const successful=results.filter(r=>r.ok);
     if(!successful.length) throw new Error("Todos los especialistas fallaron: "+results.map(r=>r.agent+": "+r.error).join(" | "));
-    const missingDeliverables=results.flatMap(r=>(r.deliverables_missing||[]).map(item=>r.agent+": "+item));
+    let missingDeliverables=results.flatMap(r=>(r.deliverables_missing||[]).map(item=>r.agent+": "+item));
     const failures=results.filter(r=>!r.ok).map(r=>r.agent+": "+r.error).join("\n");
     const synthesisInput=successful.map(r=>"ESPECIALISTA "+r.agent+" ("+r.provider+"/"+r.model+"):\n"+String(r.answer||"").slice(0,2600)).join("\n\n---\n\n");
     const synthesisSystem=ROLES.suprema+" Eres la directora de Nexora IA y sintetizas el trabajo realmente recibido. REGLAS DE VERACIDAD: (1) Los datos explícitos de la misión son hechos aportados por el usuario. (2) Las respuestas de especialistas son análisis generados, no pruebas externas: no las conviertas en hechos verificados. (3) No inventes clientes, personas, empresas, entrevistas, métricas, presupuestos, fuentes, enlaces, acciones realizadas ni resultados. (4) No afirmes que has navegado, consultado registros, contactado a nadie, publicado contenido o ejecutado acciones externas salvo que exista una herramienta y un resultado verificable que lo demuestre. (5) No inventes nombres de modelos, plataformas, registros internos ni fuentes. (6) Separa claramente HECHOS APORTADOS, ANÁLISIS / HIPÓTESIS y VALIDACIONES PENDIENTES. (7) Distingue recomendaciones y planes de tareas ya ejecutadas. (8) No omitas precios, costes, márgenes ni decisión GO/TEST/NO-GO si aparecen en la respuesta de Money & Growth. (9) Si se delegó Money & Growth, ese agente es la única fuente de hipótesis financieras: no mezcles ni repitas precios o costes propuestos por otros especialistas; si hay discrepancias, indícalas y no las presentes como un modelo único. (10) Si la misión pide decisión, incluye un apartado con la etiqueta exacta 'Decisión: GO', 'Decisión: TEST' o 'Decisión: NO-GO' y una razón. (11) Si pide un modelo financiero, incluye una única sección con precio piloto, coste directo total, margen bruto y fórmula; separa costes fijos y explica si están excluidos del margen bruto. (12) Si se piden costes fijos o punto de equilibrio, incluye el importe mensual de costes fijos y el número de clínicas de equilibrio, con la fórmula costes fijos / (precio - coste directo). Responde a la misión original de forma concreta y conserva los entregables específicos.";
@@ -270,7 +286,11 @@ export default async function handler(req,res) {
       answer="# SUPREMA — Síntesis de contingencia\n\nLa síntesis automática no estuvo disponible. Se conserva el trabajo real de los especialistas sin presentarlo como evidencia externa.\n\n## Problema y cliente objetivo\n"+(market?String(market.answer||"").slice(0,3000):"Pendiente de análisis.")+"\n\n## Modelo financiero\nSe incorpora el bloque financiero estructurado de Money & Growth cuando sus importes en euros pueden extraerse y comprobarse.\n\n## Estado de la evidencia\nNo se han verificado fuentes externas en esta ejecución. Las cifras y descripciones de mercado son hipótesis pendientes de validar.";
     }
     const financialSupplement=buildFinancialSupplement(task,results);
-    if(financialSupplement) answer+="\n\n"+financialSupplement;
+    if(financialSupplement) {
+      answer+="\n\n"+financialSupplement;
+      const completeFinancial=/Precio piloto: €\d+[\s\S]*Coste directo total = €\d+[\s\S]*Margen bruto ≈ [\d.,]+ %[\s\S]*Costes fijos mensuales: €\d+[\s\S]*Punto de equilibrio: \d+ clínicas/i.test(financialSupplement);
+      if(completeFinancial) missingDeliverables=missingDeliverables.filter(item=>!/^money-growth: (?:costes fijos mensuales|punto de equilibrio|margen)/i.test(item));
+    }
     if(synthesisProviderError) answer+="\n\nSÍNTESIS DE CONTINGENCIA — motivo: "+synthesisProviderError;
     // Validate SUPREMA's synthesis; if it omits required sections, give it one bounded repair attempt.
     let synthesisMissing=[...validateMoneyAnswer(task,answer),...validateOpportunityAnswer(task,answer),...validateTaskAlignment(task,answer),...validateFinancialConsistency(task,answer)];
