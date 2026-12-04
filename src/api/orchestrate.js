@@ -118,23 +118,23 @@ function firstEuroAmount(text, patterns) {
 }
 function extractFinancialScenario(source) {
   const price=firstEuroAmount(source,[
-    /precio\s+(?:mensual|piloto)[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
-    /precio\s+medio(?:\s+esperado)?\s+por\s+cl[ií]nica[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
-    /(?:suscripci[oó]n|tarifa)[^\n]{0,160}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i
+    /precio\s+(?:mensual|piloto)[\s\S]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /precio\s+medio(?:\s+esperado)?\s+por\s+cl[ií]nica[\s\S]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /(?:suscripci[oó]n|tarifa)[\s\S]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i
   ]);
   const direct=firstEuroAmount(source,[
-    /coste\s+directo(?:\s+variable)?(?:\s+total)?[^\n]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
-    /coste\s+variable\s+(?:directo\s+)?(?:total\s+)?por\s+cl[ií]nica[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
-    /coste\s+variable\s+total[^\n]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
-    /coste\s+directo\s+por\s+cl[ií]nica[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
-    /total\s+cogs[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i
+    /coste\s+directo(?:\s+variable)?(?:\s+total)?[\s\S]{0,240}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /coste\s+variable\s+(?:directo\s+)?(?:total\s+)?(?:por\s+cl[ií]nica)?[\s\S]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /coste\s+variable\s+total[\s\S]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /coste\s+directo\s+por\s+cl[ií]nica[\s\S]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /total\s+cogs[\s\S]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i
   ]);
   const fixed=firstEuroAmount(source,[
-    /costes?\s+fijos\s+(?:totales?\s+)?mensuales?[^\n]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
-    /gastos?\s+fijos\s+(?:totales?\s+)?mensuales?[^\n]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
-    /total\s+costes?\s+fijos[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
-    /total\s+opex\s+fijo(?:\/mes)?[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
-    /opex\s+fijo\/mes[^\n]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i
+    /total\s+costes?\s+fijos[\s\S]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /total\s+opex\s+fijo(?:\/mes)?[\s\S]{0,220}?(?:€\s*([\d.,\s\u00A0\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /opex\s+fijo\/mes[\s\S]{0,180}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /costes?\s+fijos\s+(?:totales?\s+)?mensuales?[\s\S]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i,
+    /gastos?\s+fijos\s+(?:totales?\s+)?mensuales?[\s\S]{0,220}?(?:€\s*([\d.,\s\u00A0\u202F]+)|([\d.,\s\u00A0\u202F]+)\s*€)/i
   ]);
   return {price,direct,fixed};
 }
