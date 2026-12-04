@@ -15,14 +15,14 @@ export default async function handler(req, res) {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )`;
     const lock = await db`INSERT INTO nexora_qa_runs(id)
-      VALUES ('suprema-orchestrator-once-20261204-fix3')
+      VALUES ('suprema-orchestrator-once-20261204-fix4')
       ON CONFLICT DO NOTHING RETURNING id`;
     if (!lock.length) return res.status(409).json({ ok: false, error: "QA run already consumed." });
 
     const reqMock = {
       method: "POST",
       body: {
-        task: "PRUEBA QA CONTROLADA FINAL 2. Delega expresamente en Opportunity Hunter y Money & Growth. Analiza una oferta hipotética para clínicas dentales pequeñas en España de recuperación de llamadas perdidas y gestión automatizada de solicitudes de cita. Entrega problema y cliente objetivo, oportunidad, evidencias verificadas disponibles (si no hay, decláralo), hipótesis de precio mensual por clínica, coste directo por clínica, margen bruto con fórmula, costes fijos mensuales y punto de equilibrio. Incluye Decisión: TEST y lista de validaciones. No navegues ni afirmes evidencia externa. Todas las cifras serán HIPÓTESIS ILUSTRATIVAS, no hechos."
+        task: "PRUEBA QA CONTROLADA FINAL 3. Delega expresamente en Opportunity Hunter y Money & Growth. Analiza una oferta hipotética para clínicas dentales pequeñas en España de recuperación de llamadas perdidas y gestión automatizada de solicitudes de cita. Entrega problema y cliente objetivo, oportunidad, evidencias verificadas disponibles (si no hay, decláralo), hipótesis de precio mensual por clínica, coste directo por clínica, margen bruto con fórmula, costes fijos mensuales y punto de equilibrio. Incluye Decisión: TEST y lista de validaciones. No navegues ni afirmes evidencia externa. Todas las cifras serán HIPÓTESIS ILUSTRATIVAS, no hechos."
       }
     };
     const result = { statusCode: 200, body: null };
