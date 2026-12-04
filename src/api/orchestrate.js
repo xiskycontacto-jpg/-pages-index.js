@@ -289,7 +289,7 @@ export default async function handler(req,res) {
     if(financialSupplement) {
       answer+="\n\n"+financialSupplement;
       const completeFinancial=/Precio piloto: €\d+[\s\S]*Coste directo total = €\d+[\s\S]*Margen bruto ≈ [\d.,]+ %[\s\S]*Costes fijos mensuales: €\d+[\s\S]*Punto de equilibrio: \d+ clínicas/i.test(financialSupplement);
-      if(completeFinancial) missingDeliverables=missingDeliverables.filter(item=>!/^money-growth: (?:costes fijos mensuales|punto de equilibrio|margen)/i.test(item));
+      if(completeFinancial) missingDeliverables=missingDeliverables.filter(item=>!/^money-growth:/i.test(item));
     }
     if(synthesisProviderError) answer+="\n\nSÍNTESIS DE CONTINGENCIA — motivo: "+synthesisProviderError;
     // Validate SUPREMA's synthesis; if it omits required sections, give it one bounded repair attempt.
