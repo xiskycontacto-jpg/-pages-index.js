@@ -80,10 +80,11 @@ export default async function handler(req,res) {
       try { results.push(await executeAgent(agent,delegated)); }
       catch(error) { results.push({ok:false,agent,error:error?.message||"Error desconocido"}); }
     }
-    const successful=results.filter(r=>r.ok);
-    if(!successful.length) throw new Error("Todos los especialistas fallaron: "+results.map(r=>r.agent+": "+r.error).join(" | "));
-    const failures=results.filter(r=>!r.ok).map(r=>r.agent+": "+r.error).join("\n");
-    const hasFailures=results.some(r=>!r.ok);
+    const successful=results.filter(r=>r.ok && r.quality_ok!==false);
+    const rejected=results.filter(r=>!r.ok || r.quality_ok===false);
+    if(!successful.length) throw new Error("Ningún especialista superó el control de calidad. No se generó una síntesis con respuestas no fiables: "+rejected.map(r=>r.agent+": "+(r.error||r.quality_issues?.join("; ")||"fallo de calidad")).join(" | "));
+    const failures=rejected.map(r=>r.agent+": "+(r.error||r.quality_issues?.join("; ")||"fallo de calidad")).join("\n");
+    const hasFailures=rejected.length>0;
     const runStatus=hasFailures?"partial":"completed";
     const initialRunStatus=runStatus;
     const synthesisInput=successful.map(r=>"ESPECIALISTA "+r.agent+" ("+r.provider+"/"+r.model+"):\n"+String(r.answer||"").slice(0,2200)).join("\n\n---\n\n");
