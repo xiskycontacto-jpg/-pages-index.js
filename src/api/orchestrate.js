@@ -45,7 +45,7 @@ function validateSupremaAnswer(answer, task, plan) {
     issues.push("SUPREMA añadió un perfil o una acción de personal no solicitada.");
   }
   const unsupportedExternal=/benchmarks?|tendencias?(?: sectoriales| de mercado)?|precios observados|rango (?:de precios )?(?:observado|inspirado)|estudios?(?: genéricos)? (?:de mercado|de externalización)|basado en estudios|según estudios|datos de mercado indican|observación general|inspirado en saas|hábitos de compra|común en soluciones/i.test(output);
-  if(unsupportedExternal && !/fuente|estudio|benchmark|dato externo/i.test(request)) {
+  if(unsupportedExternal) {
     issues.push("SUPREMA incluyó referencias externas sin una fuente verificable.");
   }
   return [...new Set(issues)];
