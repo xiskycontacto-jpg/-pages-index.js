@@ -47,9 +47,25 @@ export async function ask(system, task, context, maxTokens=1800) {
   }
   throw new Error(failures.length?failures.join(" | "):last);
 }
-export function validateSpecialistAnswer(answer) {
+export function validateSpecialistAnswer(answer, task="") {
   const output=String(answer||"").toLowerCase();
+  const input=String(task||"").toLowerCase();
   const issues=[];
+  const factsMatch=output.match(/(?:hechos aportados|hechos explícitos|información explícita recibida)([\\s\\S]*?)(?=hipótesis|validaciones pendientes|$)/i);
+  const facts=factsMatch?.[1]||"";
+  const factTerms=[
+    ["agenda",/\\bagenda\\b/i],
+    ["facturación",/factur(?:a|as|ación|ar|ar\\b)/i],
+    ["atención al cliente",/atención al cliente/i],
+    ["suscripción",/suscripci[oó]n/i],
+    ["personal administrativo interno",/personal administrativo interno/i],
+    ["inventario",/inventario/i],
+    ["WhatsApp",/whatsapp/i],
+    ["conciliación bancaria",/conciliación bancaria/i]
+  ];
+  for(const [label,pattern] of factTerms) {
+    if(pattern.test(facts) && !pattern.test(input)) issues.push("El agente presentó como hecho aportado un detalle no incluido en la misión: "+label+".");
+  }
   if(/especialista recomendado|especialista asignado|consultor de [a-záéíóúñ \/-]{4,90}|analista de [a-záéíóúñ \/-]{4,90}|perfil con experiencia en|quien podrá diseñar|perfil recomendado/i.test(output)) {
     issues.push("El agente inventa un cargo, perfil profesional o responsable humano.");
   }
@@ -72,7 +88,7 @@ export async function executeAgent(agent, task) {
   const context=durableMemories.map(m=>"["+m.agent+"/"+m.kind+"] "+m.content).join("\n").slice(0,3000);
   const specialistSystem=role+"\n\nREGLAS DE EJECUCIÓN DE ESTA DELEGACIÓN:\n- Atiende exclusivamente la misión incluida en el mensaje actual.\n- No reutilices ni inventes conversaciones, misiones, entregables, archivos, métricas o datos anteriores.\n- No afirmes que has navegado, llamado APIs, consultado archivos o accedido a sistemas externos si esta ejecución no te proporciona una herramienta y una prueba.\n- No digas que has leído o escrito en bases de datos; la persistencia la gestiona el orquestador.\n- Si faltan datos, marca DESCONOCIDO o PENDIENTE DE VALIDAR.\n- No inventes un cargo humano, perfil profesional ni equipo adicional; tu identidad es únicamente el ID del agente asignado.\n- No atribuyas afirmaciones a benchmarks, estudios, tendencias, estadísticas, precios de mercado, prácticas habituales o plataformas externas si la misión no aporta una fuente concreta.\n- No uses expresiones como según estudios, benchmark, observación general, tendencia del mercado, habitual o típico para dar apariencia de evidencia. Si es una idea propia, etiquétala como HIPÓTESIS NO VERIFICADA y explica que no procede de datos externos.\n- No inventes rangos de precios, porcentajes ni métricas como si fueran referencias reales; solo propón cifras ilustrativas si la misión pide expresamente ejemplos y etiquétalas como tales.\n- Entrega trabajo concreto para la misión actual, no una auditoría genérica de Nexora.";
   const result=await ask(specialistSystem,task,context);
-  const qualityIssues=validateSpecialistAnswer(result.answer);
+  const qualityIssues=validateSpecialistAnswer(result.answer,task);
   let memorySaved=false;
   if(!qualityIssues.length) {
     try { await writeMemory(agent,"interaction","Tarea: "+task.slice(0,1200)+"\nRespuesta: "+result.answer.slice(0,1800),{provider:result.provider,model:result.model}); memorySaved=true; } catch(e) {}
