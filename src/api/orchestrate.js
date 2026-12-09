@@ -62,7 +62,9 @@ export default async function handler(req,res) {
   if(!task) return res.status(400).json({ok:false,error:"Escribe una tarea para SUPREMA."});
   if(task.length>10000) return res.status(413).json({ok:false,error:"La tarea supera el límite de 10.000 caracteres."});
   // Deterministic catalogue action: persist an explicitly requested service without calling an LLM.
-  const isServiceCreate=/\b(?:crear|crea|crees|añadir|añade|añadas|registrar|registra|registres|dar de alta)\s+(?:(?:un|una|el|la)\s+)?(?:(?:nuevo|nueva)\s+)?(?:servicio|producto|art[ií]culo)\b/i.test(task);
+  const explicitServiceCreate=/\b(?:crear|crea|crees|añadir|añade|añadas|registrar|registra|registres|dar de alta)\s+(?:(?:un|una|el|la)\s+)?(?:(?:nuevo|nueva)\s+)?(?:servicio|producto|art[ií]culo)\b/i.test(task);
+  const hasStructuredServiceFields=/^\s*(?:nombre(?:\s+del\s+servicio)?|servicio)\s*[:=]\s*\S/im.test(task)&&/^\s*(?:descripci[oó]n(?:\s+del\s+servicio)?|descripci[oó]n)\s*[:=]\s*\S/im.test(task)&&/^\s*c[oó]digo(?:\s+(?:del\s+)?art[ií]culo)?\s*[:=]\s*[A-Z0-9][A-Z0-9._-]{1,39}\s*$/im.test(task);
+  const isServiceCreate=explicitServiceCreate||hasStructuredServiceFields;
   const field=(labels)=>{ const re=new RegExp("^[ \\t]*(?:"+labels+")[ \\t]*[:=][ \\t]*(.*?)[ \\t]*$","im"); return task.match(re)?.[1]?.trim()||""; };
   if(isServiceCreate) {
     const code=field("c[oó]digo(?:\\s+(?:del\\s+)?art[ií]culo)?|c[oó]digo");
