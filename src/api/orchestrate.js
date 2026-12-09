@@ -62,7 +62,7 @@ export default async function handler(req,res) {
   if(!task) return res.status(400).json({ok:false,error:"Escribe una tarea para SUPREMA."});
   if(task.length>10000) return res.status(413).json({ok:false,error:"La tarea supera el límite de 10.000 caracteres."});
   // Deterministic catalogue action: persist an explicitly requested service without calling an LLM.
-  const isServiceCreate=/\b(crear|crea|añadir|añade|registrar|registra|dar de alta)\b[\s\S]{0,100}\b(servicio|producto|art[ií]culo|cat[aá]logo)\b/i.test(task);
+  const isServiceCreate=/\b(?:crear|crea|crees|añadir|añade|añadas|registrar|registra|registres|dar de alta)\s+(?:(?:un|una|el|la)\s+)?(?:(?:nuevo|nueva)\s+)?(?:servicio|producto|art[ií]culo)\b/i.test(task);
   const field=(labels)=>{ const re=new RegExp("^[ \\t]*(?:"+labels+")[ \\t]*[:=][ \\t]*(.*?)[ \\t]*$","im"); return task.match(re)?.[1]?.trim()||""; };
   if(isServiceCreate) {
     const code=field("c[oó]digo(?:\\s+(?:del\\s+)?art[ií]culo)?|c[oó]digo");
