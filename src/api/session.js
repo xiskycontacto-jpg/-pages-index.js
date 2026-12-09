@@ -6,7 +6,14 @@ export const config = { maxDuration: 10 };
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store, private");
   res.setHeader("X-Content-Type-Options", "nosniff");
+  if (req.method === "OPTIONS") {
+    if (!setCorsHeaders(req, res, "GET, POST, DELETE, OPTIONS")) return res.status(403).json({ ok: false, error: "Origen no autorizado." });
+    return res.status(204).end();
+  }
   if (req.method === "GET") {
+    if (req.headers?.origin && !setCorsHeaders(req, res, "GET, POST, DELETE, OPTIONS")) {
+      return res.status(403).json({ ok: false, error: "Origen no autorizado." });
+    }
     return res.status(200).json({ ok: true, authenticated: hasSession(req) });
   }
   if (req.method !== "POST" && req.method !== "DELETE") {
