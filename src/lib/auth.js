@@ -23,6 +23,8 @@ function cookieValue(req) {
   return entry ? decodeURIComponent(entry.slice(COOKIE.length + 1)) : "";
 }
 export function requireSameOrigin(req, res) {
+  res.setHeader("Cache-Control", "no-store, private");
+  res.setHeader("X-Content-Type-Options", "nosniff");
   const origin = String(req.headers?.origin || "");
   if (origin !== APP_ORIGIN) {
     res.status(403).json({ ok: false, error: "Origen no autorizado." });
