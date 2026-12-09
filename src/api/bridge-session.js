@@ -1,5 +1,5 @@
 import { consumeApiLimit } from "../lib/memory.js";
-import { issueSession, setCorsHeaders, verifyPassword } from "../lib/auth.js";
+import { issueSession, setCorsHeaders, setSessionCookie, verifyPassword } from "../lib/auth.js";
 
 export const config = { maxDuration: 10 };
 
@@ -24,5 +24,7 @@ export default async function handler(req, res) {
   if (!password || password.length > 200 || !verifyPassword(password)) {
     return res.status(401).json({ ok:false, error:"Contraseña incorrecta." });
   }
-  return res.status(200).json({ ok:true, token:issueSession(), expires_in:28800 });
+  const token = issueSession();
+  setSessionCookie(res, token);
+  return res.status(200).json({ ok:true, authenticated:true, token, expires_in:28800 });
 }
