@@ -1,4 +1,4 @@
-import { requireSession, requireSameOrigin } from "../lib/auth.js";
+import { requireSession, requireSameOrigin, setCorsHeaders } from "../lib/auth.js";
 import { readMemory, writeMemory, consumeApiLimit } from "../lib/memory.js";
 export const config = { maxDuration: 300 };
 export const ROLES = {
@@ -105,6 +105,7 @@ export async function executeAgent(agent, task) {
   return {ok:true,quality_ok:qualityIssues.length===0,quality_issues:qualityIssues,agent,answer:result.answer,provider:result.provider,model:result.model,memory_read:memoryRead,memory_saved:memorySaved};
 }
 export default async function handler(req,res) {
+  if(req.method==="OPTIONS") { if(!setCorsHeaders(req,res,"POST, OPTIONS")) return res.status(403).json({ok:false,error:"Origen no autorizado."}); return res.status(204).end(); }
   if(req.method!=="POST") return res.status(405).json({error:"Método no permitido"});
   if(!requireSameOrigin(req,res)) return;
   if(!requireSession(req,res)) return;
