@@ -4,6 +4,8 @@ import { clearSessionCookie, hasSession, issueSession, requireSameOrigin, setSes
 export const config = { maxDuration: 10 };
 
 export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store, private");
+  res.setHeader("X-Content-Type-Options", "nosniff");
   if (req.method === "GET") {
     return res.status(200).json({ ok: true, authenticated: hasSession(req) });
   }
