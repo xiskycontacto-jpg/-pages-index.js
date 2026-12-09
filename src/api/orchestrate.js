@@ -1,3 +1,4 @@
+import { requireSession, requireSameOrigin } from "../lib/auth.js";
 import { ask, executeAgent, ROLES } from "./run.js";
 import { readMemory, writeMemory, createTaskRun, finishTaskRun, consumeApiLimit } from "../lib/memory.js";
 export const config = { maxDuration: 300 };
@@ -52,6 +53,8 @@ function validateSupremaAnswer(answer, task, plan) {
 }
 export default async function handler(req,res) {
   if(req.method!=="POST") return res.status(405).json({ok:false,error:"Método no permitido"});
+  if(!requireSameOrigin(req,res)) return;
+  if(!requireSession(req,res)) return;
   let limit; try { limit=await consumeApiLimit(req,"orchestrate",3,600); } catch(e) { return res.status(503).json({ok:false,error:"Control de uso temporalmente no disponible; no se ha ejecutado la misión."}); }
   if(!limit.allowed) { res.setHeader("Retry-After",String(limit.retryAfter)); return res.status(429).json({ok:false,error:"Límite temporal de ejecuciones de SUPREMA alcanzado. Inténtalo más tarde.",retry_after_seconds:limit.retryAfter}); }
   const task=String(req.body?.task||"").trim();
