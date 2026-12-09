@@ -1,5 +1,9 @@
+import { requireSession } from "../lib/auth.js";
 import { ensureMemory } from "../lib/memory.js";
 export default async function handler(req,res) {
+  res.setHeader("Cache-Control", "no-store, private");
+  if(req.method!=="GET") return res.status(405).json({error:"Método no permitido"});
+  if(!requireSession(req,res)) return;
   let provider="none", model=null, llm=false, memory=false, llm_error=null, memory_error=null, imageOk=false, imageError=null;
   const g=process.env.GROQ_API_KEY, o=process.env.OPENROUTER_API_KEY;
   if(g) {
