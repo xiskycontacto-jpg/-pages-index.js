@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Prueba gratuita limitada | Nexora IA</title>
+<style>
+:root{color-scheme:dark;--bg:#080c16;--panel:#101a2b;--line:#26354b;--text:#f4f7fc;--muted:#a9b6c9;--cyan:#73e8df}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0%,#172a46 0,transparent 45%),var(--bg);color:var(--text);font:16px/1.6 Inter,system-ui,sans-serif}
+main{width:min(760px,calc(100% - 32px));margin:48px auto}a{color:var(--cyan)}.brand{font-weight:850;letter-spacing:.13em;color:var(--cyan)}h1{font-size:clamp(30px,5vw,46px);line-height:1.1;margin:18px 0}p,.muted{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;margin-top:24px}
+label{display:block;font-weight:700;margin:14px 0 7px}select,textarea,button{width:100%;font:inherit;border-radius:10px;padding:13px;background:#0b1422;color:var(--text);border:1px solid var(--line)}textarea{min-height:130px;resize:vertical}button{background:var(--cyan);color:#07121a;border:0;font-weight:800;cursor:pointer;margin-top:16px}button:disabled{opacity:.55;cursor:wait}.notice{font-size:13px;color:var(--muted)}#result{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:18px;padding:16px;border:1px solid var(--line);border-radius:12px;display:none}#error{color:#ffb4a9;margin-top:12px}footer{margin-top:24px;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body><main>
+<div class="brand">NEXORA IA</div>
+<h1>Prueba gratuita</h1>
+<p>Comprueba una muestra breve de un agente de Nexora. La demostración permite elegir <b>un solo agente</b> y realizar <b>una única consulta limitada</b>.</p>
+<section class="panel">
+<label for="agent">Elige un agente</label>
+<select id="agent">
+<option value="opportunity-hunter">Opportunity Hunter · Oportunidades</option>
+<option value="money-growth">Money & Growth · Monetización</option>
+<option value="sales-copilot">Sales Copilot · Ventas</option>
+<option value="social-media">Social Media Manager · Marketing</option>
+<option value="content-factory">Content Factory · Contenido</option>
+<option value="music-video">Music & Video Producer · Música y vídeo</option>
+<option value="automation-engineer">Automation Engineer · Automatización</option>
+</select>
+<label for="task">Tu consulta (12–500 caracteres)</label>
+<textarea id="task" maxlength="500" placeholder="Ejemplo: Dame tres ideas para captar nuevos clientes para una peluquería de barrio."></textarea>
+<p class="notice">Límite: una ejecución por dirección cada 30 días. Respuesta breve. No se accede a memoria privada, datos de clientes, archivos ni acciones externas. La consulta se procesa mediante el proveedor de IA de Nexora.</p>
+<button id="send">Probar agente</button>
+<div id="error" role="alert"></div><div id="result" aria-live="polite"></div>
+</section>
+<footer><a href="https://nexora-ia-web.vercel.app/">Volver a Nexora IA</a> · <a href="mailto:nexora.ia.agencia@gmail.com">Contactar con Nexora</a></footer>
+</main>
+<script>
+const button=document.getElementById("send"),error=document.getElementById("error"),result=document.getElementById("result");
+button.addEventListener("click",async()=>{
+ error.textContent="";result.style.display="none";
+ const agent=document.getElementById("agent").value,task=document.getElementById("task").value.trim();
+ if(task.length<12||task.length>500){error.textContent="Escribe una consulta de entre 12 y 500 caracteres.";return;}
+ button.disabled=true;button.textContent="Generando muestra…";
+ try{
+  const response=await fetch("/api/demo",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({agent,task})});
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw new Error(data.error||"No se pudo completar la demostración.");
+  result.textContent=data.answer;result.style.display="block";
+ }catch(e){error.textContent=e.message||"Error de conexión.";}
+ finally{button.disabled=false;button.textContent="Probar agente";}
+});
+</script>
+</body></html>
