@@ -34,6 +34,17 @@ export async function ensureMemory() {
     hits INTEGER NOT NULL DEFAULT 0,
     window_start TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`;
+  await db`CREATE TABLE IF NOT EXISTS nexora_services (
+    id BIGSERIAL PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    price TEXT,
+    status TEXT NOT NULL DEFAULT 'active',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`;
+  await db`CREATE INDEX IF NOT EXISTS nexora_services_created_idx ON nexora_services(created_at DESC)`;
   return db;
 }
 export async function readMemory(agent, limit = 8) {
@@ -86,4 +97,23 @@ export async function consumeApiLimit(req, route, maxHits = 8, windowSeconds = 6
   const started = new Date(rows[0]?.window_start || Date.now()).getTime();
   const retryAfter = Math.max(1, Math.ceil((started + windowSeconds * 1000 - Date.now()) / 1000));
   return { allowed: hits <= maxHits, remaining: Math.max(0, maxHits - hits), retryAfter };
+}
+
+
+// Durable service catalogue. Duplicate codes are never overwritten silently.
+export async function createServiceRecord({code,name,description,price=null}) {
+  const db = await ensureMemory();
+  const rows = await db`INSERT INTO nexora_services(code,name,description,price)
+    VALUES(${code},${name},${description},${price})
+    ON CONFLICT(code) DO NOTHING
+    RETURNING id,code,name,description,price,status,created_at`;
+  if (rows[0]) return {created:true,service:rows[0]};
+  const existing = await db`SELECT id,code,name,description,price,status,created_at
+    FROM nexora_services WHERE code=${code} LIMIT 1`;
+  return {created:false,service:existing[0]||null};
+}
+export async function listServices(limit=100) {
+  const db = await ensureMemory();
+  return await db`SELECT id,code,name,description,price,status,created_at,updated_at
+    FROM nexora_services ORDER BY created_at DESC LIMIT ${Math.max(1,Math.min(200,Number(limit)||100))}`;
 }

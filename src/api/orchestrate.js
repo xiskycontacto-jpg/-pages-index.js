@@ -1,6 +1,6 @@
 import { requireSession, requireSameOrigin, setCorsHeaders } from "../lib/auth.js";
 import { ask, executeAgent, ROLES } from "./run.js";
-import { readMemory, writeMemory, createTaskRun, finishTaskRun, consumeApiLimit } from "../lib/memory.js";
+import { readMemory, writeMemory, createTaskRun, finishTaskRun, consumeApiLimit, createServiceRecord } from "../lib/memory.js";
 export const config = { maxDuration: 300 };
 const SPECIALISTS = Object.keys(ROLES).filter(x=>x!=="suprema");
 function parsePlan(raw) {
@@ -56,12 +56,43 @@ export default async function handler(req,res) {
   if(req.method!=="POST") return res.status(405).json({ok:false,error:"Método no permitido"});
   if(!requireSameOrigin(req,res)) return;
   if(!requireSession(req,res)) return;
-  if(req.body?.confirm_ai_usage!==true) return res.status(428).json({ok:false,error:"Falta confirmar expresamente que esta misión puede consumir saldo del proveedor de IA."});
   let limit; try { limit=await consumeApiLimit(req,"orchestrate",3,600); } catch(e) { return res.status(503).json({ok:false,error:"Control de uso temporalmente no disponible; no se ha ejecutado la misión."}); }
   if(!limit.allowed) { res.setHeader("Retry-After",String(limit.retryAfter)); return res.status(429).json({ok:false,error:"Límite temporal de ejecuciones de SUPREMA alcanzado. Inténtalo más tarde.",retry_after_seconds:limit.retryAfter}); }
   const task=String(req.body?.task||"").trim();
   if(!task) return res.status(400).json({ok:false,error:"Escribe una tarea para SUPREMA."});
   if(task.length>10000) return res.status(413).json({ok:false,error:"La tarea supera el límite de 10.000 caracteres."});
+  // Deterministic catalogue action: persist an explicitly requested service without calling an LLM.
+  const isServiceCreate=/\b(?:crear|crea|crees|añadir|añade|añadas|registrar|registra|registres|dar de alta)\s+(?:(?:un|una|el|la)\s+)?(?:(?:nuevo|nueva)\s+)?(?:servicio|producto|art[ií]culo)\b/i.test(task);
+  const field=(labels)=>{ const re=new RegExp("^[ \\t]*(?:"+labels+")[ \\t]*[:=][ \\t]*(.*?)[ \\t]*$","im"); return task.match(re)?.[1]?.trim()||""; };
+  if(isServiceCreate) {
+    const code=field("c[oó]digo(?:\\s+(?:del\\s+)?art[ií]culo)?|c[oó]digo");
+    const name=field("nombre(?:\\s+del\\s+servicio)?|servicio");
+    const description=field("descripci[oó]n(?:\\s+del\\s+servicio)?|descripci[oó]n");
+    const rawPrice=field("precio(?:\\s+del\\s+servicio)?|precio");
+    if(!/^[A-Z0-9][A-Z0-9._-]{1,39}$/i.test(code)||!name||!description) {
+      return res.status(422).json({ok:false,agent:"suprema",error:"No se ha creado nada: para dar de alta un servicio necesito código, nombre y descripción identificables en la misión."});
+    }
+    const price=/^(vac[ií]o|sin precio|no indicado|-)$/i.test(rawPrice)?null:(rawPrice||null);
+    let runId=null;
+    try {
+      runId=await createTaskRun(task);
+      const result=await createServiceRecord({code:code.toUpperCase(),name,description,price});
+      const same=result.service && result.service.name===name && result.service.description===description && (result.service.price||null)===price;
+      if(!result.created&&!same) {
+        await finishTaskRun(runId,{status:"failed",error:"El código ya existe con datos diferentes."});
+        return res.status(409).json({ok:false,task_run_id:runId,error:"El código "+code.toUpperCase()+" ya existe con otros datos. No se ha sobrescrito."});
+      }
+      const answer=result.created
+        ?"SERVICIO CREADO Y GUARDADO EN EL CATÁLOGO DE NEXORA.\nCódigo: "+result.service.code+"\nNombre: "+result.service.name+"\nDescripción: "+result.service.description+"\nPrecio: "+(result.service.price||"Pendiente de definir")+"\nID de registro: "+result.service.id
+        :"El servicio ya existía en el catálogo con esos mismos datos. No se ha creado un duplicado.\nCódigo: "+result.service.code+"\nNombre: "+result.service.name+"\nID de registro: "+result.service.id;
+      await finishTaskRun(runId,{status:"completed",agents:[{agent:"suprema",ok:true,action:"catalog.create",service_id:result.service.id}],answer});
+      return res.status(200).json({ok:true,status:"completed",task_run_id:runId,agent:"suprema",action:"catalog.create",created:result.created,service:result.service,answer,provider:"internal",model:"catalog-database"});
+    } catch(e) {
+      try { await finishTaskRun(runId,{status:"failed",error:e.message}); } catch {}
+      return res.status(503).json({ok:false,task_run_id:runId,error:"No se pudo guardar el servicio en el catálogo: "+e.message});
+    }
+  }
+  if(req.body?.confirm_ai_usage!==true) return res.status(428).json({ok:false,error:"Falta confirmar expresamente que esta misión puede consumir saldo del proveedor de IA."});
   let supremaMemory=[], memoryRead=false, taskRunId=null;
   try { supremaMemory=await readMemory("suprema",8); memoryRead=true; } catch(e) {}
   let results=[];
