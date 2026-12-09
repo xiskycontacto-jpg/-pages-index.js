@@ -3,6 +3,8 @@ import { createHmac, createHash, timingSafeEqual } from "node:crypto";
 const COOKIE = "nexora_session";
 const SESSION_SECONDS = 8 * 60 * 60;
 const APP_ORIGIN = "https://agencia-ia-agent-0.vercel.app";
+const COMMERCIAL_ORIGIN = "https://nexora-ia-web.vercel.app";
+const ALLOWED_ORIGINS = new Set([APP_ORIGIN, COMMERCIAL_ORIGIN]);
 
 function secret() {
   const value = process.env.NEXORA_SESSION_SECRET || "";
@@ -22,11 +24,25 @@ function cookieValue(req) {
   const entry = raw.split(";").map(x => x.trim()).find(x => x.startsWith(COOKIE + "="));
   return entry ? decodeURIComponent(entry.slice(COOKIE.length + 1)) : "";
 }
-export function requireSameOrigin(req, res) {
+function bearerValue(req) {
+  const header = String(req.headers?.authorization || "");
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  return match ? match[1].trim() : "";
+}
+export function setCorsHeaders(req, res, methods = "GET, POST, OPTIONS") {
+  const origin = String(req.headers?.origin || "");
+  if (!ALLOWED_ORIGINS.has(origin)) return false;
+  res.setHeader("Access-Control-Allow-Origin", origin);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Methods", methods);
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  res.setHeader("Access-Control-Max-Age", "600");
   res.setHeader("Cache-Control", "no-store, private");
   res.setHeader("X-Content-Type-Options", "nosniff");
-  const origin = String(req.headers?.origin || "");
-  if (origin !== APP_ORIGIN) {
+  return true;
+}
+export function requireSameOrigin(req, res) {
+  if (!setCorsHeaders(req, res, "POST, OPTIONS")) {
     res.status(403).json({ ok: false, error: "Origen no autorizado." });
     return false;
   }
@@ -38,7 +54,7 @@ export function issueSession() {
 }
 export function hasSession(req) {
   try {
-    const token = cookieValue(req);
+    const token = cookieValue(req) || bearerValue(req);
     const [payload, signature, extra] = token.split(".");
     if (!payload || !signature || extra) return false;
     if (!safeEqual(signature, sign(payload))) return false;
