@@ -1,0 +1,64 @@
+import { createHmac, createHash, timingSafeEqual } from "node:crypto";
+
+const COOKIE = "nexora_session";
+const SESSION_SECONDS = 8 * 60 * 60;
+const APP_ORIGIN = "https://agencia-ia-agent-0.vercel.app";
+
+function secret() {
+  const value = process.env.NEXORA_SESSION_SECRET || "";
+  if (value.length < 32) throw new Error("NEXORA_SESSION_SECRET no está configurado correctamente.");
+  return value;
+}
+function sign(value) {
+  return createHmac("sha256", secret()).update(value).digest("base64url");
+}
+function safeEqual(a, b) {
+  const left = createHash("sha256").update(String(a)).digest();
+  const right = createHash("sha256").update(String(b)).digest();
+  return timingSafeEqual(left, right);
+}
+function cookieValue(req) {
+  const raw = String(req.headers?.cookie || "");
+  const entry = raw.split(";").map(x => x.trim()).find(x => x.startsWith(COOKIE + "="));
+  return entry ? decodeURIComponent(entry.slice(COOKIE.length + 1)) : "";
+}
+export function requireSameOrigin(req, res) {
+  const origin = String(req.headers?.origin || "");
+  if (origin !== APP_ORIGIN) {
+    res.status(403).json({ ok: false, error: "Origen no autorizado." });
+    return false;
+  }
+  return true;
+}
+export function issueSession() {
+  const payload = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS })).toString("base64url");
+  return payload + "." + sign(payload);
+}
+export function hasSession(req) {
+  try {
+    const token = cookieValue(req);
+    const [payload, signature, extra] = token.split(".");
+    if (!payload || !signature || extra) return false;
+    if (!safeEqual(signature, sign(payload))) return false;
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    return Number.isFinite(data.exp) && data.exp > Math.floor(Date.now() / 1000);
+  } catch {
+    return false;
+  }
+}
+export function requireSession(req, res) {
+  if (hasSession(req)) return true;
+  res.status(401).json({ ok: false, error: "Sesión no válida. Inicia sesión para ejecutar misiones." });
+  return false;
+}
+export function verifyPassword(candidate) {
+  const expected = process.env.NEXORA_ACCESS_PASSWORD || "";
+  if (expected.length < 20) throw new Error("NEXORA_ACCESS_PASSWORD no está configurado correctamente.");
+  return safeEqual(candidate, expected);
+}
+export function setSessionCookie(res, token) {
+  res.setHeader("Set-Cookie", COOKIE + "=" + encodeURIComponent(token) + "; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=" + SESSION_SECONDS);
+}
+export function clearSessionCookie(res) {
+  res.setHeader("Set-Cookie", COOKIE + "=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0");
+}
