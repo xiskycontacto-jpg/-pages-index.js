@@ -1,4 +1,4 @@
-import { requireSession, requireSameOrigin } from "../lib/auth.js";
+import { requireSession, requireSameOrigin, setCorsHeaders } from "../lib/auth.js";
 import { ask, executeAgent, ROLES } from "./run.js";
 import { readMemory, writeMemory, createTaskRun, finishTaskRun, consumeApiLimit } from "../lib/memory.js";
 export const config = { maxDuration: 300 };
@@ -52,6 +52,7 @@ function validateSupremaAnswer(answer, task, plan) {
   return [...new Set(issues)];
 }
 export default async function handler(req,res) {
+  if(req.method==="OPTIONS") { if(!setCorsHeaders(req,res,"POST, OPTIONS")) return res.status(403).json({ok:false,error:"Origen no autorizado."}); return res.status(204).end(); }
   if(req.method!=="POST") return res.status(405).json({ok:false,error:"Método no permitido"});
   if(!requireSameOrigin(req,res)) return;
   if(!requireSession(req,res)) return;
