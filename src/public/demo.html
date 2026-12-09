@@ -17,15 +17,7 @@ label{display:block;font-weight:700;margin:14px 0 7px}select,textarea,button{wid
 <p>Comprueba una muestra breve de un agente de Nexora. La demostración permite elegir <b>un solo agente</b> y realizar <b>una única consulta limitada</b>.</p>
 <section class="panel">
 <label for="agent">Elige un agente</label>
-<select id="agent">
-<option value="opportunity-hunter">Opportunity Hunter · Oportunidades</option>
-<option value="money-growth">Money & Growth · Monetización</option>
-<option value="sales-copilot">Sales Copilot · Ventas</option>
-<option value="social-media">Social Media Manager · Marketing</option>
-<option value="content-factory">Content Factory · Contenido</option>
-<option value="music-video">Music & Video Producer · Música y vídeo</option>
-<option value="automation-engineer">Automation Engineer · Automatización</option>
-</select>
+<div class="notice">Agente disponible actualmente: <strong>Money &amp; Growth · Monetización</strong></div><input id="agent" type="hidden" value="money-growth">
 <label for="task">Tu consulta (12–500 caracteres)</label>
 <textarea id="task" maxlength="500" placeholder="Ejemplo: Dame tres ideas para captar nuevos clientes para una peluquería de barrio."></textarea>
 <p class="notice">Límite: una ejecución por dirección cada 30 días. Respuesta breve. No se accede a memoria privada, datos de clientes, archivos ni acciones externas. La consulta se procesa mediante el proveedor de IA de Nexora.</p>
