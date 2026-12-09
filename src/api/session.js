@@ -1,5 +1,5 @@
 import { consumeApiLimit } from "../lib/memory.js";
-import { clearSessionCookie, hasSession, issueSession, requireSameOrigin, setSessionCookie, verifyPassword } from "../lib/auth.js";
+import { clearSessionCookie, hasSession, issueSession, requireSameOrigin, setCorsHeaders, setSessionCookie, verifyPassword } from "../lib/auth.js";
 
 export const config = { maxDuration: 10 };
 
