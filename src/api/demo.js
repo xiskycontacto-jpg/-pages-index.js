@@ -4,15 +4,7 @@ import { requireSameOrigin } from "../lib/auth.js";
 
 export const config = { maxDuration: 120 };
 
-const PUBLIC_AGENTS = [
-  "opportunity-hunter",
-  "money-growth",
-  "sales-copilot",
-  "social-media",
-  "content-factory",
-  "music-video",
-  "automation-engineer"
-];
+const PUBLIC_AGENTS = ["money-growth"];
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
