@@ -1,3 +1,4 @@
+import { requireSession, requireSameOrigin } from "../lib/auth.js";
 import { readMemory, writeMemory, consumeApiLimit } from "../lib/memory.js";
 export const config = { maxDuration: 300 };
 export const ROLES = {
@@ -105,6 +106,8 @@ export async function executeAgent(agent, task) {
 }
 export default async function handler(req,res) {
   if(req.method!=="POST") return res.status(405).json({error:"Método no permitido"});
+  if(!requireSameOrigin(req,res)) return;
+  if(!requireSession(req,res)) return;
   let limit; try { limit=await consumeApiLimit(req,"run",6,600); } catch(e) { return res.status(503).json({ok:false,error:"Control de uso temporalmente no disponible; no se ha ejecutado la misión."}); }
   if(!limit.allowed) { res.setHeader("Retry-After",String(limit.retryAfter)); return res.status(429).json({ok:false,error:"Límite temporal de ejecuciones alcanzado. Inténtalo más tarde.",retry_after_seconds:limit.retryAfter}); }
   const body=req.body||{}, task=String(body.task||"").trim(), agent=String(body.agent||"suprema");
