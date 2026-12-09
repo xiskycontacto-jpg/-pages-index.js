@@ -33,9 +33,9 @@ const $=id=>document.getElementById(id);
 async function request(path,options={}){const response=await fetch(path,{credentials:"same-origin",...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||"Error "+response.status);return data}
 function showAuth(auth){$("loginPanel").classList.toggle("hidden",auth);$("missionPanel").classList.toggle("hidden",!auth)}
 function isCatalogTask(task){
- const hasName=/^\\s*(?:nombre(?:\\s+del\\s+servicio)?|servicio)\\s*[:=]\\s*\\S/im.test(task);
- const hasDescription=/^\\s*(?:descripci[oó]n(?:\\s+del\\s+servicio)?|descripci[oó]n)\\s*[:=]\\s*\\S/im.test(task);
- const hasCode=/^\\s*c[oó]digo(?:\\s+(?:del\\s+)?art[ií]culo)?\\s*[:=]\\s*[A-Z0-9][A-Z0-9._-]{1,39}\\s*$/im.test(task);
+ const hasName=/^\s*(?:nombre(?:\s+del\s+servicio)?|servicio)\s*[:=]\s*\S/im.test(task);
+ const hasDescription=/^\s*(?:descripci[oó]n(?:\s+del\s+servicio)?|descripci[oó]n)\s*[:=]\s*\S/im.test(task);
+ const hasCode=/^\s*c[oó]digo(?:\s+(?:del\s+)?art[ií]culo)?\s*[:=]\s*[A-Z0-9][A-Z0-9._-]{1,39}\s*$/im.test(task);
  return hasName&&hasDescription&&hasCode;
 }
 function updateSpendNotice(){
