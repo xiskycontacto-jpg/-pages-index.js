@@ -1,7 +1,10 @@
+import { requireSession, requireSameOrigin } from "../lib/auth.js";
 import { consumeApiLimit } from "../lib/memory.js";
 export const config = { maxDuration: 180 };
 export default async function handler(req,res) {
   if(req.method!=="POST") return res.status(405).json({error:"Método no permitido"});
+  if(!requireSameOrigin(req,res)) return;
+  if(!requireSession(req,res)) return;
   let limit; try { limit=await consumeApiLimit(req,"image",2,600); } catch(e) { return res.status(503).json({ok:false,error:"Control de uso temporalmente no disponible."}); }
   if(!limit.allowed) { res.setHeader("Retry-After",String(limit.retryAfter)); return res.status(429).json({ok:false,error:"Límite temporal de imágenes alcanzado.",retry_after_seconds:limit.retryAfter}); }
   const prompt=String(req.body?.prompt||"").trim();
