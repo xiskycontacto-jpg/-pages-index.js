@@ -1,7 +1,9 @@
-import { requireSession } from "../lib/auth.js";
+import { requireSession, setCorsHeaders } from "../lib/auth.js";
 import { ensureMemory } from "../lib/memory.js";
 export default async function handler(req,res) {
   res.setHeader("Cache-Control", "no-store, private");
+  if(req.method==="OPTIONS") { if(!setCorsHeaders(req,res,"GET, OPTIONS")) return res.status(403).json({ok:false,error:"Origen no autorizado."}); return res.status(204).end(); }
+  if(!setCorsHeaders(req,res,"GET, OPTIONS")) return res.status(403).json({ok:false,error:"Origen no autorizado."});
   if(req.method!=="GET") return res.status(405).json({error:"Método no permitido"});
   if(!requireSession(req,res)) return;
   let provider="none", model=null, llm=false, memory=false, llm_error=null, memory_error=null, imageOk=false, imageError=null;
