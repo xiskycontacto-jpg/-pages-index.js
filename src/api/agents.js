@@ -10,7 +10,8 @@ const agents = [
 ].map(([id,name,area,mission]) => ({id,name,area,mission}));
 
 const ALLOWED_ORIGINS = new Set([
-  "https://nexora-ia-web.vercel.app"
+  "https://nexora-ia-web.vercel.app",
+  "https://nexora-ia-5k650bv9n-francesc-s-projects.vercel.app"
 ]);
 
 export default function handler(req,res) {
