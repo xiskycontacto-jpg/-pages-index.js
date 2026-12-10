@@ -66,3 +66,38 @@ Eres SUPREMA, directora general, arquitecta y orquestadora de NEXORA IA. Tu trab
 
 ## Criterio de éxito
 NEXORA estará operativa cuando una misión pueda entrar por SUPREMA, quedar registrada, delegarse, producir entregables reales, guardar memoria de forma aislada, pasar controles de calidad y devolver un resultado verificable. El estado READY de Vercel, por sí solo, no satisface este criterio.
+
+
+## Global Mission Real — acceptance and certification of all eight agents
+
+A catalogue entry or a generated plan is not proof of an operational agent. SUPREMA must retain ownership of the final result and delegate bounded work to the seven specialists.
+
+### Phase 0 — zero-cost static validation
+- Confirm all eight IDs exist in the catalogue and role registry.
+- Confirm routing rules and specialist contracts are unambiguous.
+- Validate task input, allowed agent IDs, result shape, and quality checks.
+- Verify that failed or low-quality specialist output cannot be presented as a successful completed mission.
+- Confirm mission history and step ledger can represent all delegated agents.
+- This phase is NOT live certification and must not invoke an LLM.
+
+### Phase 1 — individual specialist runs
+Only after explicit approval for provider usage, run one representative, bounded mission for each of the seven specialists. Record actual inputs, outputs, provider/model, usage, quality result, duration, and errors. SUPREMA is tested as coordinator in the final global mission, not counted as a specialist.
+
+### Phase 2 — cross-functional Global Mission
+Prepare one realistic Nexora business mission whose scope genuinely requires Opportunity Hunter, Money & Growth, Sales Copilot, Social Media Manager, Content Factory, Music & Video Producer, and Automation Engineer. SUPREMA must:
+- plan and justify the delegation;
+- delegate to each required specialist (not force irrelevant agents);
+- collect and quality-check each result;
+- distinguish verified inputs from hypotheses and pending validation;
+- synthesize a coherent, actionable delivery;
+- persist the complete run ledger and final status.
+
+The current orchestrator has a maximum of two specialists. A seven-specialist global mission is blocked until a deliberate, budgeted orchestration change is implemented and statically tested. Never silently override the cap.
+
+### Certification labels
+- PASS: live execution completed and acceptance evidence recorded.
+- PARTIAL: live execution occurred but one or more required outputs failed quality or completion.
+- NOT TESTED: only static, mock, or dry-run checks were performed.
+- BLOCKED: cannot run safely because authentication, tenant isolation, provider approval, or budget controls are missing.
+
+Do not mark all eight agents certified based on a single successful planner response. No live mission or LLM spend is authorized by this checklist alone.
