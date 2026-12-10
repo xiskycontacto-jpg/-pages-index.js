@@ -64,3 +64,17 @@ Estabilizar el backend multiagente y certificar la separación de datos sin comp
 
 ## Conclusión operativa
 La vía de coste cero no es cambiar de framework ni abrir más cuentas a ciegas. Es mantener una única orquestación determinista, validar contratos sin llamadas IA, ejecutar pruebas SQL reales en una base aislada y reservar una llamada de proveedor solo cuando se confirme que el endpoint, sesión y cuota están disponibles. La certificación final exige una misión real controlada; los tests de código no la sustituyen.
+
+
+## Contraste internacional adicional (China y Japón)
+- Juejin, China, 21 oct 2026: un autor que describe un sistema de coordinación A2A propone dos rutas de ejecución, snapshots de estado, recuperación al último estado válido y circuit breakers. Es un artículo técnico comunitario, no una auditoría independiente; se toma como corroboración, no como prueba de producto.
+- Juejin, China, 2026: un artículo de diseño multiagente insiste en definir contratos de entrada, estado y aceptación antes de implementar, y advierte que varios agentes sin reglas de handoff no constituyen una colaboración fiable.
+- Qiita, Japón, publicado hace dos meses: un diseño de operación autónoma separa el monitor de salud del camino de producción, usa logs JSONL, aislamiento del agente degradado y pruebas de recuperación que no alimentan directamente la salida de producción.
+- Qiita, Japón, abril 2026: un caso de cinco roles manager/developer/tester/security/UX utiliza documentación y artefactos como entregables para reducir el coste de revisión humana.
+- Conclusión aplicada: mantener en Nexora los checkpoints y contratos por agente; añadir estados persistentes y revisión de cada handoff antes de permitir que el siguiente agente consuma el resultado. No ejecutar automáticamente acciones externas durante recuperación.
+
+Fuentes adicionales:
+- Juejin (China, 21 oct 2026): https://juejin.cn/post/7698923838285856802
+- Juejin (China, contratos y colaboración): https://juejin.cn/post/7699688509493821455
+- Qiita (Japón, aislamiento y recuperación): https://qiita.com/kougi/items/3660c6c137868d106597
+- Qiita (Japón, cinco roles y documentación): https://qiita.com/OneKiloWatt/items/725a423d8526640dd7cc
