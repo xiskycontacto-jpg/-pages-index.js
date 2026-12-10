@@ -79,11 +79,14 @@ export default async function handler(req, res) {
       // The pinned model ID ends in :free. Never retry with another model or paid provider.
       const status = response.status === 429 ? 429 : 503;
       if (status === 429) res.setHeader("Retry-After", response.headers.get("retry-after") || "60");
+      // Diagnostic code only: never expose provider response bodies, credentials, or user content.
+      console.warn("Nexora Conversa free provider response", { status: response.status, model: FREE_MODEL });
       return res.status(status).json({
         ok: false,
+        provider_status: response.status,
         error: status === 429
-          ? "El proveedor gratuito está temporalmente limitado. No se ha usado un modelo de pago."
-          : "La IA gratuita no está disponible ahora. No se ha usado un modelo de pago."
+          ? "El proveedor gratuito está temporalmente limitado (HTTP 429). No se ha usado un modelo de pago."
+          : `La IA gratuita no está disponible ahora (error del proveedor HTTP ${response.status}). No se ha usado un modelo de pago.`
       });
     }
     const answer = String(payload.choices?.[0]?.message?.content || "").trim().slice(0, 2200);
