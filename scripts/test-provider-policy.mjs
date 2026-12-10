@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { resolveProviders } from "../src/lib/provider-policy.mjs";
+import { resolveProviders, resolveCallLimit } from "../src/lib/provider-policy.mjs";
 
 const base = {
   GROQ_API_KEY: "groq-secret-placeholder",
@@ -29,4 +29,11 @@ assert.equal(normal.length, 2);
 assert.equal(normal[0].name, "Groq");
 assert.equal(normal[1].name, "OpenRouter");
 
-console.log("PASS provider policy: 14 assertions; certification mode fails closed and never configures fallback.");
+
+assert.equal(resolveCallLimit(10, { NEXORA_CERTIFICATION_MODE: "true" }), 1);
+assert.equal(resolveCallLimit(10, { NEXORA_CERTIFICATION_MODE: "true", NEXORA_CERTIFICATION_MAX_CALLS: "3" }), 3);
+assert.equal(resolveCallLimit(2, { NEXORA_CERTIFICATION_MODE: "true", NEXORA_CERTIFICATION_MAX_CALLS: "3" }), 2);
+assert.throws(() => resolveCallLimit(10, { NEXORA_CERTIFICATION_MODE: "true", NEXORA_CERTIFICATION_MAX_CALLS: "4" }), /debe ser 1, 2 o 3/);
+assert.equal(resolveCallLimit(10, { NEXORA_CERTIFICATION_MODE: "false", NEXORA_CERTIFICATION_MAX_CALLS: "99" }), 10);
+
+console.log("PASS provider policy: 19 assertions; certification mode fails closed, locks one provider, disables retries/fallback, and caps mission calls.");
