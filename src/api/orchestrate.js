@@ -49,7 +49,7 @@ function validateSupremaAnswer(answer, task, plan) {
   if(unsupportedExternal) {
     issues.push("SUPREMA incluyó referencias externas sin una fuente verificable.");
   }
-  if(/\bnexora\s+(?:ya\s+)?(?:se integra|integra|automatiza|gestiona|confirma|reduce|garantiza|ofrece|incluye|permite)\b|\bnexora\s+(?:está diseñada|trabaja con parámetros específicos)\b|se amortiza rápidamente|retorno rápido|recuperar la inversión con|primera oleada de pacientes|lo que solemos ver|con otros colegas del sector|otras clínicas han conseguido/i.test(output)) {
+  if(/\bnexora\s+(?:ya\s+)?(?:se integra|integra|automatiza|gestiona|confirma|reduce|garantiza|ofrece|incluye|permite)\b|\bnexora\s+(?:está diseñada|trabaja con parámetros específicos)\b|\bintegrarse con (?:la|el|su|sus)\s+(?:agenda|software|sistema|plataforma|CRM)\b|se amortiza(?: rápidamente)?|retorno rápido|recuperar la inversión con|primera oleada de pacientes|lo que solemos ver|con otros colegas del sector|otras clínicas han conseguido/i.test(output)) {
     issues.push("SUPREMA atribuyó a Nexora capacidades, integraciones o resultados no acreditados.");
   }
   return [...new Set(issues)];
