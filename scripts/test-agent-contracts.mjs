@@ -110,6 +110,7 @@ assert.equal(taskBelongsToTenant({tenant_id:"clinic_b"},"clinic_a"), false);
 assert.equal(taskBelongsToTenant({tenant_id:"clinic_a"},"clinic_a"), true);
 for (const required of [
   'WHERE tenant_id=${tenant} AND agent=${agent}',
+  'SELECT tenant_id,agent,kind,content,metadata,created_at FROM nexora_memory',
   'WHERE tenant_id=${tenant}',
   'WHERE id=${id} AND tenant_id=${tenant}',
   'WHERE r.id=${taskRunId} AND r.tenant_id=${tenant}',
