@@ -8,7 +8,7 @@
 :root{color-scheme:dark;--bg:#080c16;--panel:#101a2b;--line:#26354b;--text:#f4f7fc;--muted:#a9b6c9;--cyan:#73e8df}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0%,#172a46 0,transparent 45%),var(--bg);color:var(--text);font:16px/1.6 Inter,system-ui,sans-serif}
 main{width:min(760px,calc(100% - 32px));margin:48px auto}a{color:var(--cyan)}.brand{font-weight:850;letter-spacing:.13em;color:var(--cyan)}h1{font-size:clamp(30px,5vw,46px);line-height:1.1;margin:18px 0}p,.muted{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;margin-top:24px}
-label{display:block;font-weight:700;margin:14px 0 7px}select,textarea,button{width:100%;font:inherit;border-radius:10px;padding:13px;background:#0b1422;color:var(--text);border:1px solid var(--line)}textarea{min-height:130px;resize:vertical}button{background:var(--cyan);color:#07121a;border:0;font-weight:800;cursor:pointer;margin-top:16px}button:disabled{opacity:.55;cursor:wait}.notice{font-size:13px;color:var(--muted)}#result{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:18px;padding:16px;border:1px solid var(--line);border-radius:12px;display:none}#error{color:#ffb4a9;margin-top:12px}footer{margin-top:24px;font-size:13px;color:var(--muted)}
+label{display:block;font-weight:700;margin:14px 0 7px}select,textarea,button{width:100%;font:inherit;border-radius:10px;padding:13px;background:#0b1422;color:var(--text);border:1px solid var(--line)}textarea{min-height:130px;resize:vertical}button{background:var(--cyan);color:#07121a;border:0;font-weight:800;cursor:pointer;margin-top:16px}button:disabled{opacity:.55;cursor:wait}.voice-tools{display:flex;gap:8px;flex-wrap:wrap}.voice-tools button{width:auto;flex:1}.notice{font-size:13px;color:var(--muted)}#result{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:18px;padding:16px;border:1px solid var(--line);border-radius:12px;display:none}#error{color:#ffb4a9;margin-top:12px}footer{margin-top:24px;font-size:13px;color:var(--muted)}
 </style>
 </head>
 <body><main>
@@ -20,6 +20,7 @@ label{display:block;font-weight:700;margin:14px 0 7px}select,textarea,button{wid
 <div class="notice">Agente disponible actualmente: <strong>Money &amp; Growth · Monetización</strong></div><input id="agent" type="hidden" value="money-growth">
 <label for="task">Tu consulta (12–500 caracteres)</label>
 <textarea id="task" maxlength="500" placeholder="Ejemplo: Dame tres ideas para captar nuevos clientes para una peluquería de barrio."></textarea>
+<label for="voiceLanguage">Idioma de voz</label><select id="voiceLanguage"><option value="es-ES">Castellano</option><option value="ca-ES">Català</option><option value="eu-ES">Euskara</option><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="fr-FR">Français</option><option value="de-DE">Deutsch</option><option value="it-IT">Italiano</option><option value="pt-PT">Português</option><option value="zh-CN">中文 · mandarín</option><option value="ja-JP">日本語</option><option value="ur-PK">اردو</option><option value="hi-IN">हिन्दी</option><option value="pa-IN">ਪੰਜਾਬੀ</option><option value="ar-SA">العربية</option></select><div class="voice-tools"><button type="button" id="voiceStart">Hablar consulta</button><button type="button" id="voiceStop" disabled>Detener escucha</button><button type="button" id="voiceRead">Escuchar respuesta</button></div><p class="notice" id="voiceStatus" aria-live="polite">La voz utiliza funciones del navegador. La compatibilidad y las voces disponibles varían según el dispositivo.</p>
 <p class="notice">Límite: una ejecución por dirección cada 30 días. Respuesta breve. No se accede a memoria privada, datos de clientes, archivos ni acciones externas. La consulta se procesa mediante el proveedor de IA de Nexora.</p>
 <button id="send">Probar agente</button>
 <div id="error" role="alert"></div><div id="result" aria-live="polite"></div>
@@ -28,6 +29,23 @@ label{display:block;font-weight:700;margin:14px 0 7px}select,textarea,button{wid
 </main>
 <script>
 const button=document.getElementById("send"),error=document.getElementById("error"),result=document.getElementById("result");
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;let voiceRecognition=null;
+document.getElementById("voiceStart").addEventListener("click",()=>{
+ if(!SpeechRecognition){document.getElementById("voiceStatus").textContent="Este navegador no ofrece reconocimiento de voz.";return}
+ voiceRecognition=new SpeechRecognition();voiceRecognition.lang=document.getElementById("voiceLanguage").value;voiceRecognition.continuous=true;voiceRecognition.interimResults=true;
+ voiceRecognition.onstart=()=>{document.getElementById("voiceStart").disabled=true;document.getElementById("voiceStop").disabled=false;document.getElementById("voiceStatus").textContent="Escuchando…"};
+ voiceRecognition.onresult=e=>{let t="";for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)t+=e.results[i][0].transcript;if(t)document.getElementById("task").value=(document.getElementById("task").value+" "+t).trim()};
+ voiceRecognition.onerror=e=>{document.getElementById("voiceStatus").textContent="Reconocimiento: "+e.error};
+ voiceRecognition.onend=()=>{document.getElementById("voiceStart").disabled=false;document.getElementById("voiceStop").disabled=true};
+ try{voiceRecognition.start()}catch(e){document.getElementById("voiceStatus").textContent=e.message}
+});
+document.getElementById("voiceStop").addEventListener("click",()=>{if(voiceRecognition)voiceRecognition.stop()});
+document.getElementById("voiceRead").addEventListener("click",()=>{
+ if(!("speechSynthesis" in window)){document.getElementById("voiceStatus").textContent="Lectura de voz no disponible.";return}
+ const t=result.textContent.trim();if(!t){document.getElementById("voiceStatus").textContent="Todavía no hay respuesta.";return}
+ speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=document.getElementById("voiceLanguage").value;speechSynthesis.speak(u)
+});
+document.getElementById("voiceLanguage").addEventListener("change",()=>{if(voiceRecognition)voiceRecognition.lang=document.getElementById("voiceLanguage").value});
 button.addEventListener("click",async()=>{
  error.textContent="";result.style.display="none";
  const agent=document.getElementById("agent").value,task=document.getElementById("task").value.trim();
