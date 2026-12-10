@@ -47,6 +47,7 @@ document.getElementById("voiceRead").addEventListener("click",()=>{
 });
 document.getElementById("voiceLanguage").addEventListener("change",()=>{if(voiceRecognition)voiceRecognition.lang=document.getElementById("voiceLanguage").value});
 button.addEventListener("click",async()=>{
+ if(voiceRecognition){voiceRecognition.stop()}
  error.textContent="";result.style.display="none";
  const agent=document.getElementById("agent").value,task=document.getElementById("task").value.trim();
  if(task.length<12||task.length>500){error.textContent="Escribe una consulta de entre 12 y 500 caracteres.";return;}
