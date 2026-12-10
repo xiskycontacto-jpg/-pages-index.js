@@ -14,6 +14,7 @@
 - Incidencias declaradas por el validador original: ninguna.
 - Coste reportado por el modelo gratuito: 0 USD.
 - No se contactó a clínicas, no se publicaron mensajes ni se ejecutaron acciones externas.
+- Verificación posterior en PostgreSQL Neon aislado: task run 6 con estado `completed`; pasos persistidos `planner`, `delegation`, `specialist:sales-copilot`, `synthesis`, `memory-write` y `mission`, todos completados; sin error de ejecución.
 
 ## Revisión crítica de la respuesta
 La respuesta entregada incluía afirmaciones no respaldadas por el alcance real de Nexora, por ejemplo:
