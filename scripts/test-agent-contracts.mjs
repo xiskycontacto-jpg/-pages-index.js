@@ -41,7 +41,7 @@ const partitionSpecialistResults = new Function(`return (${extractFunction(orche
 const hasSufficientMissionBudget = new Function(`return (${extractFunction(orchestrationSource, "hasSufficientMissionBudget")})`)();
 const validTenantId = new Function(`return (${extractFunction(memorySource, "validTenantId")})`)();
 
-const resolveDatabaseUrl = new Function("env", `return (${extractFunction(memorySource, "resolveDatabaseUrl")})`);
+const resolveDatabaseUrl = new Function(`return (${extractFunction(memorySource, "resolveDatabaseUrl")})`)();
 
 const memoryBelongsToTenant = new Function("validTenantId", `return (${extractFunction(memorySource, "memoryBelongsToTenant")})`)(validTenantId);
 const taskBelongsToTenant = new Function("validTenantId", `return (${extractFunction(memorySource, "taskBelongsToTenant")})`)(validTenantId);
