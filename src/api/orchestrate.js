@@ -51,6 +51,21 @@ function validateSupremaAnswer(answer, task, plan) {
   }
   return [...new Set(issues)];
 }
+function deterministicRoute(task) {
+  const value=String(task||"").toLowerCase();
+  const routes=[
+    {id:"opportunity-hunter",pattern:/investig(?:a|ar|aci[oó]n)|oportunidad(?:es)?|demanda|competencia|captaci[oó]n|prospect(?:os)?|leads?\b|buscar clientes|clientes potenciales/},
+    {id:"money-growth",pattern:/precio(?:s)?|coste(?:s)?|costo(?:s)?|margen(?:es)?|rentabilidad|facturaci[oó]n|beneficio(?:s)?|ingreso(?:s)?|punto de equilibrio|break.?even|flujo de caja/},
+    {id:"sales-copilot",pattern:/propuesta comercial|argumentario|objeciones de venta|guion de ventas|mensaje de venta|cerrar ventas|proceso comercial/},
+    {id:"social-media",pattern:/instagram|tiktok|youtube|redes sociales|reels?|stories|calendario editorial|publicaciones para redes/},
+    {id:"content-factory",pattern:/redact(?:a|ar|arme)|escribe (?:un|una|el|la)|crea (?:un|una) contenido|copywriting|art[ií]culo|landing page|texto para (?:web|blog|email|correo)/},
+    {id:"music-video",pattern:/canci[oó]n|producci[oó]n musical|mezcla y master|masterizaci[oó]n|videoclip|video musical|[áa]lbum|letra de una canci[oó]n/},
+    {id:"automation-engineer",pattern:/automatizaci[oó]n|automatizar|integraci[oó]n (?:de|con)|webhook|workflow|flujo de trabajo|conectar (?:una )?api|n8n|make\.com|zapier/}
+  ];
+  const matches=routes.filter(route=>route.pattern.test(value));
+  if(matches.length!==1) return null;
+  return {agents:[matches[0].id],reason:"Enrutamiento determinista por intención única; se evita una llamada de planificación innecesaria."};
+}
 export default async function handler(req,res) {
   if(req.method==="OPTIONS") { if(!setCorsHeaders(req,res,"POST, OPTIONS")) return res.status(403).json({ok:false,error:"Origen no autorizado."}); return res.status(204).end(); }
   if(req.method!=="POST") return res.status(405).json({ok:false,error:"Método no permitido"});
@@ -69,20 +84,24 @@ export default async function handler(req,res) {
   const budget=createExecutionBudget(8,8000);
   try {
     taskRunId=await createTaskRun(task); if(!taskRunId) throw new Error("No se pudo registrar la ejecución en la memoria persistente; se cancela para no perder trazabilidad.");
-    await recordTaskStep(taskRunId,"planner","running",{task_preview:task.slice(0,400)});
-    const planner=await ask(ROLES.suprema+" Eres también la directora de un equipo multiagente. Debes delegar trabajo real a especialistas.",
-      'Analiza la misión y elige de 1 a 2 especialistas que aporten trabajo sustancial. REGLAS DE ENRUTAMIENTO: para investigar clientes, mercado, demanda, oportunidad o evidencias elige opportunity-hunter; para precios, costes, márgenes o rentabilidad elige money-growth; sales-copilot solo si se pide crear una propuesta comercial, argumentario u objeciones; social-media solo para redes; content-factory solo para crear contenido; music-video solo para música/vídeo; automation-engineer solo para automatizaciones. No elijas un agente por su nombre genérico si otro encaja mejor. Devuelve ÚNICAMENTE un objeto JSON completo, sin markdown ni texto adicional, con esta forma: {"agents":["opportunity-hunter"],"reason":"motivo breve"}. IDs permitidos: '+SPECIALISTS.join(", ")+'. No incluyas suprema. Misión: '+task,
-      memoryContext,900,budget);
-    await recordTaskStep(taskRunId,"planner","completed",{provider:planner.provider,model:planner.model,plan_preview:String(planner.answer||"").slice(0,600)});
-    let plan;
-    try { plan=parsePlan(planner.answer); }
-    catch(parseError) {
-      await recordTaskStep(taskRunId,"plan-repair","running",{reason:parseError.message});
-      const repair=await ask("Devuelve exclusivamente un objeto JSON válido con agents (lista de IDs permitidos) y reason. No añadas markdown ni texto.",
-        "Corrige y completa el plan para esta misión. Elige un máximo de dos IDs entre: "+SPECIALISTS.join(", ")+". Misión: "+task+"\nRespuesta incompleta que debes corregir: "+String(planner.answer||"").slice(0,1200),
-        "",350,budget);
-      plan=parsePlan(repair.answer);
-      await recordTaskStep(taskRunId,"plan-repair","completed",{provider:repair.provider,model:repair.model,plan_preview:String(repair.answer||"").slice(0,600)});
+    let plan=deterministicRoute(task);
+    if(plan) {
+      await recordTaskStep(taskRunId,"planner","completed",{provider:"local",model:"deterministic-router",plan_preview:JSON.stringify(plan)});
+    } else {
+      await recordTaskStep(taskRunId,"planner","running",{task_preview:task.slice(0,400)});
+      const planner=await ask(ROLES.suprema+" Eres también la directora de un equipo multiagente. Debes delegar trabajo real a especialistas.",
+        'Analiza la misión y elige de 1 a 2 especialistas que aporten trabajo sustancial. REGLAS DE ENRUTAMIENTO: para investigar clientes, mercado, demanda, oportunidad o evidencias elige opportunity-hunter; para precios, costes, márgenes o rentabilidad elige money-growth; sales-copilot solo si se pide crear una propuesta comercial, argumentario u objeciones; social-media solo para redes; content-factory solo para crear contenido; music-video solo para música/vídeo; automation-engineer solo para automatizaciones. No elijas un agente por su nombre genérico si otro encaja mejor. Devuelve ÚNICAMENTE un objeto JSON completo, sin markdown ni texto adicional, con esta forma: {"agents":["opportunity-hunter"],"reason":"motivo breve"}. IDs permitidos: '+SPECIALISTS.join(", ")+'. No incluyas suprema. Misión: '+task,
+        memoryContext,900,budget);
+      await recordTaskStep(taskRunId,"planner","completed",{provider:planner.provider,model:planner.model,plan_preview:String(planner.answer||"").slice(0,600)});
+      try { plan=parsePlan(planner.answer); }
+      catch(parseError) {
+        await recordTaskStep(taskRunId,"plan-repair","running",{reason:parseError.message});
+        const repair=await ask("Devuelve exclusivamente un objeto JSON válido con agents (lista de IDs permitidos) y reason. No añadas markdown ni texto.",
+          "Corrige y completa el plan para esta misión. Elige un máximo de dos IDs entre: "+SPECIALISTS.join(", ")+". Misión: "+task+"\nRespuesta incompleta que debes corregir: "+String(planner.answer||"").slice(0,1200),
+          "",350,budget);
+        plan=parsePlan(repair.answer);
+        await recordTaskStep(taskRunId,"plan-repair","completed",{provider:repair.provider,model:repair.model,plan_preview:String(repair.answer||"").slice(0,600)});
+      }
     }
     await recordTaskStep(taskRunId,"delegation","completed",{agents:plan.agents,reason:plan.reason});
     results=[];
