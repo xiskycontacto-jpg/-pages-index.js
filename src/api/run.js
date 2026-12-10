@@ -30,7 +30,7 @@ export async function ask(system, task, context, maxTokens=1800, budget=null) {
           budget.calls++;
           budget.reservedOutputTokens+=maxTokens;
         }
-        response=await fetch(p.url,{method:"POST",headers:{Authorization:"Bearer "+p.key,"Content-Type":"application/json","HTTP-Referer":"https://agencia-ia-agent-0.vercel.app","X-Title":"Nexora IA"},body:JSON.stringify({model:p.model,messages:[{role:"system",content:system+(context?"\n\nMEMORIA RECIENTE:\n"+context:"")},{role:"user",content:task}],temperature:0.45,max_tokens:maxTokens}),signal:AbortSignal.timeout(90000)});
+        response=await fetch(p.url,{method:"POST",headers:{Authorization:"Bearer "+p.key,"Content-Type":"application/json","HTTP-Referer":"https://agencia-ia-agent-0.vercel.app","X-Title":"Nexora IA"},body:JSON.stringify({model:p.model,messages:[{role:"system",content:system+(context?"\n\nMEMORIA RECIENTE:\n"+context:"")},{role:"user",content:task}],temperature:0.45,max_tokens:maxTokens,...(p.name==="OpenRouter"?{reasoning:{enabled:false}}:{})}),signal:AbortSignal.timeout(90000)});
         data=await response.json().catch(()=>({}));
         if(response.ok) break;
         last=p.name+" HTTP "+response.status+": "+(data.error?.message||JSON.stringify(data).slice(0,500));
