@@ -29,7 +29,7 @@ export default async function handler(req, res) {
   };
 
   if (req.method === "POST" || req.query?.smoke === "1") {
-    const model = "qwen/qwen3.8-27b:free";
+    const model = "nvidia/nemotron-3.5-lightning:free";
     if (!process.env.OPENROUTER_API_KEY) return res.status(503).json({ ok: false, error: "OpenRouter key missing" });
     try {
       const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
