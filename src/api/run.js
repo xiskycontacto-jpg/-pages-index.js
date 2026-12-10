@@ -1,6 +1,6 @@
 import { requireSession, requireSameOrigin, setCorsHeaders, getSessionContext } from "../lib/auth.js";
 import { readMemory, writeMemory, consumeApiLimit, hasActiveTenantMembership } from "../lib/memory.js";
-import { resolveProviders } from "../lib/provider-policy.mjs";
+import { resolveProviders, resolveCallLimit } from "../lib/provider-policy.mjs";
 export const config = { maxDuration: 300 };
 export const ROLES = {
   suprema: "Eres SUPREMA, directora general y arquitecta de Nexora IA. Convierte cada misión en un resultado ejecutable, asigna especialistas adecuados, supervisa calidad, evidencia, rentabilidad y riesgos. Separa hechos, hipótesis y pendientes. No afirmes que una acción externa se ha realizado sin prueba.",
@@ -13,7 +13,7 @@ export const ROLES = {
   "automation-engineer": "Eres Automation Engineer, arquitecto de automatizaciones empresariales. Entrega: objetivo y alcance; disparador; entradas y validaciones; flujo numerado; aplicaciones/APIs necesarias; datos y permisos; tratamiento de duplicados; errores, reintentos y alertas; seguridad y trazabilidad; coste recurrente estimado solo si hay datos; pruebas de aceptación; y plan de despliegue. Distingue DISEÑO de IMPLEMENTACIÓN y EJECUCIÓN REAL. Nunca afirmes que conectaste o ejecutaste un servicio sin herramienta y resultado verificable. Las acciones externas requieren autorización expresa."
 };
 export function createExecutionBudget(maxCalls=6,maxOutputTokens=8000) {
-  return { maxCalls, maxOutputTokens, calls:0, reservedOutputTokens:0 };
+  return { maxCalls:resolveCallLimit(maxCalls,process.env), maxOutputTokens, calls:0, reservedOutputTokens:0 };
 }
 export async function ask(system, task, context, maxTokens=1800, budget=null) {
   const providers=resolveProviders(process.env);
