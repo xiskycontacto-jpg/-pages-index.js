@@ -74,6 +74,7 @@ assert.ok(validateSpecialistAnswer("Según estudios, el mercado crece rápidamen
 assert.ok(validateSpecialistAnswer("Hemos contactado con diez clínicas.", "Prepara un plan comercial.").length > 0);
 assert.ok(validateSpecialistAnswer("Nexora se integra con la agenda y confirma citas.", "Prepara ventas.").length > 0);
 assert.ok(validateSpecialistAnswer("La inversión se amortiza rápidamente con pacientes captados.", "Prepara ventas.").length > 0);
+assert.ok(validateSpecialistAnswer("Nexora no busca reemplazarlo, sino integrarse con su agenda.", "Prepara ventas.").length > 0);
 
 const plan = { agents: ["sales-copilot"] };
 assert.ok(validateSupremaAnswer("Según los estudios, el mercado crece.", "Prepara ventas.", plan).length > 0);
@@ -81,6 +82,7 @@ assert.ok(validateSupremaAnswer("Plan basado en estudios y benchmarks.", "Prepar
 assert.deepEqual(validateSupremaAnswer("La propuesta queda pendiente de validar.", "Prepara ventas.", plan), []);
 assert.ok(validateSupremaAnswer("Nexora automatiza agendas y reduce costes.", "Prepara ventas.", plan).length > 0);
 assert.ok(validateSupremaAnswer("Nexora está diseñada para integrarse con clínicas.", "Prepara ventas.", plan).length > 0);
+assert.ok(validateSupremaAnswer("Nexora no busca reemplazarlo, sino integrarse con su agenda.", "Prepara ventas.", plan).length > 0);
 const completed = partitionSpecialistResults([{agent:"sales-copilot",ok:true,quality_ok:true,answer:"ok"}]);
 assert.equal(completed.runStatus, "completed");
 assert.equal(completed.successful.length, 1);
