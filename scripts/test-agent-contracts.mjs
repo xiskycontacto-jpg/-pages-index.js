@@ -36,6 +36,9 @@ const deterministicRoute = new Function(`return (${extractFunction(orchestration
 const parsePlan = new Function("SPECIALISTS", `return (${extractFunction(orchestrationSource, "parsePlan")})`)(specialistIds);
 const validateSpecialistAnswer = new Function(`return (${extractFunction(runSource, "validateSpecialistAnswer")})`)();
 const validateSupremaAnswer = new Function("SPECIALISTS", `return (${extractFunction(orchestrationSource, "validateSupremaAnswer")})`)(specialistIds);
+const partitionSpecialistResults = new Function(`return (${extractFunction(orchestrationSource, "partitionSpecialistResults")})`)();
+const hasSufficientMissionBudget = new Function(`return (${extractFunction(orchestrationSource, "hasSufficientMissionBudget")})`)();
+
 
 const routingCases = [
   ["Investiga oportunidades y demanda", "opportunity-hunter"],
@@ -66,6 +69,28 @@ const plan = { agents: ["sales-copilot"] };
 assert.ok(validateSupremaAnswer("Según los estudios, el mercado crece.", "Prepara ventas.", plan).length > 0);
 assert.ok(validateSupremaAnswer("Plan basado en estudios y benchmarks.", "Prepara ventas.", plan).length > 0);
 assert.deepEqual(validateSupremaAnswer("La propuesta queda pendiente de validar.", "Prepara ventas.", plan), []);
+const completed = partitionSpecialistResults([{agent:"sales-copilot",ok:true,quality_ok:true,answer:"ok"}]);
+assert.equal(completed.runStatus, "completed");
+assert.equal(completed.successful.length, 1);
+assert.equal(completed.hasFailures, false);
+const partial = partitionSpecialistResults([
+  {agent:"sales-copilot",ok:true,quality_ok:true,answer:"ok"},
+  {agent:"money-growth",ok:false,error:"simulated timeout"},
+  {agent:"content-factory",ok:true,quality_ok:false,quality_issues:["unsupported fact"]}
+]);
+assert.equal(partial.runStatus, "partial");
+assert.equal(partial.successful.length, 1);
+assert.equal(partial.rejected.length, 2);
+assert.match(partial.failures, /simulated timeout/);
+assert.match(partial.failures, /unsupported fact/);
+const allFailed = partitionSpecialistResults([{agent:"sales-copilot",ok:false,error:"simulated provider error"}]);
+assert.equal(allFailed.successful.length, 0);
+assert.equal(allFailed.runStatus, "partial");
+assert.equal(hasSufficientMissionBudget({calls:1,maxCalls:3},1,1), true);
+assert.equal(hasSufficientMissionBudget({calls:1,maxCalls:2},1,1), false);
+assert.equal(hasSufficientMissionBudget({calls:0,maxCalls:3},7,1), false);
+assert.equal(hasSufficientMissionBudget({calls:2,maxCalls:3},1,1), false);
+
 
 for (const required of [
   'req.body?.confirm_ai_usage!==true',
@@ -85,6 +110,7 @@ for (const required of [
   'readMemory(agent,limit,tenantId)',
   'writeMemory(agent,kind,content,metadata,tenantId)',
   'for(const agent of plan.agents)',
+  'hasSufficientMissionBudget(budget,plan.agents.length,1)',
   'await ask(ROLES.suprema+'
 ]) assert.ok(orchestrationSource.includes(required), `Missing orchestration guard/stage: ${required}`);
 
