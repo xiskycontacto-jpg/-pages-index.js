@@ -39,3 +39,14 @@ export function resolveProviders(env = process.env) {
   if (!providers.length) throw new Error("No hay proveedor LLM configurado.");
   return providers;
 }
+
+export function resolveCallLimit(requested, env = process.env) {
+  if (env.NEXORA_CERTIFICATION_MODE !== "true") return requested;
+  const raw = env.NEXORA_CERTIFICATION_MAX_CALLS;
+  if (raw === undefined || raw === "") return Math.min(requested, 1);
+  const limit = Number(raw);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 3) {
+    throw new Error("Certificación bloqueada: NEXORA_CERTIFICATION_MAX_CALLS debe ser 1, 2 o 3.");
+  }
+  return Math.min(requested, limit);
+}
