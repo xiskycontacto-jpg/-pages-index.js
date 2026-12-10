@@ -27,6 +27,7 @@ main{width:min(900px,94vw);margin:38px auto 60px}.brand{color:var(--cyan);font-s
 <button class="secondary" id="stop" type="button" disabled>Detener</button>
 <button class="secondary" id="read" type="button">Repetir voz</button>
 <select id="language" aria-label="Idioma"><option value="es-ES">Castellano</option><option value="ca-ES">Català</option><option value="en-US">English</option><option value="fr-FR">Français</option></select>
+<select id="voice" aria-label="Voz de Nexora"><option value="">Cargando voces…</option></select>
 </div><div class="status" id="status" role="status">Conversación con IA gratuita por turnos. Pulsa Hablar para dictar cada mensaje.</div>
 </div>
 
@@ -39,16 +40,31 @@ const $=id=>document.getElementById(id);
 const chat=$("chat"),reply=$("reply");
 const history=[];
 let lastAssistant="Hola. Soy Nexora. Cuéntame qué tipo de negocio tienes y qué te gustaría mejorar.";
-let recognition=null, busy=false;
+let recognition=null, busy=false, availableVoices=[];
 function add(text,kind){
  const el=document.createElement("div");el.className="bubble "+kind;el.textContent=text;
  chat.appendChild(el);chat.scrollTop=chat.scrollHeight;
  if(kind==="assistant")lastAssistant=text;
 }
+function refreshVoices(){
+ if(!("speechSynthesis" in window))return;
+ const lang=$("language").value;const previous=$("voice").value;
+ availableVoices=speechSynthesis.getVoices().filter(v=>v.lang&&v.lang.toLowerCase().startsWith(lang.slice(0,2).toLowerCase()));
+ $("voice").innerHTML="";
+ const automatic=document.createElement("option");automatic.value="";automatic.textContent="Voz automática";$("voice").appendChild(automatic);
+ availableVoices.forEach((v,i)=>{const option=document.createElement("option");option.value=String(i);option.textContent=v.name+" · "+v.lang;$("voice").appendChild(option)});
+ if(previous&&availableVoices.some((v,i)=>String(i)===previous))$("voice").value=previous;
+ else if(lang==="es-ES"&&availableVoices.length){
+  const preferred=availableVoices.findIndex(v=>/es[-_]ES/i.test(v.lang)&&/(natural|neural|online|google|microsoft|elvira|helena|lucia|monica|female)/i.test(v.name));
+  if(preferred>=0)$("voice").value=String(preferred);
+ }
+ if(!availableVoices.length){const option=document.createElement("option");option.value="";option.textContent="Usar voz predeterminada del dispositivo";$("voice").appendChild(option)}
+}
 function speak(text){
  if(!("speechSynthesis" in window)){$("status").textContent="Respuesta recibida. La lectura de voz no está disponible.";return;}
  speechSynthesis.cancel();
- const utterance=new SpeechSynthesisUtterance(text);utterance.lang=$("language").value;utterance.rate=1;
+ const utterance=new SpeechSynthesisUtterance(text);utterance.lang=$("language").value;utterance.rate=0.94;utterance.pitch=1.03;
+ const selected=$("voice").value;if(selected!==""&&availableVoices[Number(selected)])utterance.voice=availableVoices[Number(selected)];
  utterance.onstart=()=>{$("status").textContent="Nexora está hablando…"};
  utterance.onend=()=>{$("status").textContent="Respuesta terminada. Pulsa Hablar para continuar."};
  utterance.onerror=()=>{$("status").textContent="No se pudo reproducir la voz. Puedes leer la respuesta en pantalla."};
@@ -86,5 +102,7 @@ $("mic").addEventListener("click",()=>{
  try{recognition.start()}catch(error){$("status").textContent="No se pudo iniciar el micrófono. "+error.message;$("mic").disabled=false;$("stop").disabled=true;}
 });
 $("stop").addEventListener("click",()=>{if(recognition){try{recognition.stop()}catch{}}if("speechSynthesis"in window)speechSynthesis.cancel();$("status").textContent="Voz detenida.";});
-$("language").addEventListener("change",()=>{if(recognition){try{recognition.stop()}catch{}}$("status").textContent="Idioma de voz actualizado.";});
+$("language").addEventListener("change",()=>{if(recognition){try{recognition.stop()}catch{}}refreshVoices();$("status").textContent="Idioma de voz actualizado.";});
+$("voice").addEventListener("change",()=>{$("status").textContent="Voz seleccionada. Pulsa Repetir voz para escucharla.";});
+if("speechSynthesis"in window){refreshVoices();speechSynthesis.onvoiceschanged=refreshVoices;}
 </script></body></html>
