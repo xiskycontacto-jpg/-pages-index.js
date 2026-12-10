@@ -29,4 +29,4 @@ assert.equal(normal.length, 2);
 assert.equal(normal[0].name, "Groq");
 assert.equal(normal[1].name, "OpenRouter");
 
-console.log("PASS provider policy: 8 assertions; certification mode fails closed and never configures fallback.");
+console.log("PASS provider policy: 14 assertions; certification mode fails closed and never configures fallback.");
