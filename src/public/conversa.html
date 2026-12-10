@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Nexora Conversa · Descubre qué necesita tu negocio</title>
+<style>
+:root{color-scheme:dark;--bg:#08111f;--panel:#101d30;--line:#263a54;--cyan:#62dce8;--muted:#a9b8cb;--white:#f5f8fc;--green:#73d7ae}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% 0%,#173b50 0,transparent 45%),var(--bg);color:var(--white);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+main{width:min(900px,94vw);margin:38px auto 60px}.brand{color:var(--cyan);font-size:12px;font-weight:850;letter-spacing:.2em}.intro h1{font-size:clamp(30px,5vw,46px);line-height:1.08;margin:14px 0}.intro p,.muted{color:var(--muted)}.layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:18px;margin-top:24px}.panel{background:linear-gradient(145deg,#13243a,#0d192a);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 16px 50px #0004}
+.chat{min-height:360px;max-height:520px;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:4px 2px 18px}.bubble{max-width:90%;padding:12px 15px;border-radius:15px;white-space:pre-wrap}.assistant{background:#1b304a;align-self:flex-start;border:1px solid #2a4564}.visitor{background:#176a79;align-self:flex-end}.controls{border-top:1px solid var(--line);padding-top:14px}.controls textarea{width:100%;min-height:90px;resize:vertical;background:#081321;border:1px solid #30445e;border-radius:12px;color:var(--white);padding:13px;font:inherit}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}button,select{font:inherit;border-radius:10px;padding:10px 13px}button{border:0;background:var(--cyan);color:#06131d;font-weight:800;cursor:pointer}button.secondary{background:#263950;color:var(--white);border:1px solid #3a526f}button:disabled{opacity:.5;cursor:wait}select{background:#081321;border:1px solid #30445e;color:var(--white)}.status{font-size:12px;color:var(--muted);min-height:18px;margin-top:8px}.side h2{font-size:16px;margin:0 0 10px}.side p,.side li{font-size:13px;color:var(--muted)}.side ul{padding-left:18px}.summary{display:none;margin-top:18px;background:#0a1927;border:1px solid #35516c;border-radius:14px;padding:16px}.summary pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.55 system-ui;color:#e4edf7}.tag{display:inline-block;color:var(--green);font-size:11px;font-weight:800;letter-spacing:.08em}.warning{font-size:12px;color:#d9c99c;border-top:1px solid var(--line);padding-top:14px;margin-top:16px}
+@media(max-width:720px){.layout{grid-template-columns:1fr}.side{order:2}.chat{min-height:300px;max-height:55vh}}
+</style>
+</head>
+<body><main>
+<div class="brand">NEXORA IA / CONVERSA</div>
+<section class="intro"><span class="tag">EXPERIENCIA DE DESCUBRIMIENTO · PROTOTIPO</span><h1>Primero te escuchamos. Después diseñamos la solución.</h1><p>Cuéntanos qué negocio tienes, qué te está costando tiempo y qué te gustaría mejorar. Nexora organizará lo que nos expliques y preparará un resumen para que puedas revisarlo. No se ejecuta ninguna tarea durante esta conversación.</p></section>
+<div class="layout">
+<section class="panel">
+<div class="chat" id="chat" aria-live="polite"><div class="bubble assistant">Hola. Soy Nexora. Para empezar, cuéntame qué tipo de negocio tienes y qué te gustaría mejorar. Puedes escribir o utilizar el micrófono.</div></div>
+<div class="controls">
+<label for="reply" class="muted">Tu respuesta</label>
+<textarea id="reply" maxlength="1600" placeholder="Escribe aquí o pulsa Hablar..."></textarea>
+<div class="row">
+<button id="send">Enviar respuesta</button>
+<button class="secondary" id="mic" type="button">Hablar</button>
+<button class="secondary" id="stop" type="button" disabled>Detener</button>
+<button class="secondary" id="read" type="button">Escuchar respuesta</button>
+<select id="language" aria-label="Idioma"><option value="es-ES">Castellano</option><option value="ca-ES">Català</option><option value="en-US">English</option><option value="fr-FR">Français</option></select>
+</div><div class="status" id="status" role="status">La voz depende de las funciones disponibles en tu navegador y dispositivo.</div>
+</div>
+<div class="summary" id="summary"><span class="tag">RESUMEN PARA REVISAR</span><pre id="summaryText"></pre><div class="row"><button id="copy" type="button">Copiar resumen</button><button class="secondary" id="restart" type="button">Empezar de nuevo</button></div></div>
+</section>
+<aside class="panel side"><h2>Qué ocurre aquí</h2><ul><li>Recogemos contexto y necesidades.</li><li>Hacemos preguntas para concretar.</li><li>Preparamos un resumen revisable.</li><li>La decisión y autorización quedan en tus manos.</li></ul><p class="warning">Prototipo guiado: todavía no utiliza un modelo de IA, no guarda ni envía tus respuestas y no ejecuta misiones. No introduzcas datos personales, datos de clientes ni información confidencial.</p></aside>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const chat=$("chat"),reply=$("reply"),summary=$("summary"),summaryText=$("summaryText");
+const answers=[];
+let stage=0,lastAssistant="Hola. Soy Nexora. Para empezar, cuéntame qué tipo de negocio tienes y qué te gustaría mejorar.";
+const prompts=[
+"¿Qué tipo de negocio tienes y qué te gustaría mejorar?",
+"¿Qué tarea, consulta o problema se repite más a menudo en tu día a día?",
+"¿Cómo lo resolvéis actualmente y qué dificultad os genera?",
+"Si pudieras mejorar una sola cosa, ¿qué resultado te gustaría conseguir?"
+];
+function add(text,kind){const el=document.createElement("div");el.className="bubble "+kind;el.textContent=text;chat.appendChild(el);chat.scrollTop=chat.scrollHeight;if(kind==="assistant")lastAssistant=text}
+function respond(text){
+ const clean=text.trim();if(!clean)return;
+ add(clean,"visitor");answers.push(clean);reply.value="";
+ if(stage<3){stage++;add(prompts[stage],"assistant");return}
+ add("Gracias. Ya tengo suficiente información para preparar un primer resumen. Revísalo y corrige lo que no sea exacto. Esto todavía no es una propuesta técnica ni una ejecución.","assistant");
+ const labels=["Negocio y objetivo","Tarea o problema repetitivo","Situación actual e impacto","Resultado deseado"];
+ summaryText.textContent=answers.map((a,i)=>labels[i]+":\n"+a).join("\n\n")+"\n\nEstado: descubrimiento inicial. Pendiente de validar alcance, viabilidad, integraciones, privacidad y coste. No se ha ejecutado ninguna acción.";
+ summary.style.display="block";$("send").disabled=true;
+}
+$("send").addEventListener("click",()=>respond(reply.value));
+reply.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();respond(reply.value)}});
+$("read").addEventListener("click",()=>{if(!("speechSynthesis" in window)){ $("status").textContent="Este navegador no ofrece lectura de voz.";return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(lastAssistant);u.lang=$("language").value;speechSynthesis.speak(u)});
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let recognition=null;
+$("mic").addEventListener("click",()=>{if(!SR){$("status").textContent="Reconocimiento de voz no disponible. Puedes escribir tu respuesta.";return}if(recognition)recognition.stop();recognition=new SR();recognition.lang=$("language").value;recognition.continuous=false;recognition.interimResults=false;recognition.onstart=()=>{$("mic").disabled=true;$("stop").disabled=false;$("status").textContent="Escuchando…"};recognition.onresult=e=>{const heard=e.results[0][0].transcript;reply.value=(reply.value+" "+heard).trim();$("status").textContent="Texto reconocido. Revísalo y pulsa Enviar respuesta."};recognition.onerror=e=>$("status").textContent="Error de voz: "+e.error;recognition.onend=()=>{$("mic").disabled=false;$("stop").disabled=true};try{recognition.start()}catch(e){$("status").textContent=e.message}});
+$("stop").addEventListener("click",()=>{if(recognition)recognition.stop()});
+$("language").addEventListener("change",()=>{if(recognition)recognition.lang=$("language").value});
+$("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(summaryText.textContent);$("status").textContent="Resumen copiado."}catch(e){$("status").textContent="No se pudo copiar automáticamente. Selecciona el resumen y cópialo."}});
+$("restart").addEventListener("click",()=>{answers.length=0;stage=0;chat.innerHTML="";summary.style.display="none";$("send").disabled=false;add("Hola. Soy Nexora. Para empezar, cuéntame qué tipo de negocio tienes y qué te gustaría mejorar. Puedes escribir o utilizar el micrófono.","assistant");reply.value="";$("status").textContent="Conversación reiniciada."});
+</script></body></html>
