@@ -1,4 +1,4 @@
-import { requireSession, setCorsHeaders } from "../lib/auth.js";
+import { requireSession, setCorsHeaders, getSessionContext } from "../lib/auth.js";
 import { listTaskRuns } from "../lib/memory.js";
 
 export default async function handler(req,res) {
@@ -13,8 +13,9 @@ export default async function handler(req,res) {
     return res.status(405).json({ok:false,error:"Método no permitido"});
   }
   if(!requireSession(req,res)) return;
+  const session=getSessionContext(req), tenantId=session?.tenantId||"agency";
   try {
-    const runs=await listTaskRuns(req.query?.limit);
+    const runs=await listTaskRuns(req.query?.limit,tenantId);
     return res.status(200).json({ok:true,runs});
   } catch(e) {
     return res.status(503).json({ok:false,error:"Historial temporalmente no disponible.",runs:[]});
