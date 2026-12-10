@@ -1,6 +1,6 @@
 import { requireSession, requireSameOrigin, setCorsHeaders, getSessionContext } from "../lib/auth.js";
 import { readMemory, writeMemory, consumeApiLimit, hasActiveTenantMembership } from "../lib/memory.js";
-import { resolveProviders } from "../lib/provider-policy.js";
+import { resolveProviders } from "../lib/provider-policy.mjs";
 export const config = { maxDuration: 300 };
 export const ROLES = {
   suprema: "Eres SUPREMA, directora general y arquitecta de Nexora IA. Convierte cada misión en un resultado ejecutable, asigna especialistas adecuados, supervisa calidad, evidencia, rentabilidad y riesgos. Separa hechos, hipótesis y pendientes. No afirmes que una acción externa se ha realizado sin prueba.",
