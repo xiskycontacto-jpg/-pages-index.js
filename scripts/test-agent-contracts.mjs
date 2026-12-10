@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 
 const runSource = await readFile(new URL("../src/api/run.js", import.meta.url), "utf8");
 const orchestrationSource = await readFile(new URL("../src/api/orchestrate.js", import.meta.url), "utf8");
+const memorySource = await readFile(new URL("../src/lib/memory.js", import.meta.url), "utf8");
 
 function extractFunction(source, name) {
   const marker = `function ${name}(`;
@@ -38,6 +39,10 @@ const validateSpecialistAnswer = new Function(`return (${extractFunction(runSour
 const validateSupremaAnswer = new Function("SPECIALISTS", `return (${extractFunction(orchestrationSource, "validateSupremaAnswer")})`)(specialistIds);
 const partitionSpecialistResults = new Function(`return (${extractFunction(orchestrationSource, "partitionSpecialistResults")})`)();
 const hasSufficientMissionBudget = new Function(`return (${extractFunction(orchestrationSource, "hasSufficientMissionBudget")})`)();
+const validTenantId = new Function(`return (${extractFunction(memorySource, "validTenantId")})`)();
+const memoryBelongsToTenant = new Function("validTenantId", `return (${extractFunction(memorySource, "memoryBelongsToTenant")})`)(validTenantId);
+const taskBelongsToTenant = new Function("validTenantId", `return (${extractFunction(memorySource, "taskBelongsToTenant")})`)(validTenantId);
+
 
 
 const routingCases = [
@@ -90,6 +95,28 @@ assert.equal(hasSufficientMissionBudget({calls:1,maxCalls:3},1,1), true);
 assert.equal(hasSufficientMissionBudget({calls:1,maxCalls:2},1,1), false);
 assert.equal(hasSufficientMissionBudget({calls:0,maxCalls:3},7,1), false);
 assert.equal(hasSufficientMissionBudget({calls:2,maxCalls:3},1,1), false);
+assert.equal(validTenantId("clinic_001"), "clinic_001");
+assert.throws(() => validTenantId("../agency"), /empresa no válido/i);
+assert.throws(() => validTenantId(""), /empresa no válido/i);
+const tenantMemoryRows = [
+  {tenant_id:"clinic_a",agent:"sales-copilot",content:"private A"},
+  {tenant_id:"clinic_b",agent:"sales-copilot",content:"private B"},
+  {tenant_id:"agency",agent:"suprema",content:"agency only"}
+];
+assert.deepEqual(tenantMemoryRows.filter(row=>memoryBelongsToTenant(row,"clinic_a")).map(row=>row.content), ["private A"]);
+assert.deepEqual(tenantMemoryRows.filter(row=>memoryBelongsToTenant(row,"clinic_b")).map(row=>row.content), ["private B"]);
+assert.equal(memoryBelongsToTenant({tenant_id:"clinic_b"},"clinic_a"), false);
+assert.equal(taskBelongsToTenant({tenant_id:"clinic_b"},"clinic_a"), false);
+assert.equal(taskBelongsToTenant({tenant_id:"clinic_a"},"clinic_a"), true);
+for (const required of [
+  'WHERE tenant_id=${tenant} AND agent=${agent}',
+  'WHERE tenant_id=${tenant}',
+  'WHERE id=${id} AND tenant_id=${tenant}',
+  'WHERE r.id=${taskRunId} AND r.tenant_id=${tenant}',
+  's.tenant_id=r.tenant_id',
+  'REFERENCES nexora_tenants(tenant_id)'
+]) assert.ok(memorySource.includes(required), `Missing tenant-scoped persistence guard: ${required}`);
+
 
 
 for (const required of [
@@ -111,6 +138,10 @@ for (const required of [
   'writeMemory(agent,kind,content,metadata,tenantId)',
   'for(const agent of plan.agents)',
   'hasSufficientMissionBudget(budget,plan.agents.length,1)',
+  'memory_read_error:memoryReadError',
+  'memory_save_error:memorySaveError',
+  'qualityStatus="partial"',
+  'memorySaved?"completed":"partial"'
   'await ask(ROLES.suprema+'
 ]) assert.ok(orchestrationSource.includes(required), `Missing orchestration guard/stage: ${required}`);
 
