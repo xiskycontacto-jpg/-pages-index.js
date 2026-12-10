@@ -43,7 +43,8 @@ export default async function handler(req, res) {
         body: JSON.stringify({
           model,
           messages: [{ role: "user", content: "Responde únicamente: NEXORA_FREE_OK" }],
-          max_tokens: 24,
+          max_tokens: 80,
+          reasoning: { enabled: false },
           temperature: 0,
           stream: false,
           usage: { include: true }
@@ -58,6 +59,8 @@ export default async function handler(req, res) {
         model_returned: payload.model || null,
         provider: payload.provider || null,
         response_text: payload.choices?.[0]?.message?.content || null,
+        finish_reason: payload.choices?.[0]?.finish_reason || null,
+        message_role: payload.choices?.[0]?.message?.role || null,
         cost_usd: payload.usage?.cost ?? null,
         prompt_tokens: payload.usage?.prompt_tokens ?? null,
         completion_tokens: payload.usage?.completion_tokens ?? null,
