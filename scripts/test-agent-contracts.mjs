@@ -141,7 +141,7 @@ for (const required of [
   'memory_read_error:memoryReadError',
   'memory_save_error:memorySaveError',
   'qualityStatus="partial"',
-  'memorySaved?"completed":"partial"'
+  'memorySaved?"completed":"partial"',
   'await ask(ROLES.suprema+'
 ]) assert.ok(orchestrationSource.includes(required), `Missing orchestration guard/stage: ${required}`);
 
