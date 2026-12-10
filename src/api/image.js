@@ -5,6 +5,7 @@ export default async function handler(req,res) {
   if(req.method!=="POST") return res.status(405).json({error:"Método no permitido"});
   if(!requireSameOrigin(req,res)) return;
   if(!requireSession(req,res)) return;
+  if(req.body?.confirm_ai_usage!==true) return res.status(428).json({ok:false,error:"Falta confirmar expresamente que esta generación puede consumir saldo de Cloudflare AI."});
   let limit; try { limit=await consumeApiLimit(req,"image",2,600); } catch(e) { return res.status(503).json({ok:false,error:"Control de uso temporalmente no disponible."}); }
   if(!limit.allowed) { res.setHeader("Retry-After",String(limit.retryAfter)); return res.status(429).json({ok:false,error:"Límite temporal de imágenes alcanzado.",retry_after_seconds:limit.retryAfter}); }
   const prompt=String(req.body?.prompt||"").trim();
