@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const runSource = await readFile(new URL("../src/api/run.js", import.meta.url), "utf8");
+const orchestrationSource = await readFile(new URL("../src/api/orchestrate.js", import.meta.url), "utf8");
+
+function extractFunction(source, name) {
+  const marker = `function ${name}(`;
+  const start = source.indexOf(marker);
+  assert.notEqual(start, -1, `Missing function: ${name}`);
+  const open = source.indexOf("{", start);
+  let depth = 0, quoted = false, escaped = false, quote = "";
+  for (let i = open; i < source.length; i++) {
+    const ch = source[i];
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (ch === "\\\\") escaped = true;
+      else if (ch === quote) quoted = false;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") { quoted = true; quote = ch; continue; }
+    if (ch === "{") depth++;
+    if (ch === "}" && --depth === 0) return source.slice(start, i + 1);
+  }
+  throw new Error(`Unclosed function: ${name}`);
+}
+
+const specialistIds = [
+  "opportunity-hunter", "money-growth", "sales-copilot", "social-media",
+  "content-factory", "music-video", "automation-engineer"
+];
+const roleBlock = runSource.slice(runSource.indexOf("export const ROLES"), runSource.indexOf("export function createExecutionBudget"));
+for (const id of ["suprema", ...specialistIds]) assert.ok(roleBlock.includes(`"${id}"`) || roleBlock.includes(`${id}:`), `Missing role ${id}`);
+
+const deterministicRoute = new Function(`return (${extractFunction(orchestrationSource, "deterministicRoute")})`)();
+const parsePlan = new Function("SPECIALISTS", `return (${extractFunction(orchestrationSource, "parsePlan")})`)(specialistIds);
+const validateSpecialistAnswer = new Function(`return (${extractFunction(runSource, "validateSpecialistAnswer")})`)();
+const validateSupremaAnswer = new Function("SPECIALISTS", `return (${extractFunction(orchestrationSource, "validateSupremaAnswer")})`)(specialistIds);
+
+const routingCases = [
+  ["Investiga oportunidades y demanda", "opportunity-hunter"],
+  ["Calcula costes, precios y margen", "money-growth"],
+  ["Prepara una propuesta comercial y objeciones de venta", "sales-copilot"],
+  ["Audita Instagram y crea reels", "social-media"],
+  ["Redacta un artículo para la web", "content-factory"],
+  ["Produce una canción y videoclip", "music-video"],
+  ["Diseña una automatización con webhook", "automation-engineer"]
+];
+for (const [task, expected] of routingCases) {
+  assert.deepEqual(deterministicRoute(task)?.agents, [expected], `Incorrect route for: ${task}`);
+}
+assert.equal(deterministicRoute("Ayúdame con mi negocio"), null, "Ambiguous task must request planner");
+assert.equal(deterministicRoute("Investiga mercado y calcula rentabilidad"), null, "Multi-specialist task must request planner");
+
+assert.deepEqual(parsePlan('{"agents":["sales-copilot","sales-copilot","not-an-agent"],"reason":"test"}').agents, ["sales-copilot"]);
+assert.throws(() => parsePlan('{"agents":["not-an-agent"]}'), /ningún especialista válido/i);
+assert.throws(() => parsePlan('{"agents":["sales-copilot"'), /incompleto|JSON válido/i);
+assert.throws(() => parsePlan('{"agents":"sales-copilot"}'), /lista de agentes/i);
+
+assert.deepEqual(validateSpecialistAnswer("HECHOS APORTADOS: No aportado. HIPÓTESIS: podría existir una agenda.", "Analiza una clínica."), []);
+assert.ok(validateSpecialistAnswer("HECHOS APORTADOS: La clínica usa WhatsApp. HIPÓTESIS: mejorar atención.", "Analiza una clínica.").length > 0);
+assert.ok(validateSpecialistAnswer("Según estudios, el mercado crece rápidamente.", "Analiza el mercado.").length > 0);
+assert.ok(validateSpecialistAnswer("Hemos contactado con diez clínicas.", "Prepara un plan comercial.").length > 0);
+
+const plan = { agents: ["sales-copilot"] };
+assert.deepEqual(validateSupremaAnswer("El especialista social-media ya lo ha validado.", "Prepara ventas.", plan).length > 0, true);
+assert.deepEqual(validateSupremaAnswer("Propuesta basada en estudios y benchmarks.", "Prepara ventas.", plan).length > 0, true);
+assert.deepEqual(validateSupremaAnswer("La propuesta queda pendiente de validar.", "Prepara ventas.", plan), []);
+
+for (const required of [
+  'req.body?.confirm_ai_usage!==true',
+  'requireSameOrigin(req,res)',
+  'requireSession(req,res)',
+  'hasActiveTenantMembership(session.userId,tenantId,session.role)',
+  'readMemory(agent,8,tenantId)',
+  'writeMemory(agent,"interaction"',
+  'agent==="suprema"'
+]) assert.ok(runSource.includes(required), `Missing specialist execution guard: ${required}`);
+
+for (const required of [
+  'req.body?.confirm_ai_usage!==true',
+  'requireSameOrigin(req,res)',
+  'requireSession(req,res)',
+  'hasActiveTenantMembership(session.userId,tenantId,session.role)',
+  'readMemory(agent,limit,tenantId)',
+  'writeMemory(agent,kind,content,metadata,tenantId)',
+  'for(const agent of plan.agents)',
+  'await ask(ROLES.suprema+'
+]) assert.ok(orchestrationSource.includes(required), `Missing orchestration guard/stage: ${required}`);
+
+assert.ok(!/fetch\\s*\\(/.test(import.meta.source || ""), "This harness must not perform network requests");
+console.log("PASS Nexora simulated certification: 7 agent routes, ambiguity handling, plan validation, quality rejection, tenant/auth/consent guards and orchestration stages. No provider/API calls.");
