@@ -1,5 +1,6 @@
 import { requireSession, requireSameOrigin, setCorsHeaders, getSessionContext } from "../lib/auth.js";
 import { readMemory, writeMemory, consumeApiLimit, hasActiveTenantMembership } from "../lib/memory.js";
+import { resolveProviders } from "../lib/provider-policy.js";
 export const config = { maxDuration: 300 };
 export const ROLES = {
   suprema: "Eres SUPREMA, directora general y arquitecta de Nexora IA. Convierte cada misión en un resultado ejecutable, asigna especialistas adecuados, supervisa calidad, evidencia, rentabilidad y riesgos. Separa hechos, hipótesis y pendientes. No afirmes que una acción externa se ha realizado sin prueba.",
@@ -15,15 +16,13 @@ export function createExecutionBudget(maxCalls=6,maxOutputTokens=8000) {
   return { maxCalls, maxOutputTokens, calls:0, reservedOutputTokens:0 };
 }
 export async function ask(system, task, context, maxTokens=1800, budget=null) {
-  const providers=[];
-  if(process.env.GROQ_API_KEY) providers.push({name:"Groq",key:process.env.GROQ_API_KEY,url:"https://api.groq.com/openai/v1/chat/completions",model:(process.env.GROQ_MODEL||"openai/gpt-oss-120b")});
-  if(process.env.OPENROUTER_API_KEY) providers.push({name:"OpenRouter",key:process.env.OPENROUTER_API_KEY,url:"https://openrouter.ai/api/v1/chat/completions",model:process.env.OPENROUTER_MODEL||"openrouter/free"});
-  if(!providers.length) throw new Error("No hay proveedor LLM configurado.");
+  const providers=resolveProviders(process.env);
+  const certificationMode=process.env.NEXORA_CERTIFICATION_MODE==="true";
   let last="No se pudo conectar con ningún proveedor."; const failures=[];
   for(const p of providers) {
     try {
       let response=null, data={}, rateLimitError=null;
-      for(let attempt=0;attempt<2;attempt++) {
+      for(let attempt=0;attempt<(certificationMode?1:2);attempt++) {
         if(budget) {
           if(budget.calls>=budget.maxCalls || budget.reservedOutputTokens+maxTokens>budget.maxOutputTokens) {
             throw new Error("Límite de ejecución de IA alcanzado: se detiene la misión para proteger el saldo.");
@@ -50,11 +49,11 @@ export async function ask(system, task, context, maxTokens=1800, budget=null) {
         rateLimitError=last;
         break;
       }
-      if(!response?.ok) { failures.push(rateLimitError||last); continue; }
+      if(!response?.ok) { failures.push(rateLimitError||last); if(certificationMode) throw new Error(failures.join(" | ")); continue; }
       const answer=data.choices?.[0]?.message?.content;
       if(!answer) { last=p.name+" no devolvió contenido."; failures.push(last); continue; }
       return {answer,provider:p.name,model:p.model};
-    } catch(e) { last=p.name+": "+e.message; failures.push(last); }
+    } catch(e) { last=p.name+": "+e.message; failures.push(last); if(certificationMode) throw new Error(failures.join(" | ")); }
   }
   throw new Error(failures.length?failures.join(" | "):last);
 }
