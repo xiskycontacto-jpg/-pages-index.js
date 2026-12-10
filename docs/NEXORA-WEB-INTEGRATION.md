@@ -46,3 +46,53 @@ Before enabling execution from the commercial UI, implement a server-side authen
 ## Known integration gap
 
 The commercial Vercel project is currently a standalone static deployment with a single deployed HTML file and no configured environment variables. Its complete HTML source was not available in the repository inspected for this branch. Therefore this branch prepares the runtime-side read-only API contract, but does not claim that the commercial page has been wired to it. The frontend still needs a controlled source-of-truth/repository and a server-side execution gateway before the eight agents can be operated safely from the UI.
+
+
+## Next phase: tenant isolation and authenticated execution
+
+### Verified current limitation (2026-12-10)
+- The current session payload contains only an expiration timestamp; it does not identify a user, organization, or tenant.
+- The current login uses one shared access password. It is not a customer identity or membership system.
+- The current memory table is scoped to the literal value `agency`; task runs and task steps do not carry a tenant identifier.
+- The commercial page is not yet wired to an authenticated execution gateway. The runtime's `/api/agents` endpoint is only a public, read-only catalogue handshake.
+- The bridge-session endpoint currently returns a bearer token in its JSON response as well as setting a cookie. Before customer launch, review and remove browser-readable bearer-token exposure unless a documented client requirement proves it necessary.
+
+### Required tenant model (do not infer tenant from browser input)
+1. Add `nexora_tenants` (stable tenant UUID, name, status, created_at).
+2. Add `nexora_users` and `nexora_memberships` (user identity, tenant_id, role, membership status); enforce unique user/tenant membership.
+3. Issue signed sessions with immutable `sub`, `tenant_id`, `role`, `exp`, and a session identifier. Resolve tenant membership server-side at login; never trust a tenant_id sent in request JSON, query parameters, or browser storage.
+4. Keep agency/operator access as a distinct explicit role and scope. Do not silently map the current shared agency password to a customer tenant.
+5. Add `tenant_id` to customer-owned memory, conversations, task runs, task steps, files/references, usage and audit records. Preserve existing agency data as agency-owned; do not bulk-assign it to a customer.
+6. Make every read/write API require a validated tenant context for customer operations. Include tenant_id in every query predicate and foreign-key relationship.
+7. Add PostgreSQL Row-Level Security as a second boundary where practical. Set the tenant context transaction-locally and use a database role that cannot bypass RLS; test owner/BYPASSRLS behavior explicitly. RLS is not a substitute for application authorization.
+8. Add cross-tenant negative tests for SELECT, INSERT, UPDATE, DELETE, task history, memory retrieval, and specialist context injection. Missing tenant context must fail closed.
+
+### Commercial execution gateway
+- The browser talks only to a same-origin commercial server endpoint (BFF/gateway).
+- The gateway authenticates the customer, checks membership and role, validates the mission schema, applies per-tenant quotas, records an audit event, and forwards a short-lived signed server-to-server assertion to the runtime.
+- The runtime validates issuer, audience, expiry, nonce/session, tenant and allowed role; it does not accept a tenant identifier as authority merely because the browser supplied it.
+- Provider keys and gateway signing secrets remain server-side in Vercel environment variables. Never put them in HTML, JavaScript bundles, NEXT_PUBLIC variables, local storage, or browser-visible JSON.
+- Require explicit approval for provider spend and for external side effects. Keep a safe read-only catalogue separate from execution.
+- Add request IDs and idempotency keys; return task/run IDs and poll authenticated task status. Apply per-tenant concurrency and usage budgets.
+
+### Acceptance gates before customer execution
+- Two test tenants with separate users and different seeded memory.
+- Tenant A cannot read, infer, overwrite, or delete Tenant B's records, including via guessed IDs and task history.
+- No tenant claim in a request body can override the signed session.
+- Missing, expired, revoked, or mismatched membership blocks execution.
+- Browser network inspection shows no provider key, gateway secret, or reusable bearer token.
+- Preview-only end-to-end test from the commercial site proves login -> gateway -> runtime -> task ledger -> result retrieval.
+- Production remains unchanged until all tests pass and the owner explicitly approves deployment.
+
+## Global mission: eight-agent certification protocol
+
+The registered agents are not certified merely because they appear in the catalogue. A certification run must show, for each agent, its actual delegated input, output, status, evidence, quality checks, and cost/usage metadata.
+
+1. Run a no-LLM dry validation first: catalogue IDs match role definitions; every specialist has a unique route/contract; unsupported agent IDs are rejected; output schemas and safety rules are present.
+2. Run one bounded live mission per specialist only after explicit approval for provider usage. Do not claim a live certification from a dry run.
+3. Run one cross-functional mission that requires SUPREMA to delegate to all seven specialists where justified, collect their results, reject failed/partial outputs, and produce one evidence-labelled synthesis. The current two-specialist orchestration cap must be deliberately changed and budgeted before this test; do not bypass the cap ad hoc.
+4. Verify the persisted ledger contains the planner/route decision, each specialist start and completion, quality outcome, synthesis, final mission status, usage and errors.
+5. Verify replay/retry behavior and tenant isolation before customer data is used. Current task-step logging is observability, not durable exactly-once execution or automatic resume.
+6. Certification outcome is per agent: PASS only with an actual run and acceptance evidence; PARTIAL for a real but incomplete run; NOT TESTED for dry/static checks only.
+
+No LLM call, paid provider usage, external publication, customer message, or production deployment is authorized by this document alone.
