@@ -36,7 +36,7 @@ export function resolveDatabaseUrl(env = process.env) {
     if (productionHost && productionDatabase) {
       const parsed = new URL(isolatedUrl);
       if (parsed.hostname.toLowerCase() === String(productionHost).toLowerCase() &&
-          parsed.pathname.replace(/^\\//, "") === String(productionDatabase).replace(/^\\//, "")) {
+          parsed.pathname.replace(/^\//, "") === String(productionDatabase).replace(/^\//, "")) {
         throw new Error("Base de datos bloqueada: la conexión no productiva coincide con POSTGRES_HOST/POSTGRES_DATABASE de producción.");
       }
     }
