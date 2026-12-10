@@ -12,7 +12,7 @@ src/lib/memory.js resuelve la conexión según VERCEL_ENV:
 - production: usa la conexión productiva ya configurada.
 - preview o development: exige NEXORA_NONPROD_DATABASE_URL.
 - Si falta esa variable, la operación falla cerrada.
-- Si la URL no productiva coincide exactamente con cualquiera de las URLs productivas, la operación también falla.
+- Si la URL no productiva apunta al mismo host y base de datos que cualquiera de las URLs productivas, aunque cambien usuario o parámetros SSL, la operación también falla. Se comparan los alias PostgreSQL de Vercel y los campos POSTGRES_HOST/POSTGRES_DATABASE.
 
 Así, un deployment Preview no puede recurrir silenciosamente a POSTGRES_URL ni a DATABASE_URL de Production.
 
