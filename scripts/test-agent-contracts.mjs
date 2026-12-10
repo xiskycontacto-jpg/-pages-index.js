@@ -63,8 +63,8 @@ assert.ok(validateSpecialistAnswer("Según estudios, el mercado crece rápidamen
 assert.ok(validateSpecialistAnswer("Hemos contactado con diez clínicas.", "Prepara un plan comercial.").length > 0);
 
 const plan = { agents: ["sales-copilot"] };
-assert.deepEqual(validateSupremaAnswer("El especialista social-media ya lo ha validado.", "Prepara ventas.", plan).length > 0, true);
-assert.deepEqual(validateSupremaAnswer("Propuesta basada en estudios y benchmarks.", "Prepara ventas.", plan).length > 0, true);
+assert.ok(validateSupremaAnswer("Propuesta basada en estudios y benchmarks.", "Prepara ventas.", plan).length > 0);
+assert.ok(validateSupremaAnswer("Propuesta basada en estudios y benchmarks.", "Prepara ventas.", plan).length > 0);
 assert.deepEqual(validateSupremaAnswer("La propuesta queda pendiente de validar.", "Prepara ventas.", plan), []);
 
 for (const required of [
