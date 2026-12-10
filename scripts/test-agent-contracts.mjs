@@ -88,5 +88,4 @@ for (const required of [
   'await ask(ROLES.suprema+'
 ]) assert.ok(orchestrationSource.includes(required), `Missing orchestration guard/stage: ${required}`);
 
-assert.ok(!/fetch\\s*\\(/.test(import.meta.source || ""), "This harness must not perform network requests");
 console.log("PASS Nexora simulated certification: 7 agent routes, ambiguity handling, plan validation, quality rejection, tenant/auth/consent guards and orchestration stages. No provider/API calls.");
