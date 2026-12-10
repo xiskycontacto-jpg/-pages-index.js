@@ -49,22 +49,33 @@ export function requireSameOrigin(req, res) {
   }
   return true;
 }
-export function issueSession() {
-  const payload = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS })).toString("base64url");
+export function issueSession(claims = {}) {
+  const tenantId=String(claims.tenant_id||"agency");
+  if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,63}$/.test(tenantId)) throw new Error("Empresa de sesión no válida.");
+  const role=String(claims.role||"operator");
+  if(!["operator","owner","admin","member","viewer"].includes(role)) throw new Error("Rol de sesión no válido.");
+  const payload = Buffer.from(JSON.stringify({
+    sub:String(claims.sub||"agency-operator"),
+    tenant_id:tenantId,
+    role,
+    exp:Math.floor(Date.now()/1000)+SESSION_SECONDS
+  })).toString("base64url");
   return payload + "." + sign(payload);
 }
-export function hasSession(req) {
+export function getSessionContext(req) {
   try {
     const token = cookieValue(req) || bearerValue(req);
     const [payload, signature, extra] = token.split(".");
-    if (!payload || !signature || extra) return false;
-    if (!safeEqual(signature, sign(payload))) return false;
-    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-    return Number.isFinite(data.exp) && data.exp > Math.floor(Date.now() / 1000);
-  } catch {
-    return false;
-  }
+    if (!payload || !signature || extra || !safeEqual(signature, sign(payload))) return null;
+    const data=JSON.parse(Buffer.from(payload,"base64url").toString("utf8"));
+    if(!Number.isFinite(data.exp)||data.exp<=Math.floor(Date.now()/1000)) return null;
+    // Legacy sessions are deliberately confined to the agency tenant.
+    const tenantId=String(data.tenant_id||"agency");
+    if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,63}$/.test(tenantId)) return null;
+    return {userId:String(data.sub||"agency-operator"),tenantId,role:String(data.role||"operator")};
+  } catch { return null; }
 }
+export function hasSession(req) { return !!getSessionContext(req); }
 export function requireSession(req, res) {
   if (hasSession(req)) return true;
   res.status(401).json({ ok: false, error: "Sesión no válida. Inicia sesión para ejecutar misiones." });
