@@ -1,4 +1,4 @@
-import { requireSession, requireSameOrigin, setCorsHeaders } from "../lib/auth.js";
+import { requireSession, requireSameOrigin, setCorsHeaders, getSessionContext } from "../lib/auth.js";
 import { readMemory, writeMemory, consumeApiLimit } from "../lib/memory.js";
 export const config = { maxDuration: 300 };
 export const ROLES = {
@@ -96,11 +96,11 @@ export function validateSpecialistAnswer(answer, task="") {
   }
   return [...new Set(issues)];
 }
-export async function executeAgent(agent, task, budget=null) {
+export async function executeAgent(agent, task, budget=null, tenantId="agency") {
   const role=ROLES[agent];
   if(!role || agent==="suprema") throw new Error("Agente especialista no válido: "+agent);
   let memories=[], memoryRead=false;
-  try { memories=await readMemory(agent,8); memoryRead=true; } catch(e) {}
+  try { memories=await readMemory(agent,8,tenantId); memoryRead=true; } catch(e) {}
   // Prior interaction transcripts are execution history, not trusted context for a new mission.
   // Injecting them caused specialists to recycle unrelated missions and contradict live checks.
   const durableMemories=memories.filter(m=>m.kind!=="interaction");
@@ -110,7 +110,7 @@ export async function executeAgent(agent, task, budget=null) {
   const qualityIssues=validateSpecialistAnswer(result.answer,task);
   let memorySaved=false;
   if(!qualityIssues.length) {
-    try { await writeMemory(agent,"interaction","Tarea: "+task.slice(0,1200)+"\nRespuesta: "+result.answer.slice(0,1800),{provider:result.provider,model:result.model}); memorySaved=true; } catch(e) {}
+    try { await writeMemory(agent,"interaction","Tarea: "+task.slice(0,1200)+"\nRespuesta: "+result.answer.slice(0,1800),{provider:result.provider,model:result.model},tenantId); memorySaved=true; } catch(e) {}
   }
   return {ok:true,quality_ok:qualityIssues.length===0,quality_issues:qualityIssues,agent,answer:result.answer,provider:result.provider,model:result.model,memory_read:memoryRead,memory_saved:memorySaved};
 }
@@ -119,6 +119,7 @@ export default async function handler(req,res) {
   if(req.method!=="POST") return res.status(405).json({error:"Método no permitido"});
   if(!requireSameOrigin(req,res)) return;
   if(!requireSession(req,res)) return;
+  const session=getSessionContext(req), tenantId=session?.tenantId||"agency";
   if(req.body?.confirm_ai_usage!==true) return res.status(428).json({ok:false,error:"Falta confirmar expresamente que esta misión puede consumir saldo del proveedor de IA."});
   let limit; try { limit=await consumeApiLimit(req,"run",6,600); } catch(e) { return res.status(503).json({ok:false,error:"Control de uso temporalmente no disponible; no se ha ejecutado la misión."}); }
   if(!limit.allowed) { res.setHeader("Retry-After",String(limit.retryAfter)); return res.status(429).json({ok:false,error:"Límite temporal de ejecuciones alcanzado. Inténtalo más tarde.",retry_after_seconds:limit.retryAfter}); }
@@ -127,6 +128,6 @@ export default async function handler(req,res) {
   if(task.length>12000) return res.status(413).json({error:"La tarea supera el límite de 12.000 caracteres."});
   if(agent==="suprema") return res.status(409).json({error:"Para coordinar especialistas utiliza /api/orchestrate."});
   const budget=createExecutionBudget(3,5400);
-  try { const result=await executeAgent(agent,task,budget); return res.status(200).json({...result,llm_budget:{calls_used:budget.calls,call_limit:budget.maxCalls,output_token_reservation:budget.reservedOutputTokens}}); }
+  try { const result=await executeAgent(agent,task,budget,tenantId); return res.status(200).json({...result,llm_budget:{calls_used:budget.calls,call_limit:budget.maxCalls,output_token_reservation:budget.reservedOutputTokens}}); }
   catch(e) { return res.status(503).json({ok:false,error:e.message,agent}); }
 }
