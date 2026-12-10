@@ -1,5 +1,5 @@
 import { requireSession, requireSameOrigin, setCorsHeaders } from "../lib/auth.js";
-import { ask, executeAgent, ROLES } from "./run.js";
+import { ask, executeAgent, createExecutionBudget, ROLES } from "./run.js";
 import { readMemory, writeMemory, createTaskRun, finishTaskRun, consumeApiLimit } from "../lib/memory.js";
 export const config = { maxDuration: 300 };
 const SPECIALISTS = Object.keys(ROLES).filter(x=>x!=="suprema");
@@ -66,24 +66,25 @@ export default async function handler(req,res) {
   try { supremaMemory=await readMemory("suprema",8); memoryRead=true; } catch(e) {}
   let results=[];
   const memoryContext=supremaMemory.map(m=>"["+m.kind+"] "+m.content).join("\n").slice(0,1200);
+  const budget=createExecutionBudget(8,8000);
   try {
     taskRunId=await createTaskRun(task); if(!taskRunId) throw new Error("No se pudo registrar la ejecución en la memoria persistente; se cancela para no perder trazabilidad.");
     const planner=await ask(ROLES.suprema+" Eres también la directora de un equipo multiagente. Debes delegar trabajo real a especialistas.",
       'Analiza la misión y elige de 1 a 2 especialistas que aporten trabajo sustancial. REGLAS DE ENRUTAMIENTO: para investigar clientes, mercado, demanda, oportunidad o evidencias elige opportunity-hunter; para precios, costes, márgenes o rentabilidad elige money-growth; sales-copilot solo si se pide crear una propuesta comercial, argumentario u objeciones; social-media solo para redes; content-factory solo para crear contenido; music-video solo para música/vídeo; automation-engineer solo para automatizaciones. No elijas un agente por su nombre genérico si otro encaja mejor. Devuelve ÚNICAMENTE un objeto JSON completo, sin markdown ni texto adicional, con esta forma: {"agents":["opportunity-hunter"],"reason":"motivo breve"}. IDs permitidos: '+SPECIALISTS.join(", ")+'. No incluyas suprema. Misión: '+task,
-      memoryContext,900);
+      memoryContext,900,budget);
     let plan;
     try { plan=parsePlan(planner.answer); }
     catch(parseError) {
       const repair=await ask("Devuelve exclusivamente un objeto JSON válido con agents (lista de IDs permitidos) y reason. No añadas markdown ni texto.",
         "Corrige y completa el plan para esta misión. Elige un máximo de dos IDs entre: "+SPECIALISTS.join(", ")+". Misión: "+task+"\nRespuesta incompleta que debes corregir: "+String(planner.answer||"").slice(0,1200),
-        "",350);
+        "",350,budget);
       plan=parsePlan(repair.answer);
     }
     results=[];
     // Sequential specialist calls avoid concurrent bursts against free-provider RPM/TPM quotas.
     for(const agent of plan.agents) {
       const delegated="MISIÓN DELEGADA POR SUPREMA. Objetivo principal: "+task+"\nTu responsabilidad: aporta tu análisis especializado, concreto y accionable. No repitas el trabajo de otros agentes. REGLA DE EVIDENCIA: no inventes empresas, clientes, entrevistas, registros, métricas, volúmenes, infraestructuras, presupuestos, fuentes ni hechos locales. Si la misión no aporta un dato, decláralo DESCONOCIDO o preséntalo explícitamente como HIPÓTESIS ILUSTRATIVA que requiere validación. Nunca atribuyas cifras a registros internos ni a declaraciones de terceros inexistentes. Separa HECHOS aportados en la misión, HIPÓTESIS y VALIDACIONES PENDIENTES.";
-      try { results.push(await executeAgent(agent,delegated)); }
+      try { results.push(await executeAgent(agent,delegated,budget)); }
       catch(error) { results.push({ok:false,agent,error:error?.message||"Error desconocido"}); }
     }
     const successful=results.filter(r=>r.ok && r.quality_ok!==false);
@@ -96,13 +97,13 @@ export default async function handler(req,res) {
     const synthesisInput=successful.map(r=>"ESPECIALISTA "+r.agent+" ("+r.provider+"/"+r.model+"):\n"+String(r.answer||"").slice(0,2200)).join("\n\n---\n\n");
     const final=await ask(ROLES.suprema+" Eres la directora de Nexora IA y sintetizas el trabajo realmente recibido. REGLAS DE VERACIDAD: (1) Los datos explícitos de la misión son hechos aportados por el usuario. (2) Las respuestas de especialistas son análisis generados, no pruebas externas: no las conviertas en hechos verificados. (3) No inventes clientes, personas, empresas, entrevistas, métricas, presupuestos, fuentes, enlaces, acciones realizadas ni resultados. (4) No afirmes que has navegado, consultado registros, contactado a nadie, publicado contenido o ejecutado acciones externas salvo que exista una herramienta y un resultado verificable que lo demuestre. (5) No inventes nombres de modelos, plataformas, registros internos ni fuentes. (6) Separa claramente HECHOS APORTADOS, ANÁLISIS / HIPÓTESIS y VALIDACIONES PENDIENTES. (7) Si un dato no está respaldado, escribe NO VERIFICADO o PENDIENTE DE VALIDAR. (8) Distingue recomendaciones y planes de tareas ya ejecutadas. No afirmes que algo está guardado salvo que la metadata de ejecución lo confirme. (9) No inventes ni propongas especialistas, perfiles profesionales, equipos o roles que no aparezcan en el plan de delegación. (10) No incluyas benchmarks, tendencias, estadísticas, precios observados ni referencias externas si no hay una fuente verificable proporcionada. (11) No añadas propuestas de contratación, asignaciones futuras ni acciones de personal salvo que se pidan expresamente. (12) No conviertas una hipótesis de un especialista en una afirmación respaldada por estudios; si no hay fuente concreta, omite esa atribución y marca el dato como hipótesis no verificada. (13) No inventes perfiles profesionales nuevos; informa únicamente de los IDs de agentes realmente delegados. Responde a la misión original de forma concreta, útil y sin diagnósticos genéricos irrelevantes.",
       "MISIÓN ORIGINAL:\n"+task+"\n\nPLAN DE DELEGACIÓN:\n"+plan.reason+"\n\nRESULTADOS REALES DE LOS ESPECIALISTAS (solo estos trabajos se han ejecutado):\n"+synthesisInput+(failures?"\n\nESPECIALISTAS QUE FALLARON:\n"+failures:"")+"\n\nRedacta una síntesis ejecutiva que responda a la misión original. Usa únicamente información respaldada por la misión o los resultados recibidos. No añadas un diagnóstico genérico de la agencia. Si faltan datos, identifícalos como pendientes de validar.",
-      memoryContext,900);
+      memoryContext,900,budget);
     const qualityIssues=validateSupremaAnswer(final.answer,task,plan);
     const finalAnswer=qualityIssues.length?final.answer+"\n\nCONTROL DE CALIDAD — PARCIAL\n"+qualityIssues.map(x=>"- "+x).join("\n"):final.answer;
     const qualityStatus=qualityIssues.length?"partial":initialRunStatus;
     let memorySaved=false;
     try { await writeMemory("suprema","orchestration","Misión: "+task.slice(0,1000)+"\nAgentes: "+plan.agents.join(", ")+"\nSíntesis: "+finalAnswer.slice(0,1500),{delegated:plan.agents,provider:final.provider}); memorySaved=true; } catch(e) {}
     await finishTaskRun(taskRunId,{status:qualityStatus,agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,answer:r.answer,error:r.error})),answer:finalAnswer,provider:final.provider,model:final.model});
-    return res.status(200).json({ok:true,status:qualityStatus,quality_issues:qualityIssues,task_run_id:taskRunId,agent:"suprema",answer:finalAnswer,provider:final.provider,model:final.model,delegation:{reason:plan.reason,agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,error:r.error,memory_read:r.memory_read,memory_saved:r.memory_saved,answer:r.answer}))},memory_read:memoryRead,memory_saved:memorySaved});
-  } catch(e) { let taskLogError=null; const rejectedResults=results.map(r=>({agent:r.agent,ok:r.ok,quality_ok:r.quality_ok,quality_issues:r.quality_issues,provider:r.provider,model:r.model,answer:r.answer,error:r.error,memory_read:r.memory_read,memory_saved:r.memory_saved})); try { await finishTaskRun(taskRunId,{status:"failed",agents:rejectedResults,error:e.message}); } catch(logError) { taskLogError=logError.message||"No se pudo guardar el estado fallido."; } return res.status(503).json({ok:false,task_run_id:taskRunId,error:e.message,task_log_error:taskLogError,agent:"suprema",delegation:rejectedResults,memory_read:memoryRead}); }
+    return res.status(200).json({ok:true,status:qualityStatus,quality_issues:qualityIssues,task_run_id:taskRunId,agent:"suprema",answer:finalAnswer,provider:final.provider,model:final.model,delegation:{reason:plan.reason,agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,error:r.error,memory_read:r.memory_read,memory_saved:r.memory_saved,answer:r.answer}))},memory_read:memoryRead,memory_saved:memorySaved,llm_budget:{calls_used:budget.calls,call_limit:budget.maxCalls,output_token_reservation:budget.reservedOutputTokens}});
+  } catch(e) { let taskLogError=null; const rejectedResults=results.map(r=>({agent:r.agent,ok:r.ok,quality_ok:r.quality_ok,quality_issues:r.quality_issues,provider:r.provider,model:r.model,answer:r.answer,error:r.error,memory_read:r.memory_read,memory_saved:r.memory_saved})); try { await finishTaskRun(taskRunId,{status:"failed",agents:rejectedResults,error:e.message}); } catch(logError) { taskLogError=logError.message||"No se pudo guardar el estado fallido."; } return res.status(503).json({ok:false,task_run_id:taskRunId,error:e.message,task_log_error:taskLogError,agent:"suprema",delegation:rejectedResults,memory_read:memoryRead,llm_budget:{calls_used:budget.calls,call_limit:budget.maxCalls,output_token_reservation:budget.reservedOutputTokens}}); }
 }
