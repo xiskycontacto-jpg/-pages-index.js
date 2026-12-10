@@ -7,7 +7,14 @@ export default async function handler(req,res) {
     if(!setCorsHeaders(req,res,"GET, OPTIONS")) return res.status(403).json({ok:false,error:"Origen no autorizado."});
     return res.status(204).end();
   }
-  if(!setCorsHeaders(req,res,"GET, OPTIONS")) return res.status(403).json({ok:false,error:"Origen no autorizado."});
+  // Same-origin browser GET requests may omit the Origin header. Cross-origin
+  // requests include it and must match the explicit allowlist.
+  if(req.headers?.origin) {
+    if(!setCorsHeaders(req,res,"GET, OPTIONS")) return res.status(403).json({ok:false,error:"Origen no autorizado."});
+  } else {
+    res.setHeader("Vary","Origin");
+    res.setHeader("X-Content-Type-Options","nosniff");
+  }
   if(req.method!=="GET") {
     res.setHeader("Allow","GET, OPTIONS");
     return res.status(405).json({ok:false,error:"Método no permitido"});
