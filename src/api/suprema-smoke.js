@@ -23,7 +23,7 @@ export default async function handler(req, res) {
         "content-type": "application/json"
       },
       body: {
-        task: "Prepara una propuesta comercial B2B para vender un piloto de recepcionista IA a una clínica dental independiente del Maresme. Incluye propuesta de valor, alcance, exclusiones, objeciones y siguiente paso. No inventes datos locales, clientes, métricas ni precios observados; marca toda hipótesis.",
+        task: "Prepara un argumentario de ventas con tres objeciones de venta y respuestas para presentar Nexora a una clínica dental. No inventes clientes, métricas ni precios observados; marca toda hipótesis.",
         confirm_ai_usage: true,
         mission_mode: "focused"
       }
