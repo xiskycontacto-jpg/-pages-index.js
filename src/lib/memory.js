@@ -143,6 +143,20 @@ export async function listTaskRuns(limit = 20, tenantId = "agency") {
     ORDER BY r.created_at DESC LIMIT ${Math.max(1,Math.min(50,Number(limit)||20))}`;
 }
 
+export async function hasActiveTenantMembership(userId, tenantId, role) {
+  const tenant=validTenantId(tenantId);
+  if(tenant==="agency" && String(userId)==="agency-operator" && String(role)==="operator") return true;
+  const db=await ensureMemory();
+  const rows=await db`SELECT 1 FROM nexora_memberships m
+    JOIN nexora_users u ON u.user_id=m.user_id
+    JOIN nexora_tenants t ON t.tenant_id=m.tenant_id
+    WHERE m.user_id=${String(userId)} AND m.tenant_id=${tenant}
+      AND m.role=${String(role)} AND m.status='active'
+      AND u.status='active' AND t.status='active'
+    LIMIT 1`;
+  return rows.length>0;
+}
+
 // Per-IP execution throttling. Only a one-way hash of the address is persisted.
 export async function consumeApiLimit(req, route, maxHits = 8, windowSeconds = 600) {
   const forwarded = String(req.headers?.["x-forwarded-for"] || req.headers?.["x-real-ip"] || "unknown").split(",")[0].trim();
