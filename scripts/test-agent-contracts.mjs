@@ -110,7 +110,7 @@ assert.equal(resolveDatabaseUrl({...previewEnv,NEXORA_NONPROD_DATABASE_URL:"post
 assert.throws(() => resolveDatabaseUrl({...previewEnv,NEXORA_NONPROD_DATABASE_URL:"postgres://prod:other-secret@prod.db.example/neon?sslmode=disable"}), /mismo host y base de datos/);
 assert.throws(() => resolveDatabaseUrl({VERCEL_ENV:"development",POSTGRES_URL:"postgres://prod:secret@prod.db.example/neon"}), /NEXORA_NONPROD_DATABASE_URL/);
 assert.throws(() => resolveDatabaseUrl({...previewEnv,POSTGRES_PRISMA_URL:"postgres://prod:secret@prod.db.example/neon",NEXORA_NONPROD_DATABASE_URL:"postgres://prod:other@prod.db.example/neon"}), /mismo host y base de datos/);
-assert.throws(() => resolveDatabaseUrl({...previewEnv,POSTGRES_HOST:"prod.db.example",POSTGRES_DATABASE:"neon",NEXORA_NONPROD_DATABASE_URL:"postgres://test:secret@prod.db.example/neon"}), /POSTGRES_HOST\\/POSTGRES_DATABASE/);
+assert.throws(() => resolveDatabaseUrl({...previewEnv,POSTGRES_HOST:"prod.db.example",POSTGRES_DATABASE:"neon",NEXORA_NONPROD_DATABASE_URL:"postgres://test:secret@prod.db.example/neon"}), /POSTGRES_HOST.*POSTGRES_DATABASE/);
 assert.throws(() => resolveDatabaseUrl({...previewEnv,NEXORA_NONPROD_DATABASE_URL:"not-a-postgres-url"}), /formato válido/);
 
 const tenantMemoryRows = [
