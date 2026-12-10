@@ -28,15 +28,40 @@ export default async function handler(req, res) {
     }
   };
 
-  const [groq, openrouter] = await Promise.all([
+  const [groq, openrouter, openrouterKey] = await Promise.all([
     checkCatalog("groq", "https://api.groq.com/openai/v1/models", process.env.GROQ_API_KEY),
-    checkCatalog("openrouter", "https://openrouter.ai/api/v1/models", process.env.OPENROUTER_API_KEY)
+    checkCatalog("openrouter", "https://openrouter.ai/api/v1/models", process.env.OPENROUTER_API_KEY),
+    (async () => {
+      if (!process.env.OPENROUTER_API_KEY) return { reachable: false, reason: "not_configured" };
+      try {
+        const response = await fetch("https://openrouter.ai/api/v1/key", {
+          method: "GET",
+          headers: { Authorization: "Bearer " + process.env.OPENROUTER_API_KEY },
+          signal: AbortSignal.timeout(8000)
+        });
+        if (!response.ok) return { reachable: false, http_status: response.status };
+        const payload = await response.json().catch(() => ({}));
+        const data = payload.data || {};
+        return {
+          reachable: true,
+          is_free_tier: data.is_free_tier ?? null,
+          limit_remaining_usd: data.limit_remaining ?? null,
+          free_requests_used_today: data.free_model_daily_requests?.used ?? null,
+          free_requests_limit_today: data.free_model_daily_requests?.limit ?? null,
+          free_requests_remaining_today: data.free_model_daily_requests?.remaining ?? null,
+          effective_budget_remaining_usd: data.effective_budget?.remaining_usd ?? null
+        };
+      } catch (error) {
+        return { reachable: false, reason: "network_error" };
+      }
+    })()
   ]);
   return res.status(200).json({
     ok: true,
     environment: "preview",
     checks: { groq, openrouter },
+    openrouter_key_status: openrouterKey,
     inference_requests_made: 0,
-    billing_or_remaining_quota_verified: false
+    billing_or_remaining_quota_verified: !!openrouterKey.reachable
   });
 }
