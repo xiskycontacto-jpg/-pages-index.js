@@ -66,6 +66,18 @@ function deterministicRoute(task) {
   if(matches.length!==1) return null;
   return {agents:[matches[0].id],reason:"Enrutamiento determinista por intención única; se evita una llamada de planificación innecesaria."};
 }
+export function partitionSpecialistResults(results=[]) {
+  const successful=results.filter(r=>r.ok && r.quality_ok!==false);
+  const rejected=results.filter(r=>!r.ok || r.quality_ok===false);
+  const failures=rejected.map(r=>r.agent+": "+(r.error||r.quality_issues?.join("; ")||"fallo de calidad")).join("\n");
+  return {successful,rejected,failures,hasFailures:rejected.length>0,runStatus:rejected.length>0?"partial":"completed"};
+}
+export function hasSufficientMissionBudget(budget, specialistCount, synthesisCalls=1) {
+  return Number.isInteger(budget?.calls) && Number.isInteger(budget?.maxCalls)
+    && Number.isInteger(specialistCount) && specialistCount>0
+    && Number.isInteger(synthesisCalls) && synthesisCalls>=1
+    && budget.calls+specialistCount+synthesisCalls<=budget.maxCalls;
+}
 export default async function handler(req,res) {
   if(req.method==="OPTIONS") { if(!setCorsHeaders(req,res,"POST, OPTIONS")) return res.status(403).json({ok:false,error:"Origen no autorizado."}); return res.status(204).end(); }
   if(req.method!=="POST") return res.status(405).json({ok:false,error:"Método no permitido"});
@@ -112,6 +124,7 @@ export default async function handler(req,res) {
         await scopedRecordTaskStep(taskRunId,"plan-repair","completed",{provider:repair.provider,model:repair.model,plan_preview:String(repair.answer||"").slice(0,600)});
       }
     }
+    if(!hasSufficientMissionBudget(budget,plan.agents.length,1)) throw new Error("Presupuesto insuficiente para completar la misión: se requieren llamadas para cada especialista y la síntesis; no se ejecutaron especialistas.");
     await scopedRecordTaskStep(taskRunId,"delegation","completed",{agents:plan.agents,reason:plan.reason});
     results=[];
     // Sequential specialist calls avoid concurrent bursts against free-provider RPM/TPM quotas.
@@ -131,12 +144,8 @@ export default async function handler(req,res) {
         await scopedRecordTaskStep(taskRunId,"specialist:"+agent,"failed",{agent,error:failure.error});
       }
     }
-    const successful=results.filter(r=>r.ok && r.quality_ok!==false);
-    const rejected=results.filter(r=>!r.ok || r.quality_ok===false);
-    if(!successful.length) throw new Error("Ningún especialista superó el control de calidad. No se generó una síntesis con respuestas no fiables: "+rejected.map(r=>r.agent+": "+(r.error||r.quality_issues?.join("; ")||"fallo de calidad")).join(" | "));
-    const failures=rejected.map(r=>r.agent+": "+(r.error||r.quality_issues?.join("; ")||"fallo de calidad")).join("\n");
-    const hasFailures=rejected.length>0;
-    const runStatus=hasFailures?"partial":"completed";
+    const {successful,rejected,failures,hasFailures,runStatus}=partitionSpecialistResults(results);
+    if(!successful.length) throw new Error("Ningún especialista superó el control de calidad. No se generó una síntesis con respuestas no fiables: "+failures.replace(/\n/g," | "));
     const initialRunStatus=runStatus;
     const synthesisInput=successful.map(r=>"ESPECIALISTA "+r.agent+" ("+r.provider+"/"+r.model+"):\n"+String(r.answer||"").slice(0,2200)).join("\n\n---\n\n");
     await scopedRecordTaskStep(taskRunId,"synthesis","running",{specialists:successful.map(r=>r.agent)});
