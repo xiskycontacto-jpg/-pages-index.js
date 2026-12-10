@@ -1,6 +1,6 @@
 import { requireSession, requireSameOrigin, setCorsHeaders, getSessionContext } from "../lib/auth.js";
 import { ask, executeAgent, createExecutionBudget, ROLES } from "./run.js";
-import { readMemory, writeMemory, createTaskRun, finishTaskRun, recordTaskStep, consumeApiLimit } from "../lib/memory.js";
+import { readMemory, writeMemory, createTaskRun, finishTaskRun, recordTaskStep, consumeApiLimit, hasActiveTenantMembership } from "../lib/memory.js";
 export const config = { maxDuration: 300 };
 const SPECIALISTS = Object.keys(ROLES).filter(x=>x!=="suprema");
 function parsePlan(raw) {
@@ -72,6 +72,7 @@ export default async function handler(req,res) {
   if(!requireSameOrigin(req,res)) return;
   if(!requireSession(req,res)) return;
   const session=getSessionContext(req), tenantId=session?.tenantId||"agency";
+  if(!session || !(await hasActiveTenantMembership(session.userId,tenantId,session.role))) return res.status(403).json({ok:false,error:"La sesión no tiene una membresía activa para esta empresa."});
   const scopedReadMemory=(agent,limit)=>readMemory(agent,limit,tenantId);
   const scopedWriteMemory=(agent,kind,content,metadata)=>writeMemory(agent,kind,content,metadata,tenantId);
   const scopedCreateTaskRun=(task)=>createTaskRun(task,tenantId);
@@ -105,7 +106,7 @@ export default async function handler(req,res) {
       catch(parseError) {
         await scopedRecordTaskStep(taskRunId,"plan-repair","running",{reason:parseError.message});
         const repair=await ask("Devuelve exclusivamente un objeto JSON válido con agents (lista de IDs permitidos) y reason. No añadas markdown ni texto.",
-          "Corrige y completa el plan para esta misión. Elige un máximo de dos IDs entre: "+SPECIALISTS.join(", ")+". Misión: "+task+"\nRespuesta incompleta que debes corregir: "+String(planner.answer||"").slice(0,1200),
+          "Corrige y completa el plan para esta misión. Elige un máximo de siete IDs entre: "+SPECIALISTS.join(", ")+". Misión: "+task+"\nRespuesta incompleta que debes corregir: "+String(planner.answer||"").slice(0,1200),
           "",350,budget);
         plan=parsePlan(repair.answer);
         await scopedRecordTaskStep(taskRunId,"plan-repair","completed",{provider:repair.provider,model:repair.model,plan_preview:String(repair.answer||"").slice(0,600)});
