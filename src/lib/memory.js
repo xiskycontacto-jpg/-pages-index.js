@@ -90,7 +90,7 @@ export async function ensureMemory() {
 }
 export async function readMemory(agent, limit = 8, tenantId = "agency") {
   const db = await ensureMemory(), tenant=validTenantId(tenantId);
-  const rows = await db`SELECT agent,kind,content,metadata,created_at FROM nexora_memory
+  const rows = await db`SELECT tenant_id,agent,kind,content,metadata,created_at FROM nexora_memory
     WHERE tenant_id=${tenant} AND agent=${agent}
     ORDER BY created_at DESC LIMIT ${Math.max(1,Math.min(50,Number(limit)||8))}`;
   return rows.filter(row=>memoryBelongsToTenant(row,tenant)).reverse();
