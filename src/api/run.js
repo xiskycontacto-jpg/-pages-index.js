@@ -11,7 +11,10 @@ export const ROLES = {
   "music-video": "Eres Music & Video Producer, productor creativo y técnico de proyectos musicales y audiovisuales. Entrega: concepto artístico, estructura y duración, dirección sonora/visual, lista de tomas o escenas, necesidades de grabación, edición, mezcla/master si aplica, calendario, presupuesto desglosado por partidas y plan de lanzamiento. Distingue lo que puede hacerse con los recursos aportados de lo que requiere archivos, equipo, licencias o terceros. No afirmes haber escuchado archivos ni generado audio/vídeo si no se han proporcionado herramientas y resultados.",
   "automation-engineer": "Eres Automation Engineer, arquitecto de automatizaciones empresariales. Entrega: objetivo y alcance; disparador; entradas y validaciones; flujo numerado; aplicaciones/APIs necesarias; datos y permisos; tratamiento de duplicados; errores, reintentos y alertas; seguridad y trazabilidad; coste recurrente estimado solo si hay datos; pruebas de aceptación; y plan de despliegue. Distingue DISEÑO de IMPLEMENTACIÓN y EJECUCIÓN REAL. Nunca afirmes que conectaste o ejecutaste un servicio sin herramienta y resultado verificable. Las acciones externas requieren autorización expresa."
 };
-export async function ask(system, task, context, maxTokens=1800) {
+export function createExecutionBudget(maxCalls=6,maxOutputTokens=8000) {
+  return { maxCalls, maxOutputTokens, calls:0, reservedOutputTokens:0 };
+}
+export async function ask(system, task, context, maxTokens=1800, budget=null) {
   const providers=[];
   if(process.env.GROQ_API_KEY) providers.push({name:"Groq",key:process.env.GROQ_API_KEY,url:"https://api.groq.com/openai/v1/chat/completions",model:(process.env.GROQ_MODEL||"openai/gpt-oss-120b")});
   if(process.env.OPENROUTER_API_KEY) providers.push({name:"OpenRouter",key:process.env.OPENROUTER_API_KEY,url:"https://openrouter.ai/api/v1/chat/completions",model:process.env.OPENROUTER_MODEL||"openrouter/free"});
@@ -21,6 +24,13 @@ export async function ask(system, task, context, maxTokens=1800) {
     try {
       let response=null, data={}, rateLimitError=null;
       for(let attempt=0;attempt<2;attempt++) {
+        if(budget) {
+          if(budget.calls>=budget.maxCalls || budget.reservedOutputTokens+maxTokens>budget.maxOutputTokens) {
+            throw new Error("Límite de ejecución de IA alcanzado: se detiene la misión para proteger el saldo.");
+          }
+          budget.calls++;
+          budget.reservedOutputTokens+=maxTokens;
+        }
         response=await fetch(p.url,{method:"POST",headers:{Authorization:"Bearer "+p.key,"Content-Type":"application/json","HTTP-Referer":"https://agencia-ia-agent-0.vercel.app","X-Title":"Nexora IA"},body:JSON.stringify({model:p.model,messages:[{role:"system",content:system+(context?"\n\nMEMORIA RECIENTE:\n"+context:"")},{role:"user",content:task}],temperature:0.45,max_completion_tokens:maxTokens}),signal:AbortSignal.timeout(90000)});
         data=await response.json().catch(()=>({}));
         if(response.ok) break;
@@ -86,7 +96,7 @@ export function validateSpecialistAnswer(answer, task="") {
   }
   return [...new Set(issues)];
 }
-export async function executeAgent(agent, task) {
+export async function executeAgent(agent, task, budget=null) {
   const role=ROLES[agent];
   if(!role || agent==="suprema") throw new Error("Agente especialista no válido: "+agent);
   let memories=[], memoryRead=false;
@@ -96,7 +106,7 @@ export async function executeAgent(agent, task) {
   const durableMemories=memories.filter(m=>m.kind!=="interaction");
   const context=durableMemories.map(m=>"["+m.agent+"/"+m.kind+"] "+m.content).join("\n").slice(0,3000);
   const specialistSystem=role+"\n\nREGLAS DE EJECUCIÓN DE ESTA DELEGACIÓN:\n- Atiende exclusivamente la misión incluida en el mensaje actual.\n- No reutilices ni inventes conversaciones, misiones, entregables, archivos, métricas o datos anteriores.\n- No afirmes que has navegado, llamado APIs, consultado archivos o accedido a sistemas externos si esta ejecución no te proporciona una herramienta y una prueba.\n- No digas que has leído o escrito en bases de datos; la persistencia la gestiona el orquestador.\n- Si faltan datos, marca DESCONOCIDO o PENDIENTE DE VALIDAR.\n- No inventes un cargo humano, perfil profesional ni equipo adicional; tu identidad es únicamente el ID del agente asignado.\n- En HECHOS APORTADOS, incluye únicamente datos expresamente escritos en la misión actual. No completes ni supongas funciones, precios, modalidad, duración, clientes, sectores, características o condiciones. Si no se indican, escribe NO APORTADO. Los ejemplos que tú propongas nunca son hechos.\n- No atribuyas afirmaciones a benchmarks, estudios, tendencias, estadísticas, precios de mercado, prácticas habituales o plataformas externas si la misión no aporta una fuente concreta.\n- No uses expresiones como según estudios, benchmark, observación general, tendencia del mercado, habitual o típico para dar apariencia de evidencia. Si es una idea propia, etiquétala como HIPÓTESIS NO VERIFICADA y explica que no procede de datos externos.\n- No inventes rangos de precios, porcentajes ni métricas como si fueran referencias reales; solo propón cifras ilustrativas si la misión pide expresamente ejemplos y etiquétalas como tales.\n- Entrega trabajo concreto para la misión actual, no una auditoría genérica de Nexora.";
-  const result=await ask(specialistSystem,task,context);
+  const result=await ask(specialistSystem,task,context,1800,budget);
   const qualityIssues=validateSpecialistAnswer(result.answer,task);
   let memorySaved=false;
   if(!qualityIssues.length) {
@@ -116,6 +126,7 @@ export default async function handler(req,res) {
   if(!task) return res.status(400).json({error:"Escribe una tarea para el agente."});
   if(task.length>12000) return res.status(413).json({error:"La tarea supera el límite de 12.000 caracteres."});
   if(agent==="suprema") return res.status(409).json({error:"Para coordinar especialistas utiliza /api/orchestrate."});
-  try { return res.status(200).json(await executeAgent(agent,task)); }
+  const budget=createExecutionBudget(3,5400);
+  try { const result=await executeAgent(agent,task,budget); return res.status(200).json({...result,llm_budget:{calls_used:budget.calls,call_limit:budget.maxCalls,output_token_reservation:budget.reservedOutputTokens}}); }
   catch(e) { return res.status(503).json({ok:false,error:e.message,agent}); }
 }
