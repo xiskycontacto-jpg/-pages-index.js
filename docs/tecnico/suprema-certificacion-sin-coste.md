@@ -39,3 +39,22 @@ Una única misión controlada de SUPREMA: planificar y delegar a Opportunity Hun
 - Coste: 0 € confirmado o misión no ejecutada.
 
 **Estado actual:** lógica de orquestación encontrada en código; certificación funcional completa pendiente. No declarar SUPREMA certificada por catálogo o por despliegue READY.
+
+
+## Resultado real de primera misión integrada — 10 dic 2026
+- Runner: `/api/suprema-smoke?run=1`, deployment Preview `dpl_HannxcRJr2geLJk5PmJRgnheD74X` (commit desplegado `337de484f93635348cb614f58795bacbbd378a9c`).
+- Resultado HTTP 200; SUPREMA `ok=true`, `status=completed`, `task_run_id=6`.
+- Delegación real: `sales-copilot`, proveedor OpenRouter, modelo `nvidia/nemotron-3.5-lightning:free`.
+- Presupuesto: 3 llamadas de 3; lectura y escritura de memoria confirmadas; no se ejecutaron acciones externas.
+- Coste reportado por la variante gratuita: 0 USD. Cuota OpenRouter consultada: 45 solicitudes gratuitas restantes tras el smoke de proveedor.
+- **Alcance de la evidencia:** prueba integrada real de una ruta SUPREMA → Sales Copilot → síntesis → memoria. No certifica los otros seis especialistas ni la operación de cara a pacientes.
+- **Hallazgo de calidad posterior:** una revisión humana detectó afirmaciones no demostradas sobre integración con agendas, parámetros específicos del sector y retorno de inversión. El validador original no las detectó. Se endurecieron las instrucciones de Sales Copilot y las validaciones de especialista/SUPREMA; se añadieron tests para afirmaciones de integración y ROI. Estos cambios están en la rama, todavía no desplegados.
+- El siguiente smoke debe usar el prompt actualizado con los límites reales del producto: prototipo; demo de respuestas predefinidas; sin IA, persistencia ni integraciones; alcance piloto solo propuesto y pendiente de implementación/validación.
+
+## Estado de certificación tras el primer recorrido
+- SUPREMA: **parcialmente validada**; un recorrido integrado completado con un especialista.
+- Sales Copilot: **una ejecución real integrada completada**, pero el contenido necesita validación de producto más estricta; no se declara certificado al 100%.
+- Opportunity Hunter, Money & Growth, Social Media Manager, Content Factory, Music & Video Producer y Automation Engineer: **sin prueba real end-to-end en esta tanda**.
+- Batería de contratos/lógica manual previa: 83/83 comprobaciones; tras endurecer el validador se han comprobado manualmente los casos nuevos de integración/ROI. No hay CI nueva verde para el último commit.
+- El deployment de cambios pendientes está bloqueado por el límite diario de despliegues API de Vercel. No activar facturación ni modificar producción para saltarlo.
+- No vender ni cobrar el servicio como recepcionista IA ya desplegada. Sí se puede iniciar prospección y presentar la demo como prototipo, dejando por escrito que el piloto depende de implementación, seguridad, privacidad y coste validados.
