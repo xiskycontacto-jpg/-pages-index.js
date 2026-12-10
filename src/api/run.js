@@ -93,7 +93,7 @@ export function validateSpecialistAnswer(answer, task="") {
   if(/hemos (?:entrevistado|contactado|hablado con)|clientes (?:reales|confirmados) han|se ha comprobado con clientes|datos recopilados en campo/i.test(output)) {
     issues.push("El agente afirma haber realizado validaciones externas sin evidencia de ejecución.");
   }
-  if(/\bnexora\s+(?:ya\s+)?(?:se integra|integra|automatiza|gestiona|confirma|reduce|garantiza|ofrece|incluye|permite)\b|\bnexora\s+(?:está diseñada|trabaja con parámetros específicos)\b|\bintegrarse con (?:la|el|su|sus)\s+(?:agenda|software|sistema|plataforma|CRM)\b|se amortiza(?: rápidamente)?|retorno rápido|recuperar la inversión con|primera oleada de pacientes|lo que solemos ver|con otros colegas del sector|otras clínicas han conseguido/i.test(output)) {
+  if(/\bnexora\s+(?:ya\s+)?(?:se integra|integra|automatiza|gestiona|confirma|reduce|garantiza|ofrece|incluye|permite)\b|\bnexora\s+(?:está diseñada|trabaja con parámetros específicos)\b|\bnexora como solución de (?:gestión|marketing|captación|automatización)\b|\bintegrarse con (?:la|el|su|sus|ella)\s*(?:agenda|software|sistema|plataforma|CRM)?\b|se amortiza(?: rápidamente)?|retorno rápido|recuperar la inversión con|primera oleada de pacientes|lo que solemos ver|con otros colegas del sector|otras clínicas han (?:conseguido|logrado|obtenido)/i.test(output)) {
     issues.push("El agente presenta capacidades, integraciones o resultados comerciales de Nexora como hechos sin prueba aportada.");
   }
   return [...new Set(issues)];
