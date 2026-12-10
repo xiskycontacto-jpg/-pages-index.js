@@ -1,5 +1,5 @@
 import { requireSession, setCorsHeaders, getSessionContext } from "../lib/auth.js";
-import { listTaskRuns } from "../lib/memory.js";
+import { listTaskRuns, hasActiveTenantMembership } from "../lib/memory.js";
 
 export default async function handler(req,res) {
   res.setHeader("Cache-Control","no-store, private");
@@ -14,6 +14,7 @@ export default async function handler(req,res) {
   }
   if(!requireSession(req,res)) return;
   const session=getSessionContext(req), tenantId=session?.tenantId||"agency";
+  if(!session || !(await hasActiveTenantMembership(session.userId,tenantId,session.role))) return res.status(403).json({ok:false,error:"La sesión no tiene una membresía activa para esta empresa."});
   try {
     const runs=await listTaskRuns(req.query?.limit,tenantId);
     return res.status(200).json({ok:true,runs});
