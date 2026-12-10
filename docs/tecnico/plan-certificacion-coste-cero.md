@@ -77,3 +77,5 @@ Registrar por ejecución: commit, entorno, agente, ID de prueba, proveedor/model
 - `NEXORA_CERTIFICATION_FREE_QUOTA_CONFIRMED=true` solo se configura después de que una persona haya comprobado la cuota gratuita disponible en el panel del proveedor.
 - En este modo se configura un solo proveedor, no hay fallback y se hace como máximo un intento HTTP por llamada. Si falta cualquier confirmación, el proceso falla antes de llamar al proveedor.
 - Estos controles se han añadido a la rama de trabajo; todavía no se han configurado ni desplegado en producción.
+
+- `NEXORA_CERTIFICATION_MAX_CALLS` limita el presupuesto total de llamadas por misión: por defecto 1; se admiten valores 1–3. Para un agente individual, usar 1. Para una misión SUPREMA completa, solo después de verificar cuota gratuita, se puede autorizar un máximo de 3 llamadas. El presupuesto efectivo nunca supera el límite interno solicitado por la ruta.
