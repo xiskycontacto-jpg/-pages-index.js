@@ -12,6 +12,9 @@ export default async function handler(req, res) {
     return res.status(405).json({ ok: false, error: "Método no permitido." });
   }
   if (!requireSameOrigin(req, res)) return;
+  if (process.env.NEXORA_PUBLIC_DEMO_ENABLED !== "true") {
+    return res.status(503).json({ ok:false, error:"La demostración pública está desactivada para proteger el saldo de IA." });
+  }
 
   const agent = String(req.body?.agent || "");
   const task = String(req.body?.task || "").trim();
