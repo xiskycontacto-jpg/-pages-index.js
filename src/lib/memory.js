@@ -3,19 +3,48 @@ import { createHash } from "node:crypto";
 
 export function resolveDatabaseUrl(env = process.env) {
   const runtime = env.VERCEL_ENV || "development";
+  const urlKeys = [
+    "POSTGRES_URL", "DATABASE_URL", "POSTGRES_URL_NON_POOLING",
+    "POSTGRES_PRISMA_URL", "DATABASE_URL_UNPOOLED", "POSTGRES_URL_NO_SSL"
+  ];
+  const databaseIdentity = (raw) => {
+    try {
+      const parsed = new URL(raw);
+      if (!["postgres:", "postgresql:"].includes(parsed.protocol) || !parsed.hostname || parsed.pathname === "/") {
+        throw new Error("URL PostgreSQL no válida.");
+      }
+      return parsed.protocol + "//" + parsed.hostname.toLowerCase() + parsed.pathname;
+    } catch {
+      throw new Error("Base de datos bloqueada: la URL PostgreSQL no tiene un formato válido.");
+    }
+  };
   if (runtime !== "production") {
     const isolatedUrl = env.NEXORA_NONPROD_DATABASE_URL;
     if (!isolatedUrl) {
       throw new Error("Base de datos bloqueada: configura NEXORA_NONPROD_DATABASE_URL para Preview/Development. No se permite reutilizar la conexión de producción.");
     }
-    const productionUrls = [env.POSTGRES_URL, env.DATABASE_URL, env.POSTGRES_URL_NON_POOLING].filter(Boolean);
-    if (productionUrls.includes(isolatedUrl)) {
-      throw new Error("Base de datos bloqueada: la conexión no productiva coincide con una URL de producción.");
+    const isolatedIdentity = databaseIdentity(isolatedUrl);
+    const productionUrls = urlKeys.map((key) => env[key]).filter(Boolean);
+    if (productionUrls.some((candidate) => {
+      try { return databaseIdentity(candidate) === isolatedIdentity; }
+      catch { return candidate === isolatedUrl; }
+    })) {
+      throw new Error("Base de datos bloqueada: la conexión no productiva apunta al mismo host y base de datos que una URL de producción.");
+    }
+    const productionHost = env.POSTGRES_HOST || env.PGHOST;
+    const productionDatabase = env.POSTGRES_DATABASE || env.PGDATABASE;
+    if (productionHost && productionDatabase) {
+      const parsed = new URL(isolatedUrl);
+      if (parsed.hostname.toLowerCase() === String(productionHost).toLowerCase() &&
+          parsed.pathname.replace(/^\\//, "") === String(productionDatabase).replace(/^\\//, "")) {
+        throw new Error("Base de datos bloqueada: la conexión no productiva coincide con POSTGRES_HOST/POSTGRES_DATABASE de producción.");
+      }
     }
     return isolatedUrl;
   }
-  const url = env.POSTGRES_URL || env.DATABASE_URL || env.POSTGRES_URL_NON_POOLING;
-  if (!url) throw new Error("Falta POSTGRES_URL o DATABASE_URL");
+  const url = env.POSTGRES_URL || env.DATABASE_URL || env.POSTGRES_URL_NON_POOLING ||
+    env.POSTGRES_PRISMA_URL || env.DATABASE_URL_UNPOOLED || env.POSTGRES_URL_NO_SSL;
+  if (!url) throw new Error("Falta una URL PostgreSQL de producción");
   return url;
 }
 let client;
