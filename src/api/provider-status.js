@@ -28,7 +28,7 @@ export default async function handler(req, res) {
     }
   };
 
-  if (req.method === "POST") {
+  if (req.method === "POST" || req.query?.smoke === "1") {
     const model = "openai/gpt-oss-20b:free";
     if (!process.env.OPENROUTER_API_KEY) return res.status(503).json({ ok: false, error: "OpenRouter key missing" });
     try {
