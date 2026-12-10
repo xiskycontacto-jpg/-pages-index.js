@@ -69,3 +69,11 @@ Registrar por ejecución: commit, entorno, agente, ID de prueba, proveedor/model
 - Enrutamiento determinista: 7/7 pruebas unitarias anteriores; no demuestra ejecución real.
 - TinyFish: saldo reportado negativo; no usar ni recargar.
 - Producción: no modificar durante esta certificación.
+
+## Interruptor de certificación implementado en la rama de trabajo
+- `NEXORA_CERTIFICATION_MODE=true` activa el modo de cierre seguro.
+- `NEXORA_CERTIFICATION_PROVIDER` debe ser exactamente `groq` u `openrouter`.
+- `NEXORA_CERTIFICATION_MODEL` fija el identificador exacto del modelo; para OpenRouter debe terminar en `:free`.
+- `NEXORA_CERTIFICATION_FREE_QUOTA_CONFIRMED=true` solo se configura después de que una persona haya comprobado la cuota gratuita disponible en el panel del proveedor.
+- En este modo se configura un solo proveedor, no hay fallback y se hace como máximo un intento HTTP por llamada. Si falta cualquier confirmación, el proceso falla antes de llamar al proveedor.
+- Estos controles se han añadido a la rama de trabajo; todavía no se han configurado ni desplegado en producción.
