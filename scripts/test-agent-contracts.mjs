@@ -64,7 +64,7 @@ assert.ok(validateSpecialistAnswer("Hemos contactado con diez clínicas.", "Prep
 
 const plan = { agents: ["sales-copilot"] };
 assert.ok(validateSupremaAnswer("Según los estudios, el mercado crece.", "Prepara ventas.", plan).length > 0);
-assert.ok(validateSupremaAnswer("Propuesta basada en estudios y benchmarks.", "Prepara ventas.", plan).length > 0);
+assert.ok(validateSupremaAnswer("Plan basado en estudios y benchmarks.", "Prepara ventas.", plan).length > 0);
 assert.deepEqual(validateSupremaAnswer("La propuesta queda pendiente de validar.", "Prepara ventas.", plan), []);
 
 for (const required of [
