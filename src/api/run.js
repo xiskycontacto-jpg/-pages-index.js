@@ -1,5 +1,5 @@
 import { requireSession, requireSameOrigin, setCorsHeaders, getSessionContext } from "../lib/auth.js";
-import { readMemory, writeMemory, consumeApiLimit } from "../lib/memory.js";
+import { readMemory, writeMemory, consumeApiLimit, hasActiveTenantMembership } from "../lib/memory.js";
 export const config = { maxDuration: 300 };
 export const ROLES = {
   suprema: "Eres SUPREMA, directora general y arquitecta de Nexora IA. Convierte cada misión en un resultado ejecutable, asigna especialistas adecuados, supervisa calidad, evidencia, rentabilidad y riesgos. Separa hechos, hipótesis y pendientes. No afirmes que una acción externa se ha realizado sin prueba.",
@@ -120,6 +120,7 @@ export default async function handler(req,res) {
   if(!requireSameOrigin(req,res)) return;
   if(!requireSession(req,res)) return;
   const session=getSessionContext(req), tenantId=session?.tenantId||"agency";
+  if(!session || !(await hasActiveTenantMembership(session.userId,tenantId,session.role))) return res.status(403).json({ok:false,error:"La sesión no tiene una membresía activa para esta empresa."});
   if(req.body?.confirm_ai_usage!==true) return res.status(428).json({ok:false,error:"Falta confirmar expresamente que esta misión puede consumir saldo del proveedor de IA."});
   let limit; try { limit=await consumeApiLimit(req,"run",6,600); } catch(e) { return res.status(503).json({ok:false,error:"Control de uso temporalmente no disponible; no se ha ejecutado la misión."}); }
   if(!limit.allowed) { res.setHeader("Retry-After",String(limit.retryAfter)); return res.status(429).json({ok:false,error:"Límite temporal de ejecuciones alcanzado. Inténtalo más tarde.",retry_after_seconds:limit.retryAfter}); }
