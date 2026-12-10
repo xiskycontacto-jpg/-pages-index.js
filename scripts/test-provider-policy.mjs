@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { resolveProviders } from "../src/lib/provider-policy.js";
+import { resolveProviders } from "../src/lib/provider-policy.mjs";
 
 const base = {
   GROQ_API_KEY: "groq-secret-placeholder",
