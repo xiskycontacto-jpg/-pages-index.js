@@ -40,6 +40,9 @@ const validateSupremaAnswer = new Function("SPECIALISTS", `return (${extractFunc
 const partitionSpecialistResults = new Function(`return (${extractFunction(orchestrationSource, "partitionSpecialistResults")})`)();
 const hasSufficientMissionBudget = new Function(`return (${extractFunction(orchestrationSource, "hasSufficientMissionBudget")})`)();
 const validTenantId = new Function(`return (${extractFunction(memorySource, "validTenantId")})`)();
+
+const resolveDatabaseUrl = new Function("env", `return (${extractFunction(memorySource, "resolveDatabaseUrl")})`);
+
 const memoryBelongsToTenant = new Function("validTenantId", `return (${extractFunction(memorySource, "memoryBelongsToTenant")})`)(validTenantId);
 const taskBelongsToTenant = new Function("validTenantId", `return (${extractFunction(memorySource, "taskBelongsToTenant")})`)(validTenantId);
 
@@ -98,6 +101,15 @@ assert.equal(hasSufficientMissionBudget({calls:2,maxCalls:3},1,1), false);
 assert.equal(validTenantId("clinic_001"), "clinic_001");
 assert.throws(() => validTenantId("../agency"), /empresa no válido/i);
 assert.throws(() => validTenantId(""), /empresa no válido/i);
+
+const productionEnv = {VERCEL_ENV:"production",POSTGRES_URL:"postgres://production",DATABASE_URL:"postgres://production-alt"};
+const previewEnv = {VERCEL_ENV:"preview",POSTGRES_URL:"postgres://production",DATABASE_URL:"postgres://production-alt"};
+assert.equal(resolveDatabaseUrl(productionEnv), "postgres://production");
+assert.throws(() => resolveDatabaseUrl(previewEnv), /NEXORA_NONPROD_DATABASE_URL/);
+assert.equal(resolveDatabaseUrl({...previewEnv,NEXORA_NONPROD_DATABASE_URL:"postgres://preview"}), "postgres://preview");
+assert.throws(() => resolveDatabaseUrl({...previewEnv,NEXORA_NONPROD_DATABASE_URL:"postgres://production"}), /coincide con una URL de producción/);
+assert.throws(() => resolveDatabaseUrl({VERCEL_ENV:"development",POSTGRES_URL:"postgres://production"}), /NEXORA_NONPROD_DATABASE_URL/);
+
 const tenantMemoryRows = [
   {tenant_id:"clinic_a",agent:"sales-copilot",content:"private A"},
   {tenant_id:"clinic_b",agent:"sales-copilot",content:"private B"},
