@@ -20,3 +20,5 @@ jobs:
           node-version: 20
       - name: Test fail-closed provider policy
         run: node scripts/test-provider-policy.mjs
+      - name: Test simulated agent and orchestration contracts
+        run: node scripts/test-agent-contracts.mjs
