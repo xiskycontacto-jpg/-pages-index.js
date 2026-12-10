@@ -31,7 +31,10 @@ function bearerValue(req) {
 }
 export function setCorsHeaders(req, res, methods = "GET, POST, OPTIONS") {
   const origin = String(req.headers?.origin || "");
-  if (!ALLOWED_ORIGINS.has(origin)) return false;
+  const previewOrigin = process.env.VERCEL_ENV === "preview" && process.env.VERCEL_URL
+    ? "https://" + String(process.env.VERCEL_URL).replace(/^https?:\\/\\//, "")
+    : "";
+  if (!ALLOWED_ORIGINS.has(origin) && (!previewOrigin || origin !== previewOrigin)) return false;
   res.setHeader("Access-Control-Allow-Origin", origin);
   res.setHeader("Vary", "Origin");
   res.setHeader("Access-Control-Allow-Methods", methods);
