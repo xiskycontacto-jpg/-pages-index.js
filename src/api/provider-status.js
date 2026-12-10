@@ -2,7 +2,7 @@
 // Never returns credentials and never calls a text-generation endpoint.
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store, private");
-  if (req.method !== "GET") return res.status(405).json({ ok: false, error: "Method not allowed" });
+  if (!["GET", "POST"].includes(req.method)) return res.status(405).json({ ok: false, error: "Method not allowed" });
   if (process.env.VERCEL_ENV !== "preview" ||
       process.env.VERCEL_GIT_COMMIT_REF !== "nexora/recepcionista-clinicas-piloto-2026-12") {
     return res.status(404).json({ ok: false });
@@ -27,6 +27,47 @@ export default async function handler(req, res) {
       return { configured: true, reachable: false, http_status: null, model_count: 0, error: "network_error" };
     }
   };
+
+  if (req.method === "POST") {
+    const model = "openai/gpt-oss-20b:free";
+    if (!process.env.OPENROUTER_API_KEY) return res.status(503).json({ ok: false, error: "OpenRouter key missing" });
+    try {
+      const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + process.env.OPENROUTER_API_KEY,
+          "Content-Type": "application/json",
+          "HTTP-Referer": "https://nexora-ia-web.vercel.app",
+          "X-Title": "Nexora Free Provider Verification"
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: "user", content: "Responde únicamente: NEXORA_FREE_OK" }],
+          max_tokens: 24,
+          temperature: 0,
+          stream: false,
+          usage: { include: true }
+        }),
+        signal: AbortSignal.timeout(20000)
+      });
+      const payload = await response.json().catch(() => ({}));
+      return res.status(200).json({
+        ok: response.ok,
+        provider_http_status: response.status,
+        model_requested: model,
+        model_returned: payload.model || null,
+        provider: payload.provider || null,
+        response_text: payload.choices?.[0]?.message?.content || null,
+        cost_usd: payload.usage?.cost ?? null,
+        prompt_tokens: payload.usage?.prompt_tokens ?? null,
+        completion_tokens: payload.usage?.completion_tokens ?? null,
+        error: payload.error?.message || null,
+        inference_requests_made: 1
+      });
+    } catch (error) {
+      return res.status(200).json({ ok: false, error: "provider_request_failed", inference_requests_made: 1 });
+    }
+  }
 
   const [groq, openrouter, openrouterKey] = await Promise.all([
     checkCatalog("groq", "https://api.groq.com/openai/v1/models", process.env.GROQ_API_KEY),
