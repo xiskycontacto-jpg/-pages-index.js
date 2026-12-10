@@ -1,10 +1,26 @@
 import { neon } from "@neondatabase/serverless";
 import { createHash } from "node:crypto";
 
+export function resolveDatabaseUrl(env = process.env) {
+  const runtime = env.VERCEL_ENV || "development";
+  if (runtime !== "production") {
+    const isolatedUrl = env.NEXORA_NONPROD_DATABASE_URL;
+    if (!isolatedUrl) {
+      throw new Error("Base de datos bloqueada: configura NEXORA_NONPROD_DATABASE_URL para Preview/Development. No se permite reutilizar la conexión de producción.");
+    }
+    const productionUrls = [env.POSTGRES_URL, env.DATABASE_URL, env.POSTGRES_URL_NON_POOLING].filter(Boolean);
+    if (productionUrls.includes(isolatedUrl)) {
+      throw new Error("Base de datos bloqueada: la conexión no productiva coincide con una URL de producción.");
+    }
+    return isolatedUrl;
+  }
+  const url = env.POSTGRES_URL || env.DATABASE_URL || env.POSTGRES_URL_NON_POOLING;
+  if (!url) throw new Error("Falta POSTGRES_URL o DATABASE_URL");
+  return url;
+}
 let client;
 function sql() {
-  const url = process.env.POSTGRES_URL || process.env.DATABASE_URL || process.env.POSTGRES_URL_NON_POOLING;
-  if (!url) throw new Error("Falta POSTGRES_URL o DATABASE_URL");
+  const url = resolveDatabaseUrl();
   return client || (client = neon(url));
 }
 export function validTenantId(value) {
