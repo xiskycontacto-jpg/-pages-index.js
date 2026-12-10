@@ -7,10 +7,16 @@ function sql() {
   if (!url) throw new Error("Falta POSTGRES_URL o DATABASE_URL");
   return client || (client = neon(url));
 }
-function validTenantId(value) {
+export function validTenantId(value) {
   const id=String(value||"").trim();
   if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,63}$/.test(id)) throw new Error("Contexto de empresa no válido.");
   return id;
+}
+export function memoryBelongsToTenant(row, tenantId) {
+  return !!row && String(row.tenant_id||"")===validTenantId(tenantId);
+}
+export function taskBelongsToTenant(row, tenantId) {
+  return !!row && String(row.tenant_id||"")===validTenantId(tenantId);
 }
 export async function ensureMemory() {
   const db = sql();
@@ -87,7 +93,7 @@ export async function readMemory(agent, limit = 8, tenantId = "agency") {
   const rows = await db`SELECT agent,kind,content,metadata,created_at FROM nexora_memory
     WHERE tenant_id=${tenant} AND agent=${agent}
     ORDER BY created_at DESC LIMIT ${Math.max(1,Math.min(50,Number(limit)||8))}`;
-  return rows.reverse();
+  return rows.filter(row=>memoryBelongsToTenant(row,tenant)).reverse();
 }
 export async function writeMemory(agent, kind, content, metadata = {}, tenantId = "agency") {
   const db = await ensureMemory(), tenant=validTenantId(tenantId);
@@ -134,13 +140,14 @@ export async function recordTaskStep(taskRunId, stepKey, status, details = {}, t
 }
 export async function listTaskRuns(limit = 20, tenantId = "agency") {
   const db = await ensureMemory(), tenant=validTenantId(tenantId);
-  return await db`SELECT r.id,r.task,r.status,r.agents,r.answer,r.error,r.provider,r.model,r.created_at,r.updated_at,
+  const rows=await db`SELECT r.id,r.tenant_id,r.task,r.status,r.agents,r.answer,r.error,r.provider,r.model,r.created_at,r.updated_at,
     COALESCE((SELECT json_agg(json_build_object(
       'step_key',s.step_key,'status',s.status,'details',s.details,
       'started_at',s.started_at,'completed_at',s.completed_at,'updated_at',s.updated_at
     ) ORDER BY s.id) FROM nexora_task_steps s WHERE s.task_run_id=r.id AND s.tenant_id=r.tenant_id),'[]'::json) AS steps
     FROM nexora_task_runs r WHERE r.tenant_id=${tenant}
     ORDER BY r.created_at DESC LIMIT ${Math.max(1,Math.min(50,Number(limit)||20))}`;
+  return rows.filter(row=>taskBelongsToTenant(row,tenant));
 }
 
 export async function hasActiveTenantMembership(userId, tenantId, role) {
