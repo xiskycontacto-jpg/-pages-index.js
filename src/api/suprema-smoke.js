@@ -23,7 +23,7 @@ export default async function handler(req, res) {
         "content-type": "application/json"
       },
       body: {
-        task: "Prepara un argumentario de ventas con tres objeciones de venta y respuestas para presentar Nexora a una clínica dental. No inventes clientes, métricas ni precios observados; marca toda hipótesis.",
+        task: "Prepara un argumentario de ventas con tres objeciones de venta y respuestas para presentar Nexora a una clínica dental. No inventes testimonios ni métricas; marca toda hipótesis.",
         confirm_ai_usage: true,
         mission_mode: "focused"
       }
