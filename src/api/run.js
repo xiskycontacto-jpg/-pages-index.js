@@ -93,7 +93,10 @@ export function validateSpecialistAnswer(answer, task="") {
   if(/hemos (?:entrevistado|contactado|hablado con)|clientes (?:reales|confirmados) han|se ha comprobado con clientes|datos recopilados en campo/i.test(output)) {
     issues.push("El agente afirma haber realizado validaciones externas sin evidencia de ejecución.");
   }
-  if(/\\bnexora\\s+(?:ya\\s+)?(?:se integra|integra|automatiza|gestiona|confirma|reduce|garantiza|ofrece|incluye|permite)\\b|\\bnexora\\s+(?:está diseñada|trabaja con parámetros específicos)\\b|se amortiza rápidamente|retorno rápido|recuperar la inversión con|primera oleada de pacientes|lo que solemos ver|con otros colegas del sector|otras clínicas han conseguido/i.test(output)) {\n    issues.push("El agente presenta capacidades, integraciones o resultados comerciales de Nexora como hechos sin prueba aportada.");\n  }\n  return [...new Set(issues)];
+  if(/\bnexora\s+(?:ya\s+)?(?:se integra|integra|automatiza|gestiona|confirma|reduce|garantiza|ofrece|incluye|permite)\b|\bnexora\s+(?:está diseñada|trabaja con parámetros específicos)\b|se amortiza rápidamente|retorno rápido|recuperar la inversión con|primera oleada de pacientes|lo que solemos ver|con otros colegas del sector|otras clínicas han conseguido/i.test(output)) {
+    issues.push("El agente presenta capacidades, integraciones o resultados comerciales de Nexora como hechos sin prueba aportada.");
+  }
+  return [...new Set(issues)];
 }
 export async function executeAgent(agent, task, budget=null, tenantId="agency") {
   const role=ROLES[agent];
