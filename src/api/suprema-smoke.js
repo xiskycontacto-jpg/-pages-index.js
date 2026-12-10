@@ -23,7 +23,7 @@ export default async function handler(req, res) {
         "content-type": "application/json"
       },
       body: {
-        task: "Prepara un argumentario de ventas con tres objeciones de venta y respuestas para presentar Nexora a una clínica dental. No inventes testimonios ni métricas; marca toda hipótesis.",
+        task: "Prepara un argumentario de ventas con tres objeciones de venta y respuestas para presentar Nexora a una clínica dental. HECHOS DE PRODUCTO: Nexora está en fase de prototipo; la demo actual usa respuestas predefinidas, no IA, no guarda datos y no se integra con agendas ni software clínico. ALCANCE PROPUESTO, TODAVÍA NO IMPLEMENTADO NI CERTIFICADO: FAQ administrativa basada en información aprobada por la clínica y recogida de una solicitud de devolución de llamada para revisión humana. EXCLUSIONES: sin consejo clínico, sin datos de salud, sin acceso o escritura en agenda, sin confirmación de citas, sin WhatsApp/correo automatizado y sin prometer disponibilidad 24/7. No presentes alcance propuesto como función existente. No inventes clientes, integraciones, resultados, testimonios ni métricas; marca hipótesis y pendientes.",
         confirm_ai_usage: true,
         mission_mode: "focused"
       }
