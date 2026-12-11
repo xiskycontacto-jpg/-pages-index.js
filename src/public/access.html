@@ -23,7 +23,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#07111e;border:1px so
 <div class="note">La sesión es privada, se mantiene en una cookie HttpOnly y caduca automáticamente a las 8 horas.</div></section>
 <section class="panel hidden" id="missionPanel"><div class="row" style="justify-content:space-between"><h2>Nueva misión</h2><button class="secondary" id="logoutBtn">Cerrar sesión</button></div>
 <label for="target">Destino</label><select id="target"><option value="suprema">SUPREMA · coordinar especialistas</option><option value="opportunity-hunter">Opportunity Hunter</option><option value="money-growth">Money & Growth</option><option value="sales-copilot">Sales Copilot</option><option value="social-media">Social Media Manager</option><option value="content-factory">Content Factory</option><option value="music-video">Music & Video Producer</option><option value="automation-engineer">Automation Engineer</option></select>
-<label for="task">Describe la misión</label><textarea id="task" maxlength="10000" placeholder="Escribe el objetivo, el resultado esperado y cualquier restricción..."></textarea><div class="row"><button class="secondary" id="micBtn" type="button">Hablar para dictar</button><button class="secondary" id="stopVoiceBtn" type="button">Detener voz</button><button class="secondary" id="readResultBtn" type="button">Escuchar respuesta</button></div><div class="status" id="voiceStatus" role="status">Puedes dictar la misión; revisa el texto antes de ejecutarla. La respuesta de SUPREMA se podrá escuchar al terminar.</div>
+<label for="task">Describe la misión</label><textarea id="task" maxlength="10000" placeholder="Escribe el objetivo, el resultado esperado y cualquier restricción..."></textarea><div class="row"><button class="secondary" id="micBtn" type="button">Hablar con SUPREMA</button><button class="secondary" id="stopVoiceBtn" type="button">Detener voz</button><button class="secondary" id="readResultBtn" type="button">Escuchar respuesta</button></div><div class="status" id="voiceStatus" role="status">Conversación directa con SUPREMA por el canal gratuito. No ejecuta misiones ni consume saldo de pago.</div>
 <label id="confirmSpendLabel" style="display:flex;gap:10px;align-items:flex-start"><input id="confirmSpend" type="checkbox" style="width:auto;margin-top:4px"><span>Autorizo esta ejecución y acepto que puede consumir saldo o créditos del proveedor de IA.</span></label><div id="noSpendNotice" class="note hidden">Esta ficha se guarda directamente en el catálogo de Nexora. Esta operación no llama a la IA ni consume créditos.</div><div class="row"><button id="runBtn">Ejecutar misión</button></div><div class="status" id="runStatus" role="status"></div>
 <h2 style="margin-top:24px">Resultado</h2><pre id="result">Todavía no se ha ejecutado ninguna misión.</pre>
 <div class="note">Las misiones de agentes pueden consumir saldo del proveedor de IA. Las altas de servicios estructuradas se guardan directamente en el catálogo sin consumir créditos. Las publicaciones y acciones externas requieren autorización expresa.</div></section>
@@ -32,6 +32,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#07111e;border:1px so
 const $=id=>document.getElementById(id);
 let lastSpokenAnswer="";
 let recognition=null;
+const supremaVoiceHistory=[];
 let availableVoices=[];
 function refreshMissionVoices(){
  if(!("speechSynthesis" in window))return;
@@ -65,15 +66,8 @@ function setupMissionVoice(){
   recognition.onstart=()=>{$("micBtn").disabled=true;$("voiceStatus").textContent="Escuchando… Habla ahora.";};
   recognition.onresult=event=>{
    const transcript=event.results?.[0]?.[0]?.transcript||"";
-   if(transcript){$("task").value=($("task").value.trim()?$("task").value.trim()+" ":"")+transcript;updateSpendNotice();}
-   if(transcript){
-    if($("confirmSpend").checked){
-     $("voiceStatus").textContent="Te he entendido. Enviando tu mensaje a SUPREMA con la autorización que has marcado…";
-     executeMission();
-    }else{
-     $("voiceStatus").textContent="Te he entendido. Para recibir una respuesta de SUPREMA debes autorizar el posible consumo de IA y pulsar «Ejecutar misión». No se ha enviado nada todavía.";
-    }
-   }else $("voiceStatus").textContent="No se ha reconocido ninguna frase.";
+   if(transcript){sendSupremaVoiceMessage(transcript);}
+   else $("voiceStatus").textContent="No se ha reconocido ninguna frase.";
   };
   recognition.onerror=event=>{$("voiceStatus").textContent=event.error==="not-allowed"?"Permite el acceso al micrófono en los ajustes del navegador.":"Error de reconocimiento: "+event.error;};
   recognition.onend=()=>{$("micBtn").disabled=false;};
@@ -100,6 +94,31 @@ $("target").addEventListener("change",updateSpendNotice);
 async function check(){try{const s=await request("/api/session",{method:"GET"});showAuth(s.authenticated)}catch(e){$("loginStatus").textContent=e.message;$("loginStatus").className="status error"}}
 $("loginBtn").onclick=async()=>{const btn=$("loginBtn");btn.disabled=true;$("loginStatus").textContent="Verificando acceso...";try{await request("/api/session",{method:"POST",body:JSON.stringify({password:$("password").value})});$("password").value="";$("loginStatus").textContent="";showAuth(true)}catch(e){$("loginStatus").textContent=e.message;$("loginStatus").className="status error"}finally{btn.disabled=false}};
 $("logoutBtn").onclick=async()=>{try{await request("/api/session",{method:"DELETE"})}finally{showAuth(false)}};
+async function sendSupremaVoiceMessage(text){
+ const message=String(text||"").trim();if(!message)return;
+ const btn=$("micBtn");btn.disabled=true;
+ $("voiceStatus").textContent="He entendido tu mensaje. SUPREMA está preparando la respuesta…";
+ $("result").textContent="Esperando respuesta de SUPREMA…";
+ supremaVoiceHistory.push({role:"user",content:message});
+ try{
+  const data=await request("/api/suprema-chat",{method:"POST",body:JSON.stringify({messages:supremaVoiceHistory.slice(-8),language:"es-ES"})});
+  const answer=String(data.answer||"");
+  if(!answer)throw new Error("SUPREMA no ha devuelto una respuesta.");
+  supremaVoiceHistory.push({role:"assistant",content:answer});
+  while(supremaVoiceHistory.length>8)supremaVoiceHistory.shift();
+  lastSpokenAnswer=answer;$("result").textContent=answer;
+  $("runStatus").textContent="Respuesta conversacional recibida por el canal gratuito.";
+  $("voiceStatus").textContent="SUPREMA ha respondido. Puedes volver a hablar.";
+  speakMissionAnswer(answer);
+ }catch(e){
+  supremaVoiceHistory.pop();
+  lastSpokenAnswer="No he podido obtener respuesta de SUPREMA. "+e.message;
+  $("result").textContent=lastSpokenAnswer;
+  $("runStatus").textContent=e.message;$("runStatus").className="status error";
+  $("voiceStatus").textContent=lastSpokenAnswer;
+  speakMissionAnswer(lastSpokenAnswer);
+ }finally{btn.disabled=false;}
+}
 async function executeMission(){
  const task=$("task").value.trim(),target=$("target").value,noSpend=target==="suprema"&&isCatalogTask(task);
  if(!noSpend&&!$("confirmSpend").checked){$("runStatus").textContent="Para enviar el mensaje y recibir respuesta, autoriza primero el posible consumo de IA.";$("runStatus").className="status error";return;}
