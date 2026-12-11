@@ -66,7 +66,14 @@ function setupMissionVoice(){
   recognition.onresult=event=>{
    const transcript=event.results?.[0]?.[0]?.transcript||"";
    if(transcript){$("task").value=($("task").value.trim()?$("task").value.trim()+" ":"")+transcript;updateSpendNotice();}
-   $("voiceStatus").textContent=transcript?"Dictado incorporado. Revísalo antes de ejecutar.":"No se ha reconocido ninguna frase.";
+   if(transcript){
+    if($("confirmSpend").checked){
+     $("voiceStatus").textContent="Te he entendido. Enviando tu mensaje a SUPREMA con la autorización que has marcado…";
+     executeMission();
+    }else{
+     $("voiceStatus").textContent="Te he entendido. Para recibir una respuesta de SUPREMA debes autorizar el posible consumo de IA y pulsar «Ejecutar misión». No se ha enviado nada todavía.";
+    }
+   }else $("voiceStatus").textContent="No se ha reconocido ninguna frase.";
   };
   recognition.onerror=event=>{$("voiceStatus").textContent=event.error==="not-allowed"?"Permite el acceso al micrófono en los ajustes del navegador.":"Error de reconocimiento: "+event.error;};
   recognition.onend=()=>{$("micBtn").disabled=false;};
@@ -93,6 +100,27 @@ $("target").addEventListener("change",updateSpendNotice);
 async function check(){try{const s=await request("/api/session",{method:"GET"});showAuth(s.authenticated)}catch(e){$("loginStatus").textContent=e.message;$("loginStatus").className="status error"}}
 $("loginBtn").onclick=async()=>{const btn=$("loginBtn");btn.disabled=true;$("loginStatus").textContent="Verificando acceso...";try{await request("/api/session",{method:"POST",body:JSON.stringify({password:$("password").value})});$("password").value="";$("loginStatus").textContent="";showAuth(true)}catch(e){$("loginStatus").textContent=e.message;$("loginStatus").className="status error"}finally{btn.disabled=false}};
 $("logoutBtn").onclick=async()=>{try{await request("/api/session",{method:"DELETE"})}finally{showAuth(false)}};
-$("runBtn").onclick=async()=>{const task=$("task").value.trim();const target=$("target").value;const noSpend=target==="suprema"&&isCatalogTask(task);if(!noSpend&&!$("confirmSpend").checked){$("runStatus").textContent="Confirma expresamente el posible consumo de saldo antes de ejecutar.";$("runStatus").className="status error";return}if(!task){$("runStatus").textContent="Escribe una misión antes de ejecutar.";$("runStatus").className="status error";return}const btn=$("runBtn");btn.disabled=true;$("runStatus").textContent="Ejecutando...";$("result").textContent="Esperando respuesta...";try{const data=await request(target==="suprema"?"/api/orchestrate":"/api/run",{method:"POST",body:JSON.stringify(target==="suprema"?{task,confirm_ai_usage:true}:{task,agent:target,confirm_ai_usage:true})});lastSpokenAnswer=String(data.answer||data.error||"La misión ha terminado. Consulta el resultado en pantalla.");$("result").textContent=JSON.stringify(data,null,2);speakMissionAnswer(lastSpokenAnswer);$("runStatus").textContent="Ejecución finalizada: "+(data.status||"respuesta recibida");$("confirmSpend").checked=false}catch(e){$("runStatus").textContent=e.message;$("runStatus").className="status error";$("result").textContent="La misión no se ha completado."}finally{btn.disabled=false}};
+async function executeMission(){
+ const task=$("task").value.trim(),target=$("target").value,noSpend=target==="suprema"&&isCatalogTask(task);
+ if(!noSpend&&!$("confirmSpend").checked){$("runStatus").textContent="Para enviar el mensaje y recibir respuesta, autoriza primero el posible consumo de IA.";$("runStatus").className="status error";return;}
+ if(!task){$("runStatus").textContent="No he recibido ninguna frase.";$("runStatus").className="status error";return;}
+ const btn=$("runBtn");btn.disabled=true;$("micBtn").disabled=true;$("runStatus").textContent="SUPREMA está procesando tu mensaje…";$("voiceStatus").textContent="Mensaje enviado. Esperando la respuesta de SUPREMA…";$("result").textContent="Esperando respuesta…";
+ try{
+  const data=await request(target==="suprema"?"/api/orchestrate":"/api/run",{method:"POST",body:JSON.stringify(target==="suprema"?{task,confirm_ai_usage:true}:{task,agent:target,confirm_ai_usage:true})});
+  lastSpokenAnswer=String(data.answer||"La misión ha terminado. Consulta el resultado en pantalla.");
+  $("result").textContent=lastSpokenAnswer;
+  $("runStatus").textContent="Respuesta recibida: "+(data.status||"completada");
+  $("voiceStatus").textContent="SUPREMA ha respondido. Reproduce la respuesta o vuelve a hablar.";
+  speakMissionAnswer(lastSpokenAnswer);
+  $("confirmSpend").checked=false;
+ }catch(e){
+  lastSpokenAnswer="No he podido completar la misión. "+e.message;
+  $("result").textContent=lastSpokenAnswer;
+  $("runStatus").textContent=e.message;$("runStatus").className="status error";
+  $("voiceStatus").textContent="SUPREMA no ha podido responder. "+e.message;
+  speakMissionAnswer(lastSpokenAnswer);
+ }finally{btn.disabled=false;$("micBtn").disabled=false;}
+}
+$("runBtn").onclick=executeMission;
 setupMissionVoice();updateSpendNotice();check();
 </script></body></html>
