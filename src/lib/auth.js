@@ -5,7 +5,8 @@ const SESSION_SECONDS = 8 * 60 * 60;
 const APP_ORIGIN = "https://agencia-ia-agent-0.vercel.app";
 const COMMERCIAL_ORIGIN = "https://nexora-ia-web.vercel.app";
 const VERCEL_PROJECT_ALIAS = "https://nexora-ia-web-francesc-s-projects.vercel.app";
-const ALLOWED_ORIGINS = new Set([APP_ORIGIN, COMMERCIAL_ORIGIN, VERCEL_PROJECT_ALIAS]);
+const VOICE_PREVIEW_ORIGIN = "https://agencia-ia-agent-0-6xgcjhqkn-francesc-s-projects.vercel.app";
+const ALLOWED_ORIGINS = new Set([APP_ORIGIN, COMMERCIAL_ORIGIN, VERCEL_PROJECT_ALIAS, VOICE_PREVIEW_ORIGIN]);
 
 function secret() {
   const value = process.env.NEXORA_SESSION_SECRET || "";
