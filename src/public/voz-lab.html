@@ -26,10 +26,10 @@ a{color:var(--cyan)}
 <section class="panel">
 <label for="language">Idioma y voz neuronal</label>
 <select id="language">
-<option value="es_ES-davefx-medium">Castellano · España (Davefx)</option>
-<option value="ca_ES-upc_ona-medium">Català (UPC Ona)</option>
-<option value="en_US-lessac-medium">English · US (Lessac)</option>
-<option value="fr_FR-siwis-medium">Français (Siwis)</option>
+<option value="es_ES-mls_9972-low">Castellano · España (voz femenina · calidad baja)</option>
+<option value="ca_ES-upc_ona-medium">Català (voz femenina · calidad media)</option>
+<option value="en_US-lessac-medium">English · US (voz femenina · Lessac)</option>
+<option value="fr_FR-siwis-medium">Français (voz femenina · Siwis)</option>
 </select>
 <label for="sample">Texto para escuchar</label>
 <textarea id="sample">Hola, soy Nexora. Estoy aquí para ayudarte a mejorar la atención de tu negocio y ahorrar tiempo en las tareas repetitivas.</textarea>
@@ -42,7 +42,7 @@ a{color:var(--cyan)}
 </main>
 <script type="module">
 const $=id=>document.getElementById(id);
-let piper=null,objectUrl=null,busy=false;
+let piper=null,objectUrl=null,busy=false,audioContext=null,gainNode=null;\nconst samples={es_ES:"Hola, soy Nexora. Estoy aquí para ayudarte a mejorar la atención de tu negocio y ahorrar tiempo en las tareas repetitivas.",ca_ES:"Hola, soc Nexora. Soc aquí per ajudar-te a millorar l’atenció del teu negoci i estalviar temps en les tasques repetitives.",en_US:"Hello, I am Nexora. I am here to help you improve customer service and save time on repetitive tasks.",fr_FR:"Bonjour, je suis Nexora. Je suis là pour vous aider à améliorer l’accueil de votre entreprise et à gagner du temps.",};\n$("language").addEventListener("change",()=>{const lang=$("language").value.slice(0,5);$("sample").value=samples[lang]||samples.es_ES;});
 $("speak").addEventListener("click",async()=>{
  if(busy)return;
  const text=$("sample").value.trim();
