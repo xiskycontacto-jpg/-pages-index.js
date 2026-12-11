@@ -50,7 +50,7 @@ $("speak").addEventListener("click",async()=>{
  busy=true;$("speak").disabled=true;$("status").textContent="Preparando motor neuronal…";
  try{
   if(!piper){
-   const module=await import("https://esm.sh/@mintplex-labs/piper-tts-web@1.0.5?bundle&target=es2022");
+   const module=await import("https://cdn.jsdelivr.net/npm/@realtimex/piper-tts-web@1.1.1/+esm");
    piper=module;
   }
   const voiceId=$("language").value;
@@ -70,7 +70,7 @@ $("speak").addEventListener("click",async()=>{
   $("status").textContent="Voz neuronal generada. Escucha el resultado y comprueba la pronunciación.";
  }catch(error){
   console.error(error);
-  $("status").textContent="No se pudo iniciar la voz neuronal en este navegador. La demo habitual sigue intacta. Detalle: "+(error?.message||"error de carga");
+  $("status").textContent="No se pudo cargar o iniciar el motor neuronal. La conversación habitual sigue intacta. Detalle técnico: "+(error?.message||"error de carga");
  }finally{busy=false;$("speak").disabled=false;}
 });
 </script>
