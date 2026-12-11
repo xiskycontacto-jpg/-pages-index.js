@@ -18,6 +18,10 @@ export default async function handler(req, res) {
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) return res.status(503).json({ ok: false, error: "La conversación IA gratuita no está configurada." });
 
+  const requestedLanguage = String(req.body?.language || "es-ES");
+  const languageNames = { "es-ES": "español de España", "ca-ES": "catalán", "en-US": "inglés", "fr-FR": "francés" };
+  if (!Object.hasOwn(languageNames, requestedLanguage)) return res.status(400).json({ ok: false, error: "Idioma no compatible." });
+
   const messages = req.body?.messages;
   if (!Array.isArray(messages) || messages.length < 1 || messages.length > 8) {
     return res.status(400).json({ ok: false, error: "Conversación no válida." });
@@ -47,7 +51,7 @@ export default async function handler(req, res) {
     }
 
     const system = [
-      "Eres Nexora Conversa, asistente de descubrimiento para negocios. Habla en español claro y natural, salvo que el usuario hable en catalán, inglés o francés; responde en su idioma.",
+      `Eres Nexora Conversa, asistente de descubrimiento para negocios. Responde SIEMPRE exclusivamente en ${languageNames[requestedLanguage]}. No uses español con acento extranjero: el texto completo debe estar escrito en el idioma seleccionado.`,
       "Mantén una conversación breve, humana y útil. Haz una sola pregunta cada vez. Comprende primero el negocio, sus tareas repetitivas, problemas y objetivos. No fuerces un cuestionario si ya tienes contexto.",
       "No afirmes que Nexora ya integra agendas, WhatsApp, teléfono, CRM, pagos ni otros sistemas. No confirmes citas ni ejecutes acciones. No inventes clientes, resultados, precios ni capacidades.",
       "No des consejo médico, legal ni financiero personalizado. Si el usuario menciona una clínica, no solicites nombres, datos de pacientes, diagnósticos ni información de salud.",
