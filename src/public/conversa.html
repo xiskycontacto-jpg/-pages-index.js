@@ -60,7 +60,14 @@ function refreshVoices(){
  });
  if(matches.some(v=>v.voiceURI===previous))select.value=previous;
  else{
-  const preferred=matches.find(v=>/google|microsoft.*(natural|online)|neural/i.test(v.name))||matches.find(v=>!v.localService)||matches[0];
+  // Preferir voces remotas explícitamente naturales/neuronales antes que voces locales básicas.
+  const preferred=
+   matches.find(v=>/natural|neural|wavenet|studio/i.test(v.name)&&!v.localService)||
+   matches.find(v=>/natural|neural|wavenet|studio/i.test(v.name))||
+   matches.find(v=>!v.localService&&/microsoft|google|online/i.test(v.name))||
+   matches.find(v=>!v.localService)||
+   matches.find(v=>/microsoft|google/i.test(v.name))||
+   matches[0];
   if(preferred)select.value=preferred.voiceURI;
  }
 }
