@@ -65,8 +65,11 @@ $("speak").addEventListener("click",async()=>{
   });
   if(objectUrl)URL.revokeObjectURL(objectUrl);
   objectUrl=URL.createObjectURL(wav);
-  $("audio").src=objectUrl;
-  await $("audio").play();
+  const player=$("audio");player.src=objectUrl;player.volume=1;
+  // Amplificación moderada del audio generado sin alterar el volumen general del móvil.
+  if(!audioContext){audioContext=new (window.AudioContext||window.webkitAudioContext)();gainNode=audioContext.createGain();gainNode.gain.value=2.2;const source=audioContext.createMediaElementSource(player);source.connect(gainNode);gainNode.connect(audioContext.destination);}
+  if(audioContext.state==="suspended")await audioContext.resume();
+  await player.play();
   $("status").textContent="Voz neuronal generada. Escucha el resultado y comprueba la pronunciación.";
  }catch(error){
   console.error(error);
