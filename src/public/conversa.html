@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Nexora Conversa · Descubre qué necesita tu negocio</title>
+<style>
+:root{color-scheme:dark;--bg:#08111f;--panel:#101d30;--line:#263a54;--cyan:#62dce8;--muted:#a9b8cb;--white:#f5f8fc;--green:#73d7ae}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% 0%,#173b50 0,transparent 45%),var(--bg);color:var(--white);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+main{width:min(900px,94vw);margin:38px auto 60px}.brand{color:var(--cyan);font-size:12px;font-weight:850;letter-spacing:.2em}.intro h1{font-size:clamp(30px,5vw,46px);line-height:1.08;margin:14px 0}.intro p,.muted{color:var(--muted)}.layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:18px;margin-top:24px}.panel{background:linear-gradient(145deg,#13243a,#0d192a);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 16px 50px #0004}
+.chat{min-height:360px;max-height:520px;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:4px 2px 18px}.bubble{max-width:90%;padding:12px 15px;border-radius:15px;white-space:pre-wrap}.assistant{background:#1b304a;align-self:flex-start;border:1px solid #2a4564}.visitor{background:#176a79;align-self:flex-end}.controls{border-top:1px solid var(--line);padding-top:14px}.controls textarea{width:100%;min-height:90px;resize:vertical;background:#081321;border:1px solid #30445e;border-radius:12px;color:var(--white);padding:13px;font:inherit}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}button,select{font:inherit;border-radius:10px;padding:10px 13px}button{border:0;background:var(--cyan);color:#06131d;font-weight:800;cursor:pointer}button.secondary{background:#263950;color:var(--white);border:1px solid #3a526f}button:disabled{opacity:.5;cursor:wait}select{background:#081321;border:1px solid #30445e;color:var(--white)}.status{font-size:12px;color:var(--muted);min-height:18px;margin-top:8px}.side h2{font-size:16px;margin:0 0 10px}.side p,.side li{font-size:13px;color:var(--muted)}.side ul{padding-left:18px}.summary{display:none;margin-top:18px;background:#0a1927;border:1px solid #35516c;border-radius:14px;padding:16px}.summary pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.55 system-ui;color:#e4edf7}.tag{display:inline-block;color:var(--green);font-size:11px;font-weight:800;letter-spacing:.08em}.warning{font-size:12px;color:#d9c99c;border-top:1px solid var(--line);padding-top:14px;margin-top:16px}
+@media(max-width:720px){.layout{grid-template-columns:1fr}.side{order:2}.chat{min-height:300px;max-height:55vh}}
+</style>
+</head>
+<body><main>
+<div class="brand">NEXORA IA / CONVERSA</div>
+<section class="intro"><span class="tag">CONVERSACIÓN IA · DEMO GRATUITA</span><h1>Primero te escuchamos. Después diseñamos la solución.</h1><p>Habla o escribe con Nexora. La IA te responderá en texto y leerá sus respuestas automáticamente si tu navegador lo permite. Esta demo orienta y descubre necesidades; no ejecuta acciones.</p></section>
+<div class="layout">
+<section class="panel">
+<div class="chat" id="chat" aria-live="polite"><div class="bubble assistant">Hola. Soy Nexora. Para empezar, cuéntame qué tipo de negocio tienes y qué te gustaría mejorar. Puedes escribir o utilizar el micrófono.</div></div>
+<div class="controls">
+<label for="reply" class="muted">Tu respuesta</label>
+<textarea id="reply" maxlength="1600" placeholder="Escribe aquí o pulsa Hablar..."></textarea>
+<div class="row">
+<button id="send">Enviar</button>
+<button class="secondary" id="mic" type="button">Hablar</button>
+<button class="secondary" id="stop" type="button" disabled>Detener</button>
+<button class="secondary" id="read" type="button">Repetir voz</button>
+<select id="language" aria-label="Idioma"><option value="es-ES">Castellano</option><option value="ca-ES">Català</option><option value="en-US">English</option><option value="fr-FR">Français</option></select><select id="voiceChoice" aria-label="Voz disponible"><option value="">Voz automática del dispositivo</option></select><select id="voiceEngine" aria-label="Motor de voz"><option value="device">Voz del dispositivo</option><option value="piper">Voz neuronal Piper · experimental</option></select><button class="secondary" id="activatePiper" type="button" disabled>Activar voz neuronal</button>
+</div><div class="status" id="status" role="status">Conversación con IA gratuita por turnos. Pulsa Hablar para dictar cada mensaje.</div><audio id="piperAudio" controls hidden style="width:100%;margin-top:10px"></audio><p class="muted" style="font-size:12px">Piper genera voz neuronal en este dispositivo. La primera activación descarga aproximadamente 60 MB del idioma elegido. No se activa ni descarga hasta pulsar «Activar voz neuronal».</p>
+</div>
+
+</section>
+<aside class="panel side"><h2>Qué ocurre aquí</h2><ul><li>Recogemos contexto y necesidades.</li><li>Hacemos preguntas para concretar.</li><li>La IA responde y orienta en tiempo real por turnos.</li><li>La decisión y autorización quedan en tus manos.</li></ul><p class="warning">Demo con modelo gratuito limitado. El texto se envía a un proveedor externo de IA para generar respuestas; Nexora no guarda el historial de conversación. No introduzcas datos personales, datos de pacientes, información de salud ni datos confidenciales. No reserva citas ni ejecuta acciones.</p></aside>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const chat=$("chat"),reply=$("reply");
+const history=[];
+let lastAssistant="Hola. Soy Nexora. Cuéntame qué tipo de negocio tienes y qué te gustaría mejorar.";
+let recognition=null, busy=false;
+let piperModule=null,piperEnabled=false,piperVoiceId="",piperObjectUrl=null;
+function add(text,kind){
+ const el=document.createElement("div");el.className="bubble "+kind;el.textContent=text;
+ chat.appendChild(el);chat.scrollTop=chat.scrollHeight;
+ if(kind==="assistant")lastAssistant=text;
+}
+let availableVoices=[];
+function refreshVoices(){
+ if(!("speechSynthesis" in window))return;
+ availableVoices=speechSynthesis.getVoices();
+ const language=$("language").value.toLowerCase();
+ const select=$("voiceChoice"),previous=select.value;
+ const matches=availableVoices.filter(v=>v.lang.toLowerCase().startsWith(language.slice(0,2)));
+ select.innerHTML='<option value="">Voz automática del dispositivo</option>';
+ matches.forEach(v=>{
+  const option=document.createElement("option");option.value=v.voiceURI;
+  option.textContent=v.name+(v.localService?" · dispositivo":" · red");
+  select.appendChild(option);
+ });
+ if(matches.some(v=>v.voiceURI===previous))select.value=previous;
+ else{
+  // Preferir voces remotas explícitamente naturales/neuronales antes que voces locales básicas.
+  const preferred=
+   matches.find(v=>/natural|neural|wavenet|studio/i.test(v.name)&&!v.localService)||
+   matches.find(v=>/natural|neural|wavenet|studio/i.test(v.name))||
+   matches.find(v=>!v.localService&&/microsoft|google|online/i.test(v.name))||
+   matches.find(v=>!v.localService)||
+   matches.find(v=>/microsoft|google/i.test(v.name))||
+   matches[0];
+  if(preferred)select.value=preferred.voiceURI;
+ }
+}
+async function speak(text){
+ if($("voiceEngine").value==="piper"){
+  if(!piperEnabled){$("status").textContent="Activa primero la voz neuronal para descargar el modelo del idioma seleccionado.";return;}
+  try{const wav=await piperModule.predict({text,voiceId:piperVoiceId});const player=$("piperAudio");if(piperObjectUrl)URL.revokeObjectURL(piperObjectUrl);piperObjectUrl=URL.createObjectURL(wav);player.src=piperObjectUrl;player.hidden=false;await player.play();$("status").textContent="Nexora está hablando con voz neuronal.";player.onended=()=>{$("status").textContent="Respuesta terminada. Pulsa Hablar para continuar.";};}
+  catch(error){$("status").textContent="No se pudo generar la voz neuronal: "+(error?.message||"error");}
+  return;
+ }
+ if(!("speechSynthesis" in window)){$("status").textContent="Respuesta recibida. La lectura de voz no está disponible.";return;}
+ speechSynthesis.cancel();
+ const utterance=new SpeechSynthesisUtterance(text);utterance.lang=$("language").value;utterance.rate=0.96;utterance.pitch=1;
+ const selected=availableVoices.find(v=>v.voiceURI===$("voiceChoice").value);
+ if(selected)utterance.voice=selected;
+ utterance.onstart=()=>{$("status").textContent="Nexora está hablando…"};
+ utterance.onend=()=>{$("status").textContent="Respuesta terminada. Pulsa Hablar para continuar."};
+ utterance.onerror=()=>{$("status").textContent="No se pudo reproducir la voz. Puedes leer la respuesta en pantalla."};
+ speechSynthesis.speak(utterance);
+}
+if("speechSynthesis" in window){
+ refreshVoices();
+ speechSynthesis.onvoiceschanged=refreshVoices;
+}
+async function sendMessage(value){
+ const text=String(value||"").trim();if(!text||busy)return;
+ if(text.length>900){$("status").textContent="Máximo 900 caracteres por mensaje.";return;}
+ busy=true;$("send").disabled=true;$("mic").disabled=true;reply.value="";
+ add(text,"visitor");history.push({role:"user",content:text});add("Estoy preparando la respuesta…","assistant");
+ const pending=chat.lastElementChild;
+ try{
+  const response=await fetch("/api/conversa",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({messages:history.slice(-6),language:$( "language" ).value})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.ok)throw new Error(data.error||"La conversación no está disponible.");
+  pending.textContent=data.answer;lastAssistant=data.answer;history.push({role:"assistant",content:data.answer});
+  while(history.length>8)history.shift();speak(data.answer);
+ }catch(error){
+  pending.textContent=error.message||"No se pudo obtener respuesta.";
+  $("status").textContent="La IA gratuita puede estar limitada. No se ha activado ningún servicio de pago.";
+ }finally{busy=false;$("send").disabled=false;$("mic").disabled=false;reply.focus();}
+}
+$("send").addEventListener("click",()=>sendMessage(reply.value));
+reply.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();sendMessage(reply.value);}});
+$("read").addEventListener("click",()=>speak(lastAssistant));
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+$("mic").addEventListener("click",()=>{
+ if(!SpeechRecognition){$("status").textContent="El reconocimiento de voz no está disponible. Escribe tu mensaje.";return;}
+ if(recognition){try{recognition.stop()}catch{}}
+ recognition=new SpeechRecognition();recognition.lang=$("language").value;recognition.continuous=false;recognition.interimResults=false;recognition.maxAlternatives=1;
+ recognition.onstart=()=>{$("mic").disabled=true;$("stop").disabled=false;$("status").textContent="Escuchando…"};
+ recognition.onresult=event=>{const transcript=event.results?.[0]?.[0]?.transcript||"";$("status").textContent="He entendido: "+transcript;sendMessage(transcript);};
+ recognition.onerror=event=>{$("status").textContent=event.error==="not-allowed"?"Permite el acceso al micrófono en el navegador.":"No se pudo reconocer la voz: "+event.error;};
+ recognition.onend=()=>{$("mic").disabled=busy;$("stop").disabled=true;};
+ try{recognition.start()}catch(error){$("status").textContent="No se pudo iniciar el micrófono. "+error.message;$("mic").disabled=false;$("stop").disabled=true;}
+});
+$("stop").addEventListener("click",()=>{if(recognition){try{recognition.stop()}catch{}}if("speechSynthesis"in window)speechSynthesis.cancel();$("piperAudio").pause();$("status").textContent="Voz detenida.";});
+$("language").addEventListener("change",()=>{if(recognition){try{recognition.stop()}catch{}}refreshVoices();piperEnabled=false;piperVoiceId="";$("status").textContent=$("voiceEngine").value==="piper"?"Idioma actualizado. Pulsa Activar voz neuronal para cargar su modelo.":"Idioma de voz actualizado.";});
+const piperVoices={"es-ES":"es_ES-davefx-medium","ca-ES":"ca_ES-upc_ona-medium","en-US":"en_US-lessac-medium","fr-FR":"fr_FR-siwis-medium"};
+$("voiceEngine").addEventListener("change",()=>{$("activatePiper").disabled=$("voiceEngine").value!=="piper";$("status").textContent=$("voiceEngine").value==="piper"?"Modo Piper experimental. La voz del dispositivo sigue disponible como alternativa.":"Se utilizará la voz del dispositivo.";});
+$("activatePiper").addEventListener("click",async()=>{
+ const lang=$("language").value,voiceId=piperVoices[lang],button=$("activatePiper");
+ if(!voiceId){$("status").textContent="No hay modelo Piper configurado para este idioma.";return;}
+ button.disabled=true;$("status").textContent="Cargando motor Piper…";
+ try{
+  if(!piperModule)piperModule=await import("https://cdn.jsdelivr.net/npm/@realtimex/piper-tts-web@1.1.1/+esm");
+  if(piperModule.TtsSession)piperModule.TtsSession._instance=null;
+  const samples={"es-ES":"Buenos días. Gracias por contactar con nuestra clínica. Soy la asistente virtual de Nexora. ¿En qué puedo ayudarle?","ca-ES":"Bon dia. Gràcies per contactar amb la nostra clínica. Soc l’assistent virtual de Nexora. En què et puc ajudar?","en-US":"Good morning. Thank you for contacting our clinic. I am Nexora’s virtual assistant. How can I help you?","fr-FR":"Bonjour. Merci d’avoir contacté notre clinique. Je suis l’assistante virtuelle de Nexora. Comment puis-je vous aider ?"};
+  $("status").textContent="Descargando el modelo del idioma seleccionado (aprox. 60 MB la primera vez)…";
+  const wav=await piperModule.predict({text:samples[lang],voiceId},progress=>{if(progress?.total)$("status").textContent="Descargando modelo Piper: "+Math.round(progress.loaded*100/progress.total)+"%";});
+  const player=$("piperAudio");if(piperObjectUrl)URL.revokeObjectURL(piperObjectUrl);piperObjectUrl=URL.createObjectURL(wav);player.src=piperObjectUrl;player.hidden=false;await player.play();
+  piperVoiceId=voiceId;piperEnabled=true;$("status").textContent="Voz neuronal activada para este idioma. Las respuestas de Nexora utilizarán Piper.";
+ }catch(error){piperEnabled=false;$("status").textContent="No se pudo activar Piper. La voz del dispositivo permanece disponible. "+(error?.message||"error");}
+ finally{button.disabled=false;}
+});
+$("voiceChoice").addEventListener("change",()=>{$("status").textContent="Voz seleccionada. Puedes pulsar Repetir voz para escucharla.";});
+</script></body></html>
