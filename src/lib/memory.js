@@ -1,16 +1,67 @@
 import { neon } from "@neondatabase/serverless";
 import { createHash } from "node:crypto";
 
+export function resolveDatabaseUrl(env = process.env) {
+  const runtime = env.VERCEL_ENV || "development";
+  const urlKeys = [
+    "POSTGRES_URL", "DATABASE_URL", "POSTGRES_URL_NON_POOLING",
+    "POSTGRES_PRISMA_URL", "DATABASE_URL_UNPOOLED", "POSTGRES_URL_NO_SSL"
+  ];
+  const databaseIdentity = (raw) => {
+    try {
+      const parsed = new URL(raw);
+      if (!["postgres:", "postgresql:"].includes(parsed.protocol) || !parsed.hostname || parsed.pathname === "/") {
+        throw new Error("URL PostgreSQL no válida.");
+      }
+      return parsed.protocol + "//" + parsed.hostname.toLowerCase() + parsed.pathname;
+    } catch {
+      throw new Error("Base de datos bloqueada: la URL PostgreSQL no tiene un formato válido.");
+    }
+  };
+  if (runtime !== "production") {
+    const isolatedUrl = env.NEXORA_NONPROD_DATABASE_URL;
+    if (!isolatedUrl) {
+      throw new Error("Base de datos bloqueada: configura NEXORA_NONPROD_DATABASE_URL para Preview/Development. No se permite reutilizar la conexión de producción.");
+    }
+    const isolatedIdentity = databaseIdentity(isolatedUrl);
+    const productionUrls = urlKeys.map((key) => env[key]).filter(Boolean);
+    if (productionUrls.some((candidate) => {
+      try { return databaseIdentity(candidate) === isolatedIdentity; }
+      catch { return candidate === isolatedUrl; }
+    })) {
+      throw new Error("Base de datos bloqueada: la conexión no productiva apunta al mismo host y base de datos que una URL de producción.");
+    }
+    const productionHost = env.POSTGRES_HOST || env.PGHOST;
+    const productionDatabase = env.POSTGRES_DATABASE || env.PGDATABASE;
+    if (productionHost && productionDatabase) {
+      const parsed = new URL(isolatedUrl);
+      if (parsed.hostname.toLowerCase() === String(productionHost).toLowerCase() &&
+          parsed.pathname.slice(1) === String(productionDatabase)) {
+        throw new Error("Base de datos bloqueada: la conexión no productiva coincide con POSTGRES_HOST/POSTGRES_DATABASE de producción.");
+      }
+    }
+    return isolatedUrl;
+  }
+  const url = env.POSTGRES_URL || env.DATABASE_URL || env.POSTGRES_URL_NON_POOLING ||
+    env.POSTGRES_PRISMA_URL || env.DATABASE_URL_UNPOOLED || env.POSTGRES_URL_NO_SSL;
+  if (!url) throw new Error("Falta una URL PostgreSQL de producción");
+  return url;
+}
 let client;
 function sql() {
-  const url = process.env.POSTGRES_URL || process.env.DATABASE_URL || process.env.POSTGRES_URL_NON_POOLING;
-  if (!url) throw new Error("Falta POSTGRES_URL o DATABASE_URL");
+  const url = resolveDatabaseUrl();
   return client || (client = neon(url));
 }
-function validTenantId(value) {
+export function validTenantId(value) {
   const id=String(value||"").trim();
   if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,63}$/.test(id)) throw new Error("Contexto de empresa no válido.");
   return id;
+}
+export function memoryBelongsToTenant(row, tenantId) {
+  return !!row && String(row.tenant_id||"")===validTenantId(tenantId);
+}
+export function taskBelongsToTenant(row, tenantId) {
+  return !!row && String(row.tenant_id||"")===validTenantId(tenantId);
 }
 export async function ensureMemory() {
   const db = sql();
@@ -84,10 +135,10 @@ export async function ensureMemory() {
 }
 export async function readMemory(agent, limit = 8, tenantId = "agency") {
   const db = await ensureMemory(), tenant=validTenantId(tenantId);
-  const rows = await db`SELECT agent,kind,content,metadata,created_at FROM nexora_memory
+  const rows = await db`SELECT tenant_id,agent,kind,content,metadata,created_at FROM nexora_memory
     WHERE tenant_id=${tenant} AND agent=${agent}
     ORDER BY created_at DESC LIMIT ${Math.max(1,Math.min(50,Number(limit)||8))}`;
-  return rows.reverse();
+  return rows.filter(row=>memoryBelongsToTenant(row,tenant)).reverse();
 }
 export async function writeMemory(agent, kind, content, metadata = {}, tenantId = "agency") {
   const db = await ensureMemory(), tenant=validTenantId(tenantId);
@@ -134,13 +185,14 @@ export async function recordTaskStep(taskRunId, stepKey, status, details = {}, t
 }
 export async function listTaskRuns(limit = 20, tenantId = "agency") {
   const db = await ensureMemory(), tenant=validTenantId(tenantId);
-  return await db`SELECT r.id,r.task,r.status,r.agents,r.answer,r.error,r.provider,r.model,r.created_at,r.updated_at,
+  const rows=await db`SELECT r.id,r.tenant_id,r.task,r.status,r.agents,r.answer,r.error,r.provider,r.model,r.created_at,r.updated_at,
     COALESCE((SELECT json_agg(json_build_object(
       'step_key',s.step_key,'status',s.status,'details',s.details,
       'started_at',s.started_at,'completed_at',s.completed_at,'updated_at',s.updated_at
     ) ORDER BY s.id) FROM nexora_task_steps s WHERE s.task_run_id=r.id AND s.tenant_id=r.tenant_id),'[]'::json) AS steps
     FROM nexora_task_runs r WHERE r.tenant_id=${tenant}
     ORDER BY r.created_at DESC LIMIT ${Math.max(1,Math.min(50,Number(limit)||20))}`;
+  return rows.filter(row=>taskBelongsToTenant(row,tenant));
 }
 
 export async function hasActiveTenantMembership(userId, tenantId, role) {
