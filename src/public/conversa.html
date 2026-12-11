@@ -124,7 +124,7 @@ $("mic").addEventListener("click",()=>{
  recognition.onend=()=>{$("mic").disabled=busy;$("stop").disabled=true;};
  try{recognition.start()}catch(error){$("status").textContent="No se pudo iniciar el micrófono. "+error.message;$("mic").disabled=false;$("stop").disabled=true;}
 });
-$("stop").addEventListener("click",()=>{if(recognition){try{recognition.stop()}catch{}}if("speechSynthesis"in window)speechSynthesis.cancel();$("status").textContent="Voz detenida.";});
+$("stop").addEventListener("click",()=>{if(recognition){try{recognition.stop()}catch{}}if("speechSynthesis"in window)speechSynthesis.cancel();$("piperAudio").pause();$("status").textContent="Voz detenida.";});
 $("language").addEventListener("change",()=>{if(recognition){try{recognition.stop()}catch{}}refreshVoices();piperEnabled=false;piperVoiceId="";$("status").textContent=$("voiceEngine").value==="piper"?"Idioma actualizado. Pulsa Activar voz neuronal para cargar su modelo.":"Idioma de voz actualizado.";});
 const piperVoices={"es-ES":"es_ES-davefx-medium","ca-ES":"ca_ES-upc_ona-medium","en-US":"en_US-lessac-medium","fr-FR":"fr_FR-siwis-medium"};
 $("voiceEngine").addEventListener("change",()=>{$("activatePiper").disabled=$("voiceEngine").value!=="piper";$("status").textContent=$("voiceEngine").value==="piper"?"Modo Piper experimental. La voz del dispositivo sigue disponible como alternativa.":"Se utilizará la voz del dispositivo.";});
