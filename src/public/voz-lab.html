@@ -26,16 +26,18 @@ a{color:var(--cyan)}
 <section class="panel">
 <label for="language">Idioma y voz neuronal</label>
 <select id="language">
-<option value="es_ES-mls_9972-low">Castellano · España (voz femenina · calidad baja)</option>
+<option value="es_ES-davefx-medium">Castellano · España (voz masculina · calidad media · referencia)</option>
+<option value="es_ES-mls_9972-low">Castellano · España (voz femenina · calidad baja · experimental)</option>
 <option value="ca_ES-upc_ona-medium">Català (voz femenina · calidad media)</option>
 <option value="en_US-lessac-medium">English · US (voz femenina · Lessac)</option>
 <option value="fr_FR-siwis-medium">Français (voz femenina · Siwis)</option>
 </select>
 <label for="sample">Texto para escuchar</label>
-<textarea id="sample">Hola, soy Nexora. Estoy aquí para ayudarte a mejorar la atención de tu negocio y ahorrar tiempo en las tareas repetitivas.</textarea>
+<textarea id="sample">Buenos días. Gracias por llamar a nuestra clínica. Soy la asistente virtual de Nexora. ¿En qué puedo ayudarle?</textarea>
 <button id="speak">Generar y escuchar voz neuronal</button>
 <div class="status" id="status" role="status">La voz actual de la demo no se modifica. Pulsa el botón para iniciar esta prueba.</div>
 <audio id="audio" controls></audio>
+<div class="warning"><strong>Candidata femenina adicional: Alba (castellano de España)</strong><p>Alba es un modelo Piper Medium comunitario reciente con licencia Apache 2.0. Aún no está integrada en este motor: su calidad real no está validada y no quiero presentarla como probada. Puedes escuchar y revisar el catálogo comunitario desde aquí: <a href="https://piperhub.org/voices/language/es/" target="_blank" rel="noopener">Catálogo de voces españolas de Piper (incluye Alba)</a> · <a href="https://huggingface.co/dancenteno/voz-alba-piper" target="_blank" rel="noopener">Ficha técnica y licencia de Alba</a>.</p><p>La voz masculina Davefx queda como referencia de calidad media; la femenina MLS 9972 sigue marcada como experimental y de calidad baja.</p></div>
 <p class="warning">Aviso: la primera prueba descarga un modelo de voz de aproximadamente 60 MB y lo guarda en el almacenamiento privado de este navegador para reutilizarlo. No es un servicio de pago, pero consume datos móviles. Solo se descarga el idioma que selecciones. Si no quieres consumir esos datos, no pulses el botón. El audio se genera en el dispositivo; el texto no se envía a un proveedor de voz.</p>
 </section>
 <p><a href="/conversa.html">Volver a Nexora Conversa</a></p>
