@@ -42,7 +42,9 @@ a{color:var(--cyan)}
 </main>
 <script type="module">
 const $=id=>document.getElementById(id);
-let piper=null,objectUrl=null,busy=false,audioContext=null,gainNode=null;\nconst samples={es_ES:"Hola, soy Nexora. Estoy aquí para ayudarte a mejorar la atención de tu negocio y ahorrar tiempo en las tareas repetitivas.",ca_ES:"Hola, soc Nexora. Soc aquí per ajudar-te a millorar l’atenció del teu negoci i estalviar temps en les tasques repetitives.",en_US:"Hello, I am Nexora. I am here to help you improve customer service and save time on repetitive tasks.",fr_FR:"Bonjour, je suis Nexora. Je suis là pour vous aider à améliorer l’accueil de votre entreprise et à gagner du temps.",};\n$("language").addEventListener("change",()=>{const lang=$("language").value.slice(0,5);$("sample").value=samples[lang]||samples.es_ES;});
+let piper=null,objectUrl=null,busy=false,audioContext=null,gainNode=null;
+const samples={es_ES:"Hola, soy Nexora. Estoy aquí para ayudarte a mejorar la atención de tu negocio y ahorrar tiempo en las tareas repetitivas.",ca_ES:"Hola, soc Nexora. Soc aquí per ajudar-te a millorar l’atenció del teu negoci i estalviar temps en les tasques repetitives.",en_US:"Hello, I am Nexora. I am here to help you improve customer service and save time on repetitive tasks.",fr_FR:"Bonjour, je suis Nexora. Je suis là pour vous aider à améliorer l’accueil de votre entreprise et à gagner du temps.",};
+$("language").addEventListener("change",()=>{const lang=$("language").value.slice(0,5);$("sample").value=samples[lang]||samples.es_ES;});
 $("speak").addEventListener("click",async()=>{
  if(busy)return;
  const text=$("sample").value.trim();
