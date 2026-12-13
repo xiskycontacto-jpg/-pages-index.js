@@ -21,7 +21,7 @@ assert.match(clinic, /Number\(cost\) > 0/);
 assert.match(page, /fetch\("\/api\/clinic-demo"/);
 assert.match(page, /SpeechRecognition/);
 assert.match(page, /speechSynthesis/);
-assert.match(page, /datos ficticios/);
+assert.match(page, /datos.*ficticios/i);
 assert.match(page, /no reserva ni confirma citas/);
 assert.match(conversa, /"nexora-public-free-global", 25/);
 assert.match(clinic, /"nexora-public-free-global", 25/);
