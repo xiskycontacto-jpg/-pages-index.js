@@ -9,6 +9,15 @@ This branch prepares only the read-only catalogue handshake between the commerci
 - Allowed browser origin: https://nexora-ia-web.vercel.app
 - No LLM provider is called and no database is read or written by /api/agents.
 
+## Public clinic-reception prototype (Preview)
+- Preview page: /recepcionista-clinica.html
+- API: POST /api/clinic-demo
+- Uses only the pinned OpenRouter model variant ending in :free; no paid fallback is implemented.
+- Public demos share a 25-request daily ceiling to preserve headroom below the provider's published 50-request free allowance.
+- The demo uses a fictional clinic and fictional administrative facts. It does not store conversation text, collect patient details, book appointments, send messages, or connect to clinic systems.
+- A non-zero cost reported by the provider causes the response to be rejected.
+- This is a conversational prototype, not a certified clinic deployment.
+
 ## Browser integration snippet
 
 ```js
@@ -46,7 +55,6 @@ Before enabling execution from the commercial UI, implement a server-side authen
 ## Known integration gap
 
 The commercial Vercel project is currently a standalone static deployment with a single deployed HTML file and no configured environment variables. Its complete HTML source was not available in the repository inspected for this branch. Therefore this branch prepares the runtime-side read-only API contract, but does not claim that the commercial page has been wired to it. The frontend still needs a controlled source-of-truth/repository and a server-side execution gateway before the eight agents can be operated safely from the UI.
-
 
 ## Next phase: tenant isolation and authenticated execution
 

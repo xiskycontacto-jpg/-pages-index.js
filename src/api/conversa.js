@@ -32,18 +32,17 @@ export default async function handler(req, res) {
   }
 
   try {
-    // Limits are deliberately conservative. Only a one-way IP hash is retained by this limiter;
-    // conversation text is never written to Nexora storage.
+    // Shared daily ceiling across all public Nexora free demos; conversation text is never persisted.
     const visitorLimit = await consumeApiLimit(req, "nexora-conversa-free", 15, 24 * 60 * 60);
     if (!visitorLimit.allowed) {
       res.setHeader("Retry-After", String(visitorLimit.retryAfter));
       return res.status(429).json({ ok: false, error: "Has alcanzado el límite gratuito diario de esta demo. Vuelve mañana." });
     }
-    const globalReq = { headers: { "x-forwarded-for": "nexora-conversa-free-global" } };
-    const globalLimit = await consumeApiLimit(globalReq, "nexora-conversa-free-global", 60, 24 * 60 * 60);
+    const globalReq = { headers: { "x-forwarded-for": "nexora-public-free-global" } };
+    const globalLimit = await consumeApiLimit(globalReq, "nexora-public-free-global", 25, 24 * 60 * 60);
     if (!globalLimit.allowed) {
       res.setHeader("Retry-After", String(globalLimit.retryAfter));
-      return res.status(429).json({ ok: false, error: "La cuota gratuita diaria de la demo está completa. Vuelve mañana." });
+      return res.status(429).json({ ok: false, error: "La cuota gratuita diaria de las demos Nexora está completa. Vuelve mañana." });
     }
 
     const system = [
@@ -76,18 +75,21 @@ export default async function handler(req, res) {
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      // The pinned model ID ends in :free. Never retry with another model or paid provider.
       const status = response.status === 429 ? 429 : 503;
       if (status === 429) res.setHeader("Retry-After", response.headers.get("retry-after") || "60");
-      // Diagnostic code only: never expose provider response bodies, credentials, or user content.
       console.warn("Nexora Conversa free provider response", { status: response.status, model: FREE_MODEL });
       return res.status(status).json({
         ok: false,
         provider_status: response.status,
         error: status === 429
           ? "El proveedor gratuito está temporalmente limitado (HTTP 429). No se ha usado un modelo de pago."
-          : `La IA gratuita no está disponible ahora (error del proveedor HTTP ${response.status}). No se ha usado un modelo de pago.`
+          : "La IA gratuita no está disponible ahora. No se ha usado ningún modelo de pago."
       });
+    }
+    const cost = payload.usage?.cost;
+    if (cost !== undefined && cost !== null && Number(cost) > 0) {
+      console.error("Nexora free demo returned unexpected non-zero cost", { model: FREE_MODEL });
+      return res.status(503).json({ ok: false, error: "La respuesta del proveedor no confirma coste cero. La demo se ha detenido por seguridad." });
     }
     const answer = String(payload.choices?.[0]?.message?.content || "").trim().slice(0, 2200);
     if (!answer) return res.status(503).json({ ok: false, error: "La IA gratuita no ha devuelto una respuesta. Inténtalo más tarde." });
