@@ -22,5 +22,7 @@ jobs:
         run: node scripts/test-provider-policy.mjs
       - name: Test simulated agent and orchestration contracts
         run: node scripts/test-agent-contracts.mjs
+      - name: Check public demo endpoint syntax
+        run: node --check src/api/clinic-demo.js && node --check src/api/conversa.js && node --check src/api/demo.js
       - name: Test public free-demo isolation and safety
         run: node scripts/test-public-free-demo.mjs
