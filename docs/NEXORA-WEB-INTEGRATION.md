@@ -11,7 +11,7 @@ This branch prepares only the read-only catalogue handshake between the commerci
 
 ## Public clinic-reception prototype (Preview)
 - Preview page: /recepcionista-clinica.html
-- API: POST /api/clinic-demo
+- API: POST /api/conversa with { mode: "clinic" }
 - Uses only the pinned OpenRouter model variant ending in :free; no paid fallback is implemented.
 - Public demos share a 25-request daily ceiling to preserve headroom below the provider's published 50-request free allowance.
 - The demo uses a fictional clinic and fictional administrative facts. It does not store conversation text, collect patient details, book appointments, send messages, or connect to clinic systems.
