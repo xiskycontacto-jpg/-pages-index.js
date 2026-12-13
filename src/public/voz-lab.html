@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Nexora · Laboratorio de voz neuronal</title>
+<style>
+:root{color-scheme:dark;--bg:#08111f;--panel:#101d30;--line:#263a54;--cyan:#62dce8;--muted:#a9b8cb;--white:#f5f8fc}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 70% 0%,#173b50 0,transparent 45%),var(--bg);color:var(--white);font:16px/1.55 system-ui,sans-serif}
+main{width:min(720px,94vw);margin:38px auto}.brand{color:var(--cyan);font-size:12px;font-weight:850;letter-spacing:.2em}
+.panel{margin-top:20px;background:linear-gradient(145deg,#13243a,#0d192a);border:1px solid var(--line);border-radius:18px;padding:20px}
+p,.muted{color:var(--muted)}label{display:block;margin:14px 0 6px;color:var(--muted)}
+select,textarea,button{font:inherit;border-radius:10px;padding:11px 13px;width:100%}
+select,textarea{background:#081321;border:1px solid #30445e;color:var(--white)}
+textarea{min-height:110px;resize:vertical}
+button{border:0;background:var(--cyan);color:#06131d;font-weight:800;cursor:pointer;margin-top:14px}
+button:disabled{opacity:.5;cursor:wait}.status{font-size:13px;color:var(--muted);min-height:44px;margin-top:12px}
+audio{width:100%;margin-top:14px}.warning{font-size:12px;border-top:1px solid var(--line);padding-top:14px;margin-top:18px}
+a{color:var(--cyan)}
+</style>
+</head>
+<body><main>
+<div class="brand">NEXORA IA / LABORATORIO AISLADO</div>
+<h1>Prueba de voz neuronal</h1>
+<p>Esta página experimental no modifica la conversación habitual ni producción. Genera audio directamente en el navegador con Piper.</p>
+<section class="panel">
+<label for="language">Idioma y voz neuronal</label>
+<select id="language">
+<option value="es_ES-davefx-medium">Castellano · España (voz masculina · calidad media · referencia)</option>
+<option value="es_ES-mls_9972-low">Castellano · España (voz femenina · calidad baja · experimental)</option>
+<option value="ca_ES-upc_ona-medium">Català (voz femenina · calidad media)</option>
+<option value="en_US-lessac-medium">English · US (voz femenina · Lessac)</option>
+<option value="fr_FR-siwis-medium">Français (voz femenina · Siwis)</option>
+</select>
+<label for="sample">Texto para escuchar</label>
+<textarea id="sample">Buenos días. Gracias por llamar a nuestra clínica. Soy la asistente virtual de Nexora. ¿En qué puedo ayudarle?</textarea>
+<button id="speak">Generar y escuchar voz neuronal</button>
+<div class="status" id="status" role="status">La voz actual de la demo no se modifica. Pulsa el botón para iniciar esta prueba.</div>
+<audio id="audio" controls></audio>
+<div class="warning"><strong>Candidata femenina adicional: Alba (castellano de España)</strong><p>Alba es un modelo Piper Medium comunitario reciente con licencia Apache 2.0. Aún no está integrada en este motor: su calidad real no está validada y no quiero presentarla como probada. Puedes escuchar y revisar el catálogo comunitario desde aquí: <a href="https://piperhub.org/voices/language/es/" target="_blank" rel="noopener">Catálogo de voces españolas de Piper (incluye Alba)</a> · <a href="https://huggingface.co/dancenteno/voz-alba-piper" target="_blank" rel="noopener">Ficha técnica y licencia de Alba</a>.</p><p>La voz masculina Davefx queda como referencia de calidad media; la femenina MLS 9972 sigue marcada como experimental y de calidad baja.</p></div>
+<p class="warning">Aviso: la primera prueba descarga un modelo de voz de aproximadamente 60 MB y lo guarda en el almacenamiento privado de este navegador para reutilizarlo. No es un servicio de pago, pero consume datos móviles. Solo se descarga el idioma que selecciones. Si no quieres consumir esos datos, no pulses el botón. El audio se genera en el dispositivo; el texto no se envía a un proveedor de voz.</p>
+</section>
+<p><a href="/conversa.html">Volver a Nexora Conversa</a></p>
+</main>
+<script type="module">
+const $=id=>document.getElementById(id);
+let piper=null,objectUrl=null,busy=false,audioContext=null,gainNode=null;
+const samples={es_ES:"Hola, soy Nexora. Estoy aquí para ayudarte a mejorar la atención de tu negocio y ahorrar tiempo en las tareas repetitivas.",ca_ES:"Hola, soc Nexora. Soc aquí per ajudar-te a millorar l’atenció del teu negoci i estalviar temps en les tasques repetitives.",en_US:"Hello, I am Nexora. I am here to help you improve customer service and save time on repetitive tasks.",fr_FR:"Bonjour, je suis Nexora. Je suis là pour vous aider à améliorer l’accueil de votre entreprise et à gagner du temps.",};
+$("language").addEventListener("change",()=>{const lang=$("language").value.slice(0,5);$("sample").value=samples[lang]||samples.es_ES;});
+$("speak").addEventListener("click",async()=>{
+ if(busy)return;
+ const text=$("sample").value.trim();
+ if(!text){$("status").textContent="Escribe una frase para probar.";return;}
+ busy=true;$("speak").disabled=true;$("status").textContent="Preparando motor neuronal…";
+ try{
+  if(!piper){
+   const module=await import("https://cdn.jsdelivr.net/npm/@realtimex/piper-tts-web@1.1.1/+esm");
+   piper=module;
+  }
+  const voiceId=$("language").value;
+  $("status").textContent="Generando voz. La primera vez puede descargar aproximadamente 60 MB…";
+  // La biblioteca mantiene una sesión singleton; se reinicia al cambiar de idioma.
+  if(piper.TtsSession)piper.TtsSession._instance=null;
+  const wav=await piper.predict({text,voiceId},progress=>{
+   if(progress?.total){
+    const percent=Math.round(progress.loaded*100/progress.total);
+    $("status").textContent="Descargando modelo de voz: "+percent+"%";
+   }
+  });
+  if(objectUrl)URL.revokeObjectURL(objectUrl);
+  objectUrl=URL.createObjectURL(wav);
+  const player=$("audio");player.src=objectUrl;player.volume=1;
+  // Amplificación moderada del audio generado sin alterar el volumen general del móvil.
+  if(!audioContext){audioContext=new (window.AudioContext||window.webkitAudioContext)();gainNode=audioContext.createGain();gainNode.gain.value=2.2;const source=audioContext.createMediaElementSource(player);source.connect(gainNode);gainNode.connect(audioContext.destination);}
+  if(audioContext.state==="suspended")await audioContext.resume();
+  await player.play();
+  $("status").textContent="Voz neuronal generada. Escucha el resultado y comprueba la pronunciación.";
+ }catch(error){
+  console.error(error);
+  $("status").textContent="No se pudo cargar o iniciar el motor neuronal. La conversación habitual sigue intacta. Detalle técnico: "+(error?.message||"error de carga");
+ }finally{busy=false;$("speak").disabled=false;}
+});
+</script>
+</body></html>

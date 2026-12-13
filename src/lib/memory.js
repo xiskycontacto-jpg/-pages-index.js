@@ -3,8 +3,37 @@ import { createHash } from "node:crypto";
 
 let client;
 function sql() {
-  const url = process.env.POSTGRES_URL || process.env.DATABASE_URL || process.env.POSTGRES_URL_NON_POOLING;
-  if (!url) throw new Error("Falta POSTGRES_URL o DATABASE_URL");
+  const runtime = process.env.VERCEL_ENV || "development";
+  let url;
+  if (runtime !== "production") {
+    url = process.env.NEXORA_NONPROD_DATABASE_URL;
+    if (!url) throw new Error("Base de datos bloqueada: configura NEXORA_NONPROD_DATABASE_URL para Preview/Development. No se permite reutilizar la conexión de producción.");
+    const identity = (raw) => {
+      try {
+        const parsed = new URL(raw);
+        if (!["postgres:", "postgresql:"].includes(parsed.protocol) || !parsed.hostname || parsed.pathname === "/") return null;
+        return parsed.protocol + "//" + parsed.hostname.toLowerCase() + parsed.pathname;
+      } catch { return null; }
+    };
+    const isolatedIdentity = identity(url);
+    if (!isolatedIdentity) throw new Error("Base de datos bloqueada: la URL no productiva no es válida.");
+    const productionUrls = [process.env.POSTGRES_URL, process.env.DATABASE_URL, process.env.POSTGRES_URL_NON_POOLING].filter(Boolean);
+    if (productionUrls.some(candidate => identity(candidate) === isolatedIdentity)) {
+      throw new Error("Base de datos bloqueada: la conexión Preview coincide con una URL de producción.");
+    }
+    const productionHost = process.env.POSTGRES_HOST || process.env.PGHOST;
+    const productionDatabase = process.env.POSTGRES_DATABASE || process.env.PGDATABASE;
+    if (productionHost && productionDatabase) {
+      const parsed = new URL(url);
+      if (parsed.hostname.toLowerCase() === String(productionHost).toLowerCase() &&
+          parsed.pathname.slice(1) === String(productionDatabase)) {
+        throw new Error("Base de datos bloqueada: la conexión Preview coincide con la base de producción.");
+      }
+    }
+  } else {
+    url = process.env.POSTGRES_URL || process.env.DATABASE_URL || process.env.POSTGRES_URL_NON_POOLING;
+    if (!url) throw new Error("Falta POSTGRES_URL o DATABASE_URL");
+  }
   return client || (client = neon(url));
 }
 export async function ensureMemory() {
