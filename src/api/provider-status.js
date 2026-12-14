@@ -1,7 +1,3 @@
-import { issueSession } from "../lib/auth.js";
-import { consumeApiLimit } from "../lib/memory.js";
-import orchestrate from "./orchestrate.js";
-
 // Temporary read-only provider diagnostics for the isolated Nexora certification Preview.
 // Never returns credentials and never calls a text-generation endpoint.
 export default async function handler(req, res) {
@@ -10,51 +6,6 @@ export default async function handler(req, res) {
   if (process.env.VERCEL_ENV !== "preview" ||
       process.env.VERCEL_GIT_COMMIT_REF !== "nexora/recepcionista-clinicas-piloto-2026-12") {
     return res.status(404).json({ ok: false });
-  }
-
-
-  // One-time internal mission test. Preview branch only; no public client session is exposed.
-  if (req.query?.run_mission === "1") {
-    if (process.env.VERCEL_ENV !== "preview" ||
-        process.env.VERCEL_GIT_COMMIT_REF !== "nexora/recepcionista-clinicas-piloto-2026-12" ||
-        !process.env.NEXORA_MISSION_TEST_TOKEN ||
-        req.query?.token !== process.env.NEXORA_MISSION_TEST_TOKEN) {
-      return res.status(404).json({ ok: false });
-    }
-    try {
-      const once = await consumeApiLimit(
-        { headers: { "x-forwarded-for": "nexora-suprema-certification-once" } },
-        "suprema-certification-mission-once",
-        1,
-        365 * 24 * 60 * 60
-      );
-      if (!once.allowed) return res.status(409).json({ ok: false, error: "La misión de certificación ya se ha consumido." });
-      const token = issueSession({ sub: "agency-operator", tenant_id: "agency", role: "operator" });
-      const previewOrigin = "https://" + String(process.env.VERCEL_URL || "").replace(/^https?:\\/\\//, "");
-      const fakeReq = {
-        method: "POST",
-        headers: {
-          origin: previewOrigin,
-          cookie: "nexora_session=" + encodeURIComponent(token),
-          "x-forwarded-for": "nexora-suprema-certification-once"
-        },
-        body: {
-          confirm_ai_usage: true,
-          task: "Redacta un protocolo interno breve de tres pasos para que una clínica dental ficticia responda a consultas administrativas sin recoger datos de pacientes. Separa hechos aportados, hipótesis y validaciones pendientes."
-        }
-      };
-      let missionStatus = 500, missionBody = null;
-      const fakeRes = {
-        setHeader() { return this; },
-        status(code) { missionStatus = code; return this; },
-        json(body) { missionBody = body; return this; },
-        end() { return this; }
-      };
-      await orchestrate(fakeReq, fakeRes);
-      return res.status(missionStatus).json({ certification_test: true, ...missionBody });
-    } catch (error) {
-      return res.status(500).json({ certification_test: true, ok: false, error: "mission_test_failed_safely", detail: String(error?.message || "unknown").slice(0, 300) });
-    }
   }
 
   const checkCatalog = async (url, key) => {
