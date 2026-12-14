@@ -142,6 +142,11 @@ for (const required of [
 
 
 for (const required of [
+  'provider:{allow_fallbacks:false}',
+  'usage:{include:true}',
+  'reportedCost!==0',
+  'servedModel!==p.model',
+  '!servedModel.endsWith(":free")',
   'req.body?.confirm_ai_usage!==true',
   'requireSameOrigin(req,res)',
   'requireSession(req,res)',
