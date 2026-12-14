@@ -158,3 +158,25 @@ Obtener la lectura GET de `/api/provider-status` en la Preview protegida, confir
 - Vercel Preview deployment `dpl_A5YBhWD65H942DHu4H2nkza4s1GN`, READY, commit `1e740a98b21a5fcffb51db522e67bfcba95d4994`. Sigue siendo Preview (`target=null)); Production intacta.
 - El refuerzo es de pruebas estáticas/deterministas. No ejecuta proveedor, no comprueba cuota en vivo, no abre Neon, no realiza inferencias ni activa la conversación pública.
 - Estado actual: guardas de seguridad y pruebas automatizadas PASS; Preview READY; acceso al diagnóstico de solo lectura aún bloqueado por la protección de acceso; cuota OpenRouter NO VERIFICADA; destino efectivo de Neon NO VERIFICADO; conversación real NOT TESTED; demo pública permanece pausada.
+
+
+
+### Verificación adicional de acceso, conversación y coordinación — 2026-12-14
+- Se inspeccionó el código real de la rama clínica: `src/api/session.js`, `src/lib/auth.js`, `src/lib/memory.js`, `src/api/conversa.js`, `src/api/orchestrate.js`, `src/api/run.js` y la página `src/public/recepcionista-clinica.html`.
+- Acceso: existen `NEXORA_ACCESS_PASSWORD` a nivel de proyecto para Preview/Production y `NEXORA_SESSION_SECRET` específico de la rama clínica Preview. Solo se comprobó presencia y metadatos; no se leyeron los valores. El login también depende de `consumeApiLimit()`, que necesita que la conexión Neon no productiva funcione.
+- Memoria: `NEXORA_NONPROD_DATABASE_URL` está configurada como Secret/Sensitive en la rama clínica y no presenta alertas de seguridad. No se abrió la conexión ni se leyó el valor; por ello el destino Neon y el funcionamiento SQL siguen sin verificar.
+- Conversación clínica: la página envía mensajes a `/api/conversa`, mantiene el historial solo en memoria del navegador y utiliza voz nativa del navegador. La ruta API sigue cerrada porque `NEXORA_PUBLIC_CONVERSA_ENABLED` no existe en el inventario de variables. No se ha habilitado.
+- Coordinación SUPREMA: el endpoint exige origen permitido, sesión válida, membresía activa y `confirm_ai_usage=true`; registra pasos y memoria por tenant. En modo certificación, `NEXORA_CERTIFICATION_FREE_QUOTA_CONFIRMED=false` hace que el proveedor rechace la ejecución antes de enviar una inferencia. Este bloqueo es intencional mientras no se verifique cuota.
+- Proveedor: `OPENROUTER_API_KEY` está configurada a nivel de proyecto y heredada por Preview; el valor no se leyó. La existencia de la clave no demuestra cuota gratuita ni coste cero.
+- Último CI: GitHub Actions run `49186035777`, run #103, terminó SUCCESS. Pasaron los cuatro pasos: política de proveedor, contratos simulados de agentes/orquestación, sintaxis de endpoints y seguridad/aislamiento de la demo.
+- Último despliegue: Vercel Preview `dpl_3owaLtHTm3CuKERygavwGT39zvds`, READY, commit `c1a6bcaa6b06f70f45ceca37da955bb7f62c25f1`, alias `agencia-ia-agent-0-git-nexora-recepc-c9a391-francesc-s-projects.vercel.app`. No es Production.
+- Los logs de Preview consultados en la ventana reciente de 50 minutos no devolvieron registros de error/aviso; esto no prueba que las rutas funcionen ni que no existan errores fuera de esa ventana.
+- No se ejecutó el diagnóstico GET porque Preview sigue protegida por SSO y no se autorizó crear un bypass nuevo. No hubo consultas a Neon, llamadas de inferencia, consumo de créditos ni cambios de variables, código funcional o Production.
+
+#### Estado operativo tras esta comprobación
+- Acceso: variables requeridas presentes; login real NO PROBADO.
+- Conversación: código y UI presentes; API deliberadamente PAUSADA.
+- Respuesta IA: proveedor configurado; cuota gratuita y coste actual NO VERIFICADOS; inferencia bloqueada.
+- Memoria: conexión no productiva configurada y protegida; conexión/SQL NO PROBADOS.
+- SUPREMA: lógica y contratos simulados PASS; ejecución real bloqueada por la puerta de cuota y NO CERTIFICADA.
+- Siguiente paso técnico imprescindible: obtener el diagnóstico GET de Preview mediante un acceso temporal aprobado, verificar cuota OpenRouter y confirmar el proyecto Neon destino. No activar la conversación ni ejecutar una misión hasta superar esas comprobaciones y obtener autorización expresa para la prueba de IA.
