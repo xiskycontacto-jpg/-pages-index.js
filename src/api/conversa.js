@@ -85,7 +85,7 @@ export default async function handler(req, res) {
         messages: [{ role: "system", content: mode === "clinic" ? clinicSystem : discoverySystem }, ...clean.slice(-6)],
         temperature: mode === "clinic" ? 0.35 : 0.4,
         max_tokens: mode === "clinic" ? 450 : 400,
-        reasoning: { enabled: false },
+        reasoning: { effort: "minimal" },
         stream: false
       }),
       signal: AbortSignal.timeout(22000)
