@@ -79,3 +79,28 @@ Registrar por ejecución: commit, entorno, agente, ID de prueba, proveedor/model
 - Estos controles se han añadido a la rama de trabajo; todavía no se han configurado ni desplegado en producción.
 
 - `NEXORA_CERTIFICATION_MAX_CALLS` limita el presupuesto total de llamadas por misión: por defecto 1; se admiten valores 1–3. Para un agente individual, usar 1. Para una misión SUPREMA completa, solo después de verificar cuota gratuita, se puede autorizar un máximo de 3 llamadas. El presupuesto efectivo nunca supera el límite interno solicitado por la ruta.
+
+
+## Registro de ejecución — 2026-12-14
+
+### Trabajo realizado
+- Rama de trabajo: `nexora/recepcionista-clinicas-piloto-2026-12`.
+- Se endurecieron `src/api/conversa.js` y `src/api/demo.js`: se fija el modelo `nvidia/nemotron-3.5-lightning:free`, se desactivan los fallbacks de proveedor (`provider.allow_fallbacks=false`) y la respuesta solo se acepta si OpenRouter informa un `usage.cost` numérico exactamente igual a 0 y el campo `model` devuelto coincide exactamente con el modelo autorizado y termina en `:free`.
+- Si falta el coste, no es numérico, no es cero o el modelo devuelto no coincide, el endpoint devuelve error y no entrega la respuesta al visitante.
+- Se actualizó `scripts/test-public-free-demo.mjs` para comprobar estas tres barreras.
+
+### Evidencias
+- Commit final de código y pruebas: `3c97ba24ae0b921b0d9aab93680414a72b0fedc9`.
+- GitHub Actions run `49184245532`: PASS. Pasaron provider policy, contratos simulados de agentes/orquestación, sintaxis de endpoints y pruebas estáticas de seguridad de las demos.
+- Vercel Preview deployment `dpl_ENM6Eom96dxX2o79gdXCV1NsND1x`: READY, asociado al commit anterior. Alias: `agencia-ia-agent-0-git-nexora-recepc-c9a391-francesc-s-projects.vercel.app`.
+- Producción: sin cambios. No se realizó ninguna llamada de inferencia ni se consumió cuota gratuita.
+
+### Verificación pendiente / bloqueos
+- La URL Preview y `/api/provider-status` no han podido consultarse desde el acceso web disponible; por tanto, la conectividad real de la ruta y la cuota gratuita actual de OpenRouter siguen sin verificar.
+- `src/api/provider-status.js` dispone de una consulta GET de solo lectura para catálogo y cuota; no usar POST ni `?smoke=1`, porque esos modos hacen una llamada de inferencia.
+- La variable `NEXORA_PUBLIC_DEMO_ENABLED` no aparece configurada en el inventario de variables de proyecto. Por tanto, `/api/demo` continúa cerrado por defecto. La página clínica utiliza `/api/conversa`, que es una ruta distinta.
+- Vercel marca la variable cifrada `NEXORA_NONPROD_DATABASE_URL` con el aviso `readable-secret`. No se ha revelado ni modificado; revisar este aviso antes de una prueba real.
+- No se certifica todavía la demo clínica como funcional en vivo. El estado actual es: pruebas estáticas PASS; despliegue Preview READY; inferencia real NOT TESTED; coste real NOT TESTED.
+
+### Próximo paso seguro
+Obtener la lectura GET de `/api/provider-status` en la Preview protegida, confirmar cuota gratuita disponible y comprobar el aviso de seguridad de la base aislada. Solo después, y manteniendo el modelo fijado, el fallback desactivado y el control estricto de coste, valorar una única llamada de prueba autorizada.
