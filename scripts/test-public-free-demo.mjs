@@ -15,6 +15,7 @@ for (const source of [conversa, demo]) {
   assert.match(source, /provider: \{ allow_fallbacks: false \}/, "Provider fallback must be disabled");
   assert.match(source, /servedModel !== FREE_MODEL \|\| !servedModel\.endsWith\(":free"\)/, "The exact free model returned by the provider must be verified");
 }
+assert.match(conversa, /NEXORA_PUBLIC_CONVERSA_ENABLED !== "true"/, "Public inference must stay paused until quota is verified");
 assert.match(conversa, /req\.body\?\.mode === "clinic"/);
 assert.match(conversa, /Carrer Exemple 10, Mataró/);
 assert.match(conversa, /No diagnostiques/);
