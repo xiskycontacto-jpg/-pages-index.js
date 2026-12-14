@@ -10,7 +10,9 @@ for (const source of [conversa, demo]) {
   assert.match(source, /nexora-public-free-global", 25/, "Public demos must share one 25/day quota bucket");
   assert.doesNotMatch(source, /GROQ_API_KEY|GROQ_MODEL|ask\(/, "Public demos must not use paid-capable provider routing");
   assert.match(source, /No se ha usado un modelo de pago|No se ha activado ningún modelo de pago|No hay alternativa de pago/i);
-  assert.match(source, /Number\(cost\) > 0/, "Unexpected non-zero reported cost must fail closed");
+  assert.match(source, /typeof cost !== "number" \|\| !Number\.isFinite\(cost\) \|\| cost !== 0/, "Missing, malformed, or non-zero cost must fail closed");
+  assert.match(source, /provider: \{ allow_fallbacks: false \}/, "Provider fallback must be disabled");
+  assert.match(source, /servedModel !== FREE_MODEL \|\| !servedModel\.endsWith\(":free"\)/, "The exact free model returned by the provider must be verified");
 }
 assert.match(conversa, /req\.body\?\.mode === "clinic"/);
 assert.match(conversa, /Carrer Exemple 10, Mataró/);
