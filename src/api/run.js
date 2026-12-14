@@ -30,7 +30,7 @@ export async function ask(system, task, context, maxTokens=1800, budget=null) {
           budget.calls++;
           budget.reservedOutputTokens+=maxTokens;
         }
-        response=await fetch(p.url,{method:"POST",headers:{Authorization:"Bearer "+p.key,"Content-Type":"application/json","HTTP-Referer":"https://agencia-ia-agent-0.vercel.app","X-Title":"Nexora IA"},body:JSON.stringify({model:p.model,messages:[{role:"system",content:system+(context?"\n\nMEMORIA RECIENTE:\n"+context:"")},{role:"user",content:task}],temperature:0.45,max_tokens:maxTokens,...(p.name==="OpenRouter"?{reasoning:{enabled:false}}:{})}),signal:AbortSignal.timeout(90000)});
+        response=await fetch(p.url,{method:"POST",headers:{Authorization:"Bearer "+p.key,"Content-Type":"application/json","HTTP-Referer":"https://agencia-ia-agent-0.vercel.app","X-Title":"Nexora IA"},body:JSON.stringify({model:p.model,messages:[{role:"system",content:system+(context?"\n\nMEMORIA RECIENTE:\n"+context:"")},{role:"user",content:task}],temperature:0.45,max_tokens:maxTokens,...(p.name==="OpenRouter"?{reasoning:{enabled:false},...(certificationMode?{provider:{allow_fallbacks:false},usage:{include:true}}:{})}:{})}),signal:AbortSignal.timeout(90000)});
         data=await response.json().catch(()=>({}));
         if(response.ok) break;
         last=p.name+" HTTP "+response.status+": "+(data.error?.message||JSON.stringify(data).slice(0,500));
@@ -50,6 +50,16 @@ export async function ask(system, task, context, maxTokens=1800, budget=null) {
         break;
       }
       if(!response?.ok) { failures.push(rateLimitError||last); if(certificationMode) throw new Error(failures.join(" | ")); continue; }
+      if(certificationMode && p.name==="OpenRouter") {
+        const reportedCost=data.usage?.cost;
+        if(typeof reportedCost!=="number" || !Number.isFinite(reportedCost) || reportedCost!==0) {
+          throw new Error("Certificación detenida: OpenRouter no confirma un coste exactamente cero.");
+        }
+        const servedModel=typeof data.model==="string"?data.model.trim():"";
+        if(servedModel!==p.model || !servedModel.endsWith(":free")) {
+          throw new Error("Certificación detenida: el proveedor no confirma el modelo gratuito autorizado.");
+        }
+      }
       const answer=data.choices?.[0]?.message?.content;
       if(!answer) { last=p.name+" no devolvió contenido."; failures.push(last); continue; }
       return {answer,provider:p.name,model:p.model};
