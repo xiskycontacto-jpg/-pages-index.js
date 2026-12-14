@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 const conversa = await readFile(new URL("../src/api/conversa.js", import.meta.url), "utf8");
 const demo = await readFile(new URL("../src/api/demo.js", import.meta.url), "utf8");
 const page = await readFile(new URL("../src/public/recepcionista-clinica.html", import.meta.url), "utf8");
+const providerStatus = await readFile(new URL("../src/api/provider-status.js", import.meta.url), "utf8");
 
 for (const source of [conversa, demo]) {
   assert.match(source, /nvidia\/nemotron-3\.5-lightning:free/, "Public demos must pin the free model");
@@ -25,5 +26,8 @@ assert.match(page, /SpeechRecognition/);
 assert.match(page, /speechSynthesis/);
 assert.match(page, /datos.*ficticios/i);
 assert.match(page, /no reserva ni confirma citas/i);
+assert.match(providerStatus, /req\.method !== "GET"/, "Provider diagnostics must be GET-only");
+assert.doesNotMatch(providerStatus, /chat\/completions|req\.query\?\.smoke|method: "POST"/, "Provider diagnostics must never trigger inference");
+assert.match(providerStatus, /inference_requests_made: 0/);
 
 console.log("PASS public free demos: shared 25/day cap, fixed :free model, no paid fallback, no clinic data persistence, and clinic-demo safety contract.");
