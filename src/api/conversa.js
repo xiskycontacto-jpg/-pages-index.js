@@ -77,6 +77,8 @@ export default async function handler(req, res) {
       },
       body: JSON.stringify({
         model: FREE_MODEL,
+        // Never retry through another provider; fail rather than route elsewhere.
+        provider: { allow_fallbacks: false },
         messages: [{ role: "system", content: mode === "clinic" ? clinicSystem : discoverySystem }, ...clean.slice(-6)],
         temperature: mode === "clinic" ? 0.35 : 0.4,
         max_tokens: mode === "clinic" ? 450 : 400,
@@ -99,13 +101,18 @@ export default async function handler(req, res) {
       });
     }
     const cost = payload.usage?.cost;
-    if (cost !== undefined && cost !== null && Number(cost) > 0) {
-      console.error("Nexora free demo returned unexpected non-zero cost", { model: FREE_MODEL, mode });
-      return res.status(503).json({ ok: false, error: "La respuesta del proveedor no confirma coste cero. La demo se ha detenido por seguridad." });
+    if (typeof cost !== "number" || !Number.isFinite(cost) || cost !== 0) {
+      console.error("Nexora free demo could not verify an exact zero cost", { model: FREE_MODEL, mode, costReported: typeof cost });
+      return res.status(503).json({ ok: false, error: "El proveedor no confirma un coste exactamente cero. La demo se ha detenido por seguridad." });
+    }
+    const servedModel = typeof payload.model === "string" ? payload.model.trim() : "";
+    if (servedModel !== FREE_MODEL || !servedModel.endsWith(":free")) {
+      console.error("Nexora free demo received an unexpected model", { expectedModel: FREE_MODEL, servedModel: servedModel || "missing", mode });
+      return res.status(503).json({ ok: false, error: "El proveedor no confirma el modelo gratuito autorizado. La demo se ha detenido por seguridad." });
     }
     const answer = String(payload.choices?.[0]?.message?.content || "").trim().slice(0, 2200);
     if (!answer) return res.status(503).json({ ok: false, error: "La IA gratuita no ha devuelto una respuesta válida." });
-    return res.status(200).json({ ok: true, answer, model: FREE_MODEL, free_only: true, mode, persisted: false });
+    return res.status(200).json({ ok: true, answer, model: servedModel, cost: 0, free_only: true, mode, persisted: false });
   } catch (error) {
     return res.status(503).json({ ok: false, error: "No se pudo conectar con la IA gratuita. No hay alternativa de pago activada." });
   }
