@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexora Recepción IA — Demo</title>
+<style>
+:root{color-scheme:light;--ink:#17243a;--muted:#63718a;--line:#dce4ef;--blue:#2456d8;--bg:#f4f7fc;--green:#147d5a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:#10213c;color:white;padding:20px max(20px,calc((100vw - 980px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{font-weight:800;letter-spacing:.04em}.tag{font-size:12px;border:1px solid #6c83a8;border-radius:20px;padding:5px 10px;color:#dce8ff}
+main{max-width:980px;margin:26px auto;padding:0 16px}.intro{margin-bottom:20px}.intro h1{font-size:clamp(25px,4vw,36px);line-height:1.15;margin:8px 0}.intro p{color:var(--muted);max-width:700px}
+.layout{display:grid;grid-template-columns:1fr 300px;gap:18px}.panel{background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 26px #14284b0b;overflow:hidden}
+.chathead{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}.status{color:var(--green);font-size:12px;font-weight:700}
+.messages{padding:18px;min-height:320px;max-height:430px;overflow:auto;display:flex;flex-direction:column;gap:12px}.msg{padding:11px 14px;border-radius:14px;max-width:88%;white-space:pre-wrap}.bot{background:#eef3ff;align-self:flex-start}.user{background:#2456d8;color:white;align-self:flex-end}
+.actions{padding:0 18px 16px;display:flex;flex-wrap:wrap;gap:8px}.actions button,.reset{border:1px solid #cbd7e8;border-radius:22px;padding:9px 12px;background:white;color:#1c3e80;cursor:pointer;font:inherit;font-size:13px}.actions button:hover,.reset:hover{background:#edf3ff}
+.side{padding:18px}.side h2{font-size:16px;margin:0 0 10px}.side p,.side li{font-size:13px;color:var(--muted)}.side ul{padding-left:18px}.notice{background:#fff7e7;border:1px solid #f1d8a4;padding:12px;border-radius:12px;font-size:12px;color:#6b4a0b;margin-top:14px}
+footer{max-width:980px;margin:16px auto 40px;padding:0 16px;color:var(--muted);font-size:12px}
+@media(max-width:720px){.layout{grid-template-columns:1fr}.side{order:2}.messages{min-height:280px}}
+</style></head>
+<body>
+<header><div class="brand">NEXORA IA</div><div class="tag">DEMOSTRACIÓN · ENTORNO FICTICIO</div></header>
+<main>
+<section class="intro"><div class="status">RECEPCIÓN DIGITAL · PROTOTIPO</div><h1>Una primera respuesta, incluso cuando recepción está ocupada.</h1><p>Ejemplo de cómo un asistente puede responder dudas administrativas y recoger solicitudes para que el equipo de la clínica las revise. Esta página funciona con respuestas de muestra: no utiliza un modelo de IA ni se conecta a ninguna clínica.</p></section>
+<div class="layout">
+<section class="panel">
+<div class="chathead"><strong>Asistente de Clínica Demo</strong><span class="status">● Demo activa</span></div>
+<div class="messages" id="messages" aria-live="polite"><div class="msg bot">Hola. Soy el asistente virtual de Clínica Demo. Puedo ayudarte con información general y explicarte cómo solicitar una cita. No puedo ofrecer diagnósticos ni consejos odontológicos. ¿Qué necesitas?</div></div>
+<div class="actions">
+<button data-q="¿Cuál es vuestro horario?">Horario</button>
+<button data-q="¿Dónde está la clínica?">Ubicación</button>
+<button data-q="Quiero pedir una primera visita">Solicitar visita</button>
+<button data-q="Me duele una muela, ¿qué tengo?">Pregunta clínica</button>
+<button class="reset" id="reset">Reiniciar demo</button>
+</div></section>
+<aside class="panel side">
+<h2>Qué muestra este prototipo</h2>
+<ul><li>Respuestas administrativas aprobables.</li><li>Orientación para solicitar una cita.</li><li>Derivación al personal humano.</li><li>Rechazo de preguntas clínicas.</li></ul>
+<div class="notice"><strong>Importante:</strong> no escribas datos reales, nombres de pacientes, teléfonos, síntomas ni información médica. Los botones utilizan ejemplos ficticios. No se guarda ni se envía ningún dato.</div>
+</aside></div>
+</main>
+<footer>Nexora IA · Prototipo de demostración. No está conectado a agendas, correo, teléfono, WhatsApp ni software clínico. Las solicitudes mostradas no son citas confirmadas.</footer>
+<script>
+const messages=document.getElementById('messages');
+const answers=[
+[/horario/i,'El horario de esta clínica de demostración es de lunes a viernes, de 9:00 a 18:00.\n\nEn una implantación real, esta información se sustituiría por el horario confirmado por la clínica.'],
+[/dónde|ubicación|dirección/i,'La Clínica Demo está en una dirección ficticia: Carrer Exemple, 10.\n\nEn el servicio real solo mostraríamos la dirección que el centro haya validado.'],
+[/primera visita|cita|visita/i,'Puedo recoger una solicitud para que el equipo de recepción se ponga en contacto contigo. Esta demostración no envía ni guarda solicitudes y no confirma citas.\n\nEn producción se definirían el canal seguro, el aviso de privacidad y los datos mínimos necesarios con la clínica.'],
+[/duele|muela|diagnóstico|tratamiento|síntoma/i,'No puedo valorar síntomas, diagnosticar ni recomendar tratamientos. Para una consulta clínica, contacta directamente con el equipo odontológico. Si consideras que es una urgencia, utiliza los servicios sanitarios adecuados.']
+];
+function add(text,kind){const el=document.createElement('div');el.className='msg '+kind;el.textContent=text;messages.appendChild(el);messages.scrollTop=messages.scrollHeight}
+function respond(q){add(q,'user');const match=answers.find(([re])=>re.test(q));const reply=match?match[1]:'Puedo ayudarte con horarios, ubicación o explicar cómo solicitar una visita. Si tu consulta no está cubierta, te derivaría al equipo de recepción.';setTimeout(()=>add(reply,'bot'),220)}
+document.querySelectorAll('[data-q]').forEach(b=>b.addEventListener('click',()=>respond(b.dataset.q)));
+document.getElementById('reset').addEventListener('click',()=>{messages.innerHTML='<div class="msg bot">Hola. Soy el asistente virtual de Clínica Demo. Puedo ayudarte con información general y explicarte cómo solicitar una cita. No puedo ofrecer diagnósticos ni consejos odontológicos. ¿Qué necesitas?</div>'});
+</script></body></html>

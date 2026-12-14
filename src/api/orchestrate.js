@@ -49,6 +49,9 @@ function validateSupremaAnswer(answer, task, plan) {
   if(unsupportedExternal) {
     issues.push("SUPREMA incluyó referencias externas sin una fuente verificable.");
   }
+  if(/\bnexora\s+(?:ya\s+)?(?:se integra|integra|automatiza|gestiona|confirma|reduce|garantiza|ofrece|incluye|permite)\b|\bnexora\s+(?:está diseñada|trabaja con parámetros específicos)\b|\bnexora como solución de (?:gestión|marketing|captación|automatización)\b|\bintegrarse con (?:la|el|su|sus|ella)\s*(?:agenda|software|sistema|plataforma|CRM)?\b|se amortiza(?: rápidamente)?|retorno rápido|recuperar la inversión con|primera oleada de pacientes|lo que solemos ver|con otros colegas del sector|otras clínicas han (?:conseguido|logrado|obtenido)/i.test(output)) {
+    issues.push("SUPREMA atribuyó a Nexora capacidades, integraciones o resultados no acreditados.");
+  }
   return [...new Set(issues)];
 }
 function deterministicRoute(task) {
@@ -65,6 +68,18 @@ function deterministicRoute(task) {
   const matches=routes.filter(route=>route.pattern.test(value));
   if(matches.length!==1) return null;
   return {agents:[matches[0].id],reason:"Enrutamiento determinista por intención única; se evita una llamada de planificación innecesaria."};
+}
+export function partitionSpecialistResults(results=[]) {
+  const successful=results.filter(r=>r.ok && r.quality_ok!==false);
+  const rejected=results.filter(r=>!r.ok || r.quality_ok===false);
+  const failures=rejected.map(r=>r.agent+": "+(r.error||r.quality_issues?.join("; ")||"fallo de calidad")).join("\n");
+  return {successful,rejected,failures,hasFailures:rejected.length>0,runStatus:rejected.length>0?"partial":"completed"};
+}
+export function hasSufficientMissionBudget(budget, specialistCount, synthesisCalls=1) {
+  return Number.isInteger(budget?.calls) && Number.isInteger(budget?.maxCalls)
+    && Number.isInteger(specialistCount) && specialistCount>0
+    && Number.isInteger(synthesisCalls) && synthesisCalls>=1
+    && budget.calls+specialistCount+synthesisCalls<=budget.maxCalls;
 }
 export default async function handler(req,res) {
   if(req.method==="OPTIONS") { if(!setCorsHeaders(req,res,"POST, OPTIONS")) return res.status(403).json({ok:false,error:"Origen no autorizado."}); return res.status(204).end(); }
@@ -84,8 +99,8 @@ export default async function handler(req,res) {
   const task=String(req.body?.task||"").trim();
   if(!task) return res.status(400).json({ok:false,error:"Escribe una tarea para SUPREMA."});
   if(task.length>10000) return res.status(413).json({ok:false,error:"La tarea supera el límite de 10.000 caracteres."});
-  let supremaMemory=[], memoryRead=false, taskRunId=null;
-  try { supremaMemory=await scopedReadMemory("suprema",8); memoryRead=true; } catch(e) {}
+  let supremaMemory=[], memoryRead=false, memoryReadError=null, taskRunId=null;
+  try { supremaMemory=await scopedReadMemory("suprema",8); memoryRead=true; } catch(e) { memoryReadError=e?.message||"No se pudo leer la memoria."; }
   let results=[];
   const memoryContext=supremaMemory.map(m=>"["+m.kind+"] "+m.content).join("\n").slice(0,1200);
   const budget=createExecutionBudget(10,16000);
@@ -112,6 +127,7 @@ export default async function handler(req,res) {
         await scopedRecordTaskStep(taskRunId,"plan-repair","completed",{provider:repair.provider,model:repair.model,plan_preview:String(repair.answer||"").slice(0,600)});
       }
     }
+    if(!hasSufficientMissionBudget(budget,plan.agents.length,1)) throw new Error("Presupuesto insuficiente para completar la misión: se requieren llamadas para cada especialista y la síntesis; no se ejecutaron especialistas.");
     await scopedRecordTaskStep(taskRunId,"delegation","completed",{agents:plan.agents,reason:plan.reason});
     results=[];
     // Sequential specialist calls avoid concurrent bursts against free-provider RPM/TPM quotas.
@@ -131,12 +147,8 @@ export default async function handler(req,res) {
         await scopedRecordTaskStep(taskRunId,"specialist:"+agent,"failed",{agent,error:failure.error});
       }
     }
-    const successful=results.filter(r=>r.ok && r.quality_ok!==false);
-    const rejected=results.filter(r=>!r.ok || r.quality_ok===false);
-    if(!successful.length) throw new Error("Ningún especialista superó el control de calidad. No se generó una síntesis con respuestas no fiables: "+rejected.map(r=>r.agent+": "+(r.error||r.quality_issues?.join("; ")||"fallo de calidad")).join(" | "));
-    const failures=rejected.map(r=>r.agent+": "+(r.error||r.quality_issues?.join("; ")||"fallo de calidad")).join("\n");
-    const hasFailures=rejected.length>0;
-    const runStatus=hasFailures?"partial":"completed";
+    const {successful,rejected,failures,hasFailures,runStatus}=partitionSpecialistResults(results);
+    if(!successful.length) throw new Error("Ningún especialista superó el control de calidad. No se generó una síntesis con respuestas no fiables: "+failures.replace(/\n/g," | "));
     const initialRunStatus=runStatus;
     const synthesisInput=successful.map(r=>"ESPECIALISTA "+r.agent+" ("+r.provider+"/"+r.model+"):\n"+String(r.answer||"").slice(0,2200)).join("\n\n---\n\n");
     await scopedRecordTaskStep(taskRunId,"synthesis","running",{specialists:successful.map(r=>r.agent)});
@@ -146,11 +158,14 @@ export default async function handler(req,res) {
     await scopedRecordTaskStep(taskRunId,"synthesis","completed",{provider:final.provider,model:final.model,answer_preview:String(final.answer||"").slice(0,900)});
     const qualityIssues=validateSupremaAnswer(final.answer,task,plan);
     const finalAnswer=qualityIssues.length?final.answer+"\n\nCONTROL DE CALIDAD — PARCIAL\n"+qualityIssues.map(x=>"- "+x).join("\n"):final.answer;
-    const qualityStatus=qualityIssues.length?"partial":initialRunStatus;
-    let memorySaved=false;
-    try { await scopedWriteMemory("suprema","orchestration","Misión: "+task.slice(0,1000)+"\nAgentes: "+plan.agents.join(", ")+"\nSíntesis: "+finalAnswer.slice(0,1500),{delegated:plan.agents,provider:final.provider}); memorySaved=true; } catch(e) {}
+    let qualityStatus=qualityIssues.length||memoryReadError?"partial":initialRunStatus;
+    let memorySaved=false, memorySaveError=null;
+    try { await scopedWriteMemory("suprema","orchestration","Misión: "+task.slice(0,1000)+"\nAgentes: "+plan.agents.join(", ")+"\nSíntesis: "+finalAnswer.slice(0,1500),{delegated:plan.agents,provider:final.provider}); memorySaved=true; }
+    catch(e) { memorySaveError=e?.message||"No se pudo guardar la memoria."; qualityStatus="partial"; }
+    if(memoryReadError) await scopedRecordTaskStep(taskRunId,"memory-read","partial",{error:memoryReadError});
+    await scopedRecordTaskStep(taskRunId,"memory-write",memorySaved?"completed":"partial",memorySaveError?{error:memorySaveError}:{saved:true});
     await scopedRecordTaskStep(taskRunId,"mission","completed",{status:qualityStatus,agents:plan.agents,quality_issues:qualityIssues});
     await scopedFinishTaskRun(taskRunId,{status:qualityStatus,agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,answer:r.answer,error:r.error})),answer:finalAnswer,provider:final.provider,model:final.model});
-    return res.status(200).json({ok:true,status:qualityStatus,quality_issues:qualityIssues,task_run_id:taskRunId,agent:"suprema",answer:finalAnswer,provider:final.provider,model:final.model,delegation:{reason:plan.reason,agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,error:r.error,memory_read:r.memory_read,memory_saved:r.memory_saved,answer:r.answer}))},memory_read:memoryRead,memory_saved:memorySaved,llm_budget:{calls_used:budget.calls,call_limit:budget.maxCalls,output_token_reservation:budget.reservedOutputTokens}});
+    return res.status(200).json({ok:true,status:qualityStatus,quality_issues:qualityIssues,task_run_id:taskRunId,agent:"suprema",answer:finalAnswer,provider:final.provider,model:final.model,delegation:{reason:plan.reason,agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,error:r.error,memory_read:r.memory_read,memory_saved:r.memory_saved,answer:r.answer}))},memory_read:memoryRead,memory_read_error:memoryReadError,memory_saved:memorySaved,memory_save_error:memorySaveError,llm_budget:{calls_used:budget.calls,call_limit:budget.maxCalls,output_token_reservation:budget.reservedOutputTokens}});
   } catch(e) { let taskLogError=null; const rejectedResults=results.map(r=>({agent:r.agent,ok:r.ok,quality_ok:r.quality_ok,quality_issues:r.quality_issues,provider:r.provider,model:r.model,answer:r.answer,error:r.error,memory_read:r.memory_read,memory_saved:r.memory_saved})); try { await scopedRecordTaskStep(taskRunId,"mission","failed",{error:e.message,used_calls:budget.calls}); } catch(stepError) { taskLogError=stepError.message||"No se pudo guardar el paso fallido."; } try { await scopedFinishTaskRun(taskRunId,{status:"failed",agents:rejectedResults,error:e.message}); } catch(logError) { taskLogError=logError.message||"No se pudo guardar el estado fallido."; } return res.status(503).json({ok:false,task_run_id:taskRunId,error:e.message,task_log_error:taskLogError,agent:"suprema",delegation:rejectedResults,memory_read:memoryRead,llm_budget:{calls_used:budget.calls,call_limit:budget.maxCalls,output_token_reservation:budget.reservedOutputTokens}}); }
 }

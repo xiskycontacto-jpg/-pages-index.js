@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Nexora IA · Recepción virtual de clínica · Demo</title>
+<style>
+:root{color-scheme:light;--ink:#17243a;--muted:#63718a;--line:#dce4ef;--blue:#2456d8;--bg:#f4f7fc;--green:#147d5a;--amber:#fff7e7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:#10213c;color:white;padding:18px max(18px,calc((100vw - 1000px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font-weight:850;letter-spacing:.08em}.tag{font-size:11px;border:1px solid #6c83a8;border-radius:20px;padding:5px 10px;color:#dce8ff}
+main{max-width:1000px;margin:26px auto;padding:0 16px}.intro{margin-bottom:18px}.intro h1{font-size:clamp(26px,4vw,38px);line-height:1.12;margin:8px 0}.intro p{color:var(--muted);max-width:760px}
+.notice{background:var(--amber);border:1px solid #f1d8a4;color:#6b4a0b;border-radius:12px;padding:12px 14px;font-size:13px;margin:16px 0}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:18px}.panel{background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 26px #14284b0b;overflow:hidden}
+.chathead{padding:15px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px}.status{color:var(--green);font-size:12px;font-weight:750}
+.messages{padding:18px;min-height:320px;max-height:440px;overflow:auto;display:flex;flex-direction:column;gap:12px}.msg{padding:11px 14px;border-radius:14px;max-width:90%;white-space:pre-wrap;overflow-wrap:anywhere}.bot{background:#eef3ff;align-self:flex-start}.user{background:#2456d8;color:white;align-self:flex-end}
+.controls{padding:0 18px 17px}.controls textarea{width:100%;min-height:84px;resize:vertical;background:#fbfcff;border:1px solid #cbd7e8;border-radius:12px;color:var(--ink);padding:12px;font:inherit}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}button,select{font:inherit;border-radius:10px;padding:10px 13px}button{border:0;background:var(--blue);color:white;font-weight:800;cursor:pointer}button.secondary{background:white;color:#1c3e80;border:1px solid #cbd7e8}button:disabled{opacity:.5;cursor:wait}select{background:white;border:1px solid #cbd7e8;color:var(--ink)}
+.statusline{font-size:12px;color:var(--muted);min-height:18px;margin-top:8px}.side{padding:18px}.side h2{font-size:16px;margin:0 0 10px}.side p,.side li{font-size:13px;color:var(--muted)}.side ul{padding-left:18px}.side .warning{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
+footer{max-width:1000px;margin:16px auto 38px;padding:0 16px;color:var(--muted);font-size:12px}a{color:var(--blue)}
+@media(max-width:740px){.layout{grid-template-columns:1fr}.side{order:2}.messages{min-height:280px;max-height:55vh}}
+</style>
+</head>
+<body>
+<header><div class="brand">NEXORA IA</div><div class="tag">DEMOSTRACIÓN · CLÍNICA FICTICIA · IA GRATUITA</div></header>
+<main>
+<section class="intro">
+<div class="status">RECEPCIÓN DIGITAL · PROTOTIPO CON IA</div>
+<h1>Prueba una conversación con una recepcionista virtual</h1>
+<p>Haz preguntas administrativas como si hablaras con la recepción de una clínica. Puedes escribir o hablar; la respuesta se genera con un modelo de IA gratuito.</p>
+<div class="notice"><strong>Importante:</strong> Clínica Demo y sus datos son ficticios. Esta prueba no está conectada a una clínica real, no reserva ni confirma citas, no recoge solicitudes y no se conecta a agendas, WhatsApp, correo ni teléfono. No escribas nombres, teléfonos, síntomas ni datos de pacientes o de salud. La conversación se envía al proveedor de IA y no se guarda en la memoria de Nexora.</div>
+</section>
+<div class="layout">
+<section class="panel">
+<div class="chathead"><strong>Recepción virtual · Clínica Demo</strong><span class="status">● Demo IA</span></div>
+<div class="messages" id="messages" aria-live="polite">
+<div class="msg bot">Hola. Soy la recepcionista virtual de Clínica Demo, un centro ficticio. Puedo mostrarte cómo respondería a preguntas administrativas. ¿Quieres consultar el horario, la ubicación de ejemplo o cómo funcionaría una solicitud de primera visita?</div>
+</div>
+<div class="controls">
+<label for="reply">Tu mensaje</label>
+<textarea id="reply" maxlength="900" placeholder="Ejemplo: ¿Cuál es vuestro horario?"></textarea>
+<div class="row">
+<button id="send">Enviar</button>
+<button class="secondary" id="mic" type="button">Hablar</button>
+<button class="secondary" id="stop" type="button" disabled>Detener</button>
+<button class="secondary" id="read" type="button">Repetir voz</button>
+<select id="language" aria-label="Idioma de voz"><option value="es-ES">Castellano</option><option value="ca-ES">Català</option><option value="en-US">English</option><option value="fr-FR">Français</option><option value="de-DE">Deutsch</option><option value="ja-JP">日本語</option><option value="zh-CN">中文</option></select>
+<button class="secondary" id="reset" type="button">Reiniciar</button>
+</div>
+<div class="statusline" id="status" role="status">Modelo gratuito limitado. Si el proveedor alcanza su cuota, la demo se detendrá sin recurrir a un modelo de pago.</div>
+</div>
+</section>
+<aside class="panel side">
+<h2>Qué puedes probar</h2>
+<ul>
+<li>Preguntas sobre horario y ubicación ficticios.</li>
+<li>Cómo explicar una primera visita.</li>
+<li>Preguntas fuera de la información disponible.</li>
+<li>Derivación de consultas clínicas al equipo sanitario.</li>
+<li>Conversación por voz del navegador, si es compatible.</li>
+</ul>
+<p class="warning"><strong>Lo que aún no hace:</strong> no consulta agendas, no confirma citas, no envía WhatsApp ni correos, no recoge datos de contacto y no atiende urgencias médicas. Estas funciones requerirían desarrollo, autorización e integración con cada clínica.</p>
+<p><a href="/conversa.html">Volver a Nexora Conversa</a></p>
+</aside>
+</div>
+</main>
+<footer>Nexora IA · Prototipo de recepción con IA. Datos ficticios y conversación no persistente.</footer>
+<script>
+const $=id=>document.getElementById(id);
+const messages=$("messages"),reply=$("reply"),history=[];
+let recognition=null,busy=false,lastAssistant="Hola. Soy la recepcionista virtual de Clínica Demo, un centro ficticio.";
+function add(text,kind){const el=document.createElement("div");el.className="msg "+kind;el.textContent=text;messages.appendChild(el);messages.scrollTop=messages.scrollHeight;if(kind==="bot")lastAssistant=text;}
+function speak(text){
+ if(!("speechSynthesis"in window)){$("status").textContent="Respuesta recibida. Este navegador no ofrece lectura de voz.";return;}
+ window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=$("language").value;u.rate=1;
+ u.onstart=()=>{$("status").textContent="La recepcionista está hablando…"};
+ u.onend=()=>{$("status").textContent="Respuesta terminada."};
+ u.onerror=()=>{$("status").textContent="No se pudo reproducir la voz; puedes leer la respuesta en pantalla."};
+ window.speechSynthesis.speak(u);
+}
+async function sendMessage(value){
+ const text=String(value||"").trim();if(!text||busy)return;
+ if(text.length>900){$("status").textContent="Máximo 900 caracteres por mensaje.";return;}
+ busy=true;$("send").disabled=true;$("mic").disabled=true;reply.value="";
+ add(text,"user");history.push({role:"user",content:text});add("Estoy preparando la respuesta…","bot");const pending=messages.lastElementChild;
+ try{
+  const response=await fetch("/api/conversa",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({mode:"clinic",messages:history.slice(-6)})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.ok)throw new Error(data.error||"La demostración no está disponible.");
+  pending.textContent=data.answer;lastAssistant=data.answer;history.push({role:"assistant",content:data.answer});while(history.length>8)history.shift();speak(data.answer);
+ }catch(error){pending.textContent=error.message||"No se pudo obtener respuesta.";$("status").textContent="La demo gratuita puede estar limitada. No se ha activado ningún servicio de pago.";}
+ finally{busy=false;$("send").disabled=false;$("mic").disabled=false;reply.focus();}
+}
+$("send").addEventListener("click",()=>sendMessage(reply.value));
+reply.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();sendMessage(reply.value);}});
+$("read").addEventListener("click",()=>speak(lastAssistant));
+$("reset").addEventListener("click",()=>{history.length=0;messages.innerHTML="";lastAssistant="Hola. Soy la recepcionista virtual de Clínica Demo, un centro ficticio.";add(lastAssistant+" Puedo mostrarte cómo respondería a preguntas administrativas. ¿Qué necesitas?","bot");if("speechSynthesis"in window)window.speechSynthesis.cancel();$("status").textContent="Conversación reiniciada. La cuota gratuita utilizada no se reinicia.";});
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+$("mic").addEventListener("click",()=>{
+ if(!SpeechRecognition){$("status").textContent="El reconocimiento de voz no está disponible en este navegador. Escribe tu mensaje.";return;}
+ if(recognition){try{recognition.stop()}catch{}}
+ recognition=new SpeechRecognition();recognition.lang=$("language").value;recognition.continuous=false;recognition.interimResults=false;recognition.maxAlternatives=1;
+ recognition.onstart=()=>{$("mic").disabled=true;$("stop").disabled=false;$("status").textContent="Escuchando…"};
+ recognition.onresult=event=>{const transcript=event.results?.[0]?.[0]?.transcript||"";$("status").textContent="He entendido: "+transcript;sendMessage(transcript);};
+ recognition.onerror=event=>{$("status").textContent=event.error==="not-allowed"?"Permite el acceso al micrófono en el navegador.":"No se pudo reconocer la voz: "+event.error;};
+ recognition.onend=()=>{$("mic").disabled=busy;$("stop").disabled=true;};
+ try{recognition.start()}catch(error){$("status").textContent="No se pudo iniciar el micrófono: "+error.message;$("mic").disabled=false;$("stop").disabled=true;}
+});
+$("stop").addEventListener("click",()=>{if(recognition){try{recognition.stop()}catch{}}if("speechSynthesis"in window)window.speechSynthesis.cancel();$("status").textContent="Voz detenida.";});
+$("language").addEventListener("change",()=>{if(recognition){try{recognition.stop()}catch{}}$("status").textContent="Idioma de voz actualizado.";});
+</script>
+</body>
+</html>
