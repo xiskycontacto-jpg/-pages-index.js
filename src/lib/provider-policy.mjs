@@ -12,7 +12,7 @@ export function resolveProviders(env = process.env) {
   const certification = env.NEXORA_CERTIFICATION_MODE === "true";
   if (certification) {
     const id = String(env.NEXORA_CERTIFICATION_PROVIDER || "").trim().toLowerCase();
-    if (!PROVIDERS[id]) throw new Error("Certificación bloqueada: selecciona un único proveedor explícito (groq u openrouter).");
+    if (id !== "openrouter") throw new Error("Certificación bloqueada: para verificar coste exactamente cero se exige OpenRouter con modelo :free.");
     if (env.NEXORA_CERTIFICATION_FREE_QUOTA_CONFIRMED !== "true") {
       throw new Error("Certificación bloqueada: la cuota gratuita debe verificarse y confirmarse en el panel del proveedor antes de ejecutar.");
     }
