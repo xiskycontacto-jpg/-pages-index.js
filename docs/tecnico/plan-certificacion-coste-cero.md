@@ -113,3 +113,15 @@ Obtener la lectura GET de `/api/provider-status` en la Preview protegida, confir
 - El enlace temporal fue revocado inmediatamente después del intento. No se desactivó SSO ni se cambió la protección del proyecto.
 - La lectura de logs runtime de Vercel para 24 horas falló porque el plan Hobby conserva una ventana inferior. El fallo de consulta no demuestra ausencia de errores ni de solicitudes.
 - Estado final de esta continuación: despliegue Preview READY; pruebas automatizadas previas PASS; diagnóstico runtime NO EJECUTADO; cuota actual NO VERIFICADA; cero llamadas de generación y cero créditos consumidos.
+
+
+### Endurecimiento adicional — 2026-12-14
+- Auditoría del flujo general de agentes: `src/api/run.js` utilizaba proveedor único y una sola tentativa en modo certificación, pero no comprobaba el coste reportado ni el modelo efectivamente servido. Se añadió rechazo obligatorio salvo `usage.cost === 0` y coincidencia exacta del modelo `:free`; para OpenRouter se envían `provider.allow_fallbacks=false` y `usage.include=true`.
+- La política de certificación se restringió a OpenRouter con modelo `:free`, porque es la ruta disponible en este entorno que permite verificar explícitamente coste cero. Groq queda fuera del modo de certificación estricta.
+- `src/api/provider-status.js` quedó limitado a GET. Se eliminó por completo la ruta POST y el parámetro `smoke=1`, que podían lanzar una inferencia. Las pruebas estáticas ahora exigen que el diagnóstico no contenga ninguna ruta de generación.
+- La variable `NEXORA_NONPROD_DATABASE_URL`, limitada a Preview de esta rama, se convirtió de tipo legible/encrypted a tipo Secret/Sensitive sin leer ni cambiar su valor. Verificación posterior: `visibility=secret`, `securityIssues=[]`. No afecta Production.
+- La variable `OPENROUTER_API_KEY` existe a nivel de proyecto para Preview, Production y Development; no se leyó su valor. La Preview de certificación hereda esa variable del proyecto.
+- Se intentó acceder al diagnóstico GET con un bypass temporal de 120 segundos; la herramienta web volvió a devolver Internal Error/URL no accesible. El bypass se revocó inmediatamente. No se llamó a `/api/provider-status`, no hubo inferencia ni consumo de cuota.
+- Deployment Preview posterior a los cambios de código: `dpl_86u96wAHo37hC1BsWa1DXirAnxQN`, READY, commit `f2d74ec9b57680e86d95344efa2f9a2290b8773a`. Production sigue intacta.
+- GitHub Actions run `49184940852` completó con éxito los pasos de política de proveedor, contratos simulados de agentes/orquestación, sintaxis y aislamiento de demo. Este run corresponde al commit `0bd58dcc1bcc2e91afa18b8a2a04e0d99e8902eb`; los cambios posteriores de diagnóstico GET-only aún requieren confirmación de CI.
+- Estado final: guardas de coste/modelo para ejecuciones generales implementadas; diagnóstico de proveedor solo lectura; secreto de DB protegido; Preview READY; conectividad real y cuota actual todavía NO VERIFICADAS; cero llamadas de generación.
