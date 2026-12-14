@@ -1,4 +1,5 @@
 import { neon } from "@neondatabase/serverless";
+import postgres from "postgres";
 import { createHash } from "node:crypto";
 
 export function resolveDatabaseUrl(env = process.env) {
@@ -50,6 +51,18 @@ export function resolveDatabaseUrl(env = process.env) {
 let client;
 function sql() {
   const url = resolveDatabaseUrl();
+  const host = new URL(url).hostname.toLowerCase();
+  // Prisma Postgres uses pooled PostgreSQL TCP. Disable prepared statements for PgBouncer
+  // transaction pooling; keep the existing Neon serverless driver for Neon URLs.
+  if (host === "pooled.db.prisma.io" || host.endsWith(".prisma.io")) {
+    return client || (client = postgres(url, {
+      max: 1,
+      idle_timeout: 20,
+      connect_timeout: 10,
+      prepare: false,
+      ssl: "require"
+    }));
+  }
   return client || (client = neon(url));
 }
 export function validTenantId(value) {
