@@ -23,9 +23,9 @@ export default async function handler(req, res) {
         body: JSON.stringify({
           model: "meta/muse-ember-1.1:free",
           messages: [{ role: "user", content: "Responde exactamente: OK" }],
-          max_tokens: 128,
+          max_tokens: 512,
           temperature: 0,
-          reasoning: { enabled: false },
+          reasoning: { effort: "minimal" },
           provider: { allow_fallbacks: false },
           stream: false
         }),
