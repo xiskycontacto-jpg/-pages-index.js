@@ -15,6 +15,9 @@ export default async function handler(req, res) {
     return res.status(405).json({ ok: false, error: "Método no permitido." });
   }
   if (!requireSameOrigin(req, res)) return;
+  if (process.env.NEXORA_PUBLIC_CONVERSA_ENABLED !== "true") {
+    return res.status(503).json({ ok: false, error: "La demo pública está pausada hasta verificar la cuota gratuita y autorizar las pruebas." });
+  }
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) return res.status(503).json({ ok: false, error: "La conversación IA gratuita no está configurada." });
 
