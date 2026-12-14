@@ -8,7 +8,7 @@ export default async function handler(req, res) {
     return res.status(404).json({ ok: false });
   }
 
-  const checkCatalog = async (name, url, key) => {
+  const checkCatalog = async (url, key) => {
     if (!key) return { configured: false, reachable: false, http_status: null, model_count: 0 };
     try {
       const response = await fetch(url, {
@@ -28,9 +28,42 @@ export default async function handler(req, res) {
     }
   };
 
-  const [groq, openrouter, openrouterKey] = await Promise.all([
-    checkCatalog("groq", "https://api.groq.com/openai/v1/models", process.env.GROQ_API_KEY),
-    checkCatalog("openrouter", "https://openrouter.ai/api/v1/models", process.env.OPENROUTER_API_KEY),
+  const checkTargetModel = async (key) => {
+    if (!key) return { checked: false, reason: "not_configured" };
+    const modelId = "nvidia/nemotron-3.5-lightning:free";
+    try {
+      const response = await fetch("https://openrouter.ai/api/v1/model/nvidia/nemotron-3.5-lightning:free", {
+        method: "GET",
+        headers: { Authorization: "Bearer " + key },
+        signal: AbortSignal.timeout(8000)
+      });
+      const payload = response.ok ? await response.json().catch(() => ({})) : {};
+      const model = payload.data || {};
+      if (!response.ok) return { checked: true, reachable: false, http_status: response.status, found: false, model_id: modelId };
+      return {
+        checked: true,
+        reachable: true,
+        http_status: response.status,
+        found: model.id === modelId,
+        model_id: model.id || null,
+        exact_free_variant: model.id === modelId,
+        name: model.name || null,
+        prompt_price_per_token: model.pricing?.prompt ?? null,
+        completion_price_per_token: model.pricing?.completion ?? null,
+        context_length: model.context_length ?? null,
+        supports_chat_completions: Array.isArray(model.supported_parameters)
+          ? model.supported_parameters.length > 0
+          : null,
+        checked_without_inference: true
+      };
+    } catch (error) {
+      return { checked: true, reachable: false, http_status: null, found: false, model_id: modelId, reason: "network_error" };
+    }
+  };
+
+  const [groq, openrouter, openrouterKey, targetModel] = await Promise.all([
+    checkCatalog("https://api.groq.com/openai/v1/models", process.env.GROQ_API_KEY),
+    checkCatalog("https://openrouter.ai/api/v1/models", process.env.OPENROUTER_API_KEY),
     (async () => {
       if (!process.env.OPENROUTER_API_KEY) return { reachable: false, reason: "not_configured" };
       try {
@@ -54,13 +87,15 @@ export default async function handler(req, res) {
       } catch (error) {
         return { reachable: false, reason: "network_error" };
       }
-    })()
+    })(),
+    checkTargetModel(process.env.OPENROUTER_API_KEY)
   ]);
   return res.status(200).json({
     ok: true,
     environment: "preview",
     checks: { groq, openrouter },
     openrouter_key_status: openrouterKey,
+    target_model: targetModel,
     inference_requests_made: 0,
     billing_or_remaining_quota_verified: !!openrouterKey.reachable
   });
