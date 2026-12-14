@@ -62,6 +62,8 @@ export default async function handler(req, res) {
       },
       body: JSON.stringify({
         model: FREE_MODEL,
+        // Never retry through another provider; fail rather than route elsewhere.
+        provider: { allow_fallbacks: false },
         messages: [{ role: "system", content: system }, { role: "user", content: task }],
         temperature: 0.35,
         max_tokens: 450,
@@ -78,13 +80,18 @@ export default async function handler(req, res) {
       return res.status(status).json({ ok: false, error: "La IA gratuita no está disponible ahora. No se ha usado ningún modelo de pago." });
     }
     const cost = payload.usage?.cost;
-    if (cost !== undefined && cost !== null && Number(cost) > 0) {
-      console.error("Nexora free demo returned unexpected non-zero cost", { model: FREE_MODEL });
-      return res.status(503).json({ ok: false, error: "La respuesta del proveedor no confirma coste cero. La demo se ha detenido por seguridad." });
+    if (typeof cost !== "number" || !Number.isFinite(cost) || cost !== 0) {
+      console.error("Nexora free demo could not verify an exact zero cost", { model: FREE_MODEL, costReported: typeof cost });
+      return res.status(503).json({ ok: false, error: "El proveedor no confirma un coste exactamente cero. La demo se ha detenido por seguridad." });
+    }
+    const servedModel = typeof payload.model === "string" ? payload.model.trim() : "";
+    if (servedModel !== FREE_MODEL || !servedModel.endsWith(":free")) {
+      console.error("Nexora free demo received an unexpected model", { expectedModel: FREE_MODEL, servedModel: servedModel || "missing" });
+      return res.status(503).json({ ok: false, error: "El proveedor no confirma el modelo gratuito autorizado. La demo se ha detenido por seguridad." });
     }
     const answer = String(payload.choices?.[0]?.message?.content || "").trim().slice(0, 1800);
     if (!answer) return res.status(503).json({ ok: false, error: "El agente no ha devuelto una respuesta válida." });
-    return res.status(200).json({ ok: true, agent, answer, demo: true, free_only: true, model: FREE_MODEL, remaining: 0 });
+    return res.status(200).json({ ok: true, agent, answer, demo: true, free_only: true, model: servedModel, cost: 0, remaining: 0 });
   } catch (error) {
     return res.status(503).json({ ok: false, error: "La demostración no está disponible temporalmente. No se ha usado un modelo de pago." });
   }
