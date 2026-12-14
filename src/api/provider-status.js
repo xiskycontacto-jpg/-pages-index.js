@@ -8,47 +8,6 @@ export default async function handler(req, res) {
     return res.status(404).json({ ok: false });
   }
 
-  if (req.query?.run_inference === "1") {
-    const key = process.env.OPENROUTER_API_KEY;
-    if (!key) return res.status(503).json({ ok: false, error: "OpenRouter key not configured" });
-    try {
-      const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Authorization": "Bearer " + key,
-          "Content-Type": "application/json",
-          "HTTP-Referer": "https://nexora-ia-web.vercel.app",
-          "X-Title": "Nexora model certification"
-        },
-        body: JSON.stringify({
-          model: "nvidia/nemotron-3.5-lightning:free",
-          messages: [{ role: "user", content: "Output exactly this text and nothing else: OK" }],
-          max_tokens: 128,
-          temperature: 0,
-          stream: false
-        }),
-        signal: AbortSignal.timeout(25000)
-      });
-      const payload = await response.json().catch(() => ({}));
-      const choice = payload.choices?.[0];
-      const answer = choice?.message?.content;
-      return res.status(200).json({
-        ok: response.ok && typeof answer === "string" && answer.trim().length > 0,
-        provider_http_status: response.status,
-        model_requested: "nvidia/nemotron-3.5-lightning:free",
-        model_returned: payload.model || null,
-        response_received: typeof answer === "string" && answer.trim().length > 0,
-        response_text: typeof answer === "string" ? answer.slice(0, 100) : null,
-        finish_reason: choice?.finish_reason || null,
-        usage: payload.usage || null,
-        request_id: payload.id || null,
-        error: response.ok ? (payload.error?.message || null) : (payload.error?.message || "Provider request failed")
-      });
-    } catch (error) {
-      return res.status(200).json({ ok: false, model_requested: "nvidia/nemotron-3.5-lightning:free", response_received: false, error: "request_timeout_or_network_error" });
-    }
-  }
-
   const checkCatalog = async (url, key) => {
     if (!key) return { configured: false, reachable: false, http_status: null, model_count: 0 };
     try {
