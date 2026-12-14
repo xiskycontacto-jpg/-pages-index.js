@@ -10,7 +10,8 @@ const base = {
 
 assert.throws(() => resolveProviders({ ...base, NEXORA_CERTIFICATION_MODE: "true" }), /OpenRouter/);
 assert.throws(() => resolveProviders({ ...base, NEXORA_CERTIFICATION_MODE: "true", NEXORA_CERTIFICATION_PROVIDER: "groq", NEXORA_CERTIFICATION_FREE_QUOTA_CONFIRMED: "true", NEXORA_CERTIFICATION_MODEL: "test-groq-free-tier-model" }), /OpenRouter/);
-assert.throws(() => resolveProviders({ ...base, NEXORA_CERTIFICATION_MODE: "true", NEXORA_CERTIFICATION_PROVIDER: "groq", NEXORA_CERTIFICATION_FREE_QUOTA_CONFIRMED: "true" }), /modelo exacto/);
+assert.throws(() => resolveProviders({ ...base, NEXORA_CERTIFICATION_MODE: "true", NEXORA_CERTIFICATION_PROVIDER: "openrouter" }), /cuota gratuita/);
+assert.throws(() => resolveProviders({ ...base, NEXORA_CERTIFICATION_MODE: "true", NEXORA_CERTIFICATION_PROVIDER: "openrouter", NEXORA_CERTIFICATION_FREE_QUOTA_CONFIRMED: "true" }), /modelo exacto/);
 assert.throws(() => resolveProviders({ ...base, NEXORA_CERTIFICATION_MODE: "true", NEXORA_CERTIFICATION_PROVIDER: "openrouter", NEXORA_CERTIFICATION_FREE_QUOTA_CONFIRMED: "true", NEXORA_CERTIFICATION_MODEL: "openrouter/model" }), /:free/);
 
 const openrouter = resolveProviders({ ...base, NEXORA_CERTIFICATION_MODE: "true", NEXORA_CERTIFICATION_PROVIDER: "openrouter", NEXORA_CERTIFICATION_FREE_QUOTA_CONFIRMED: "true", NEXORA_CERTIFICATION_MODEL: "vendor/model:free" });
