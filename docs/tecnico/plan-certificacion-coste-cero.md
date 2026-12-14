@@ -96,7 +96,9 @@ Registrar por ejecución: commit, entorno, agente, ID de prueba, proveedor/model
 - Producción: sin cambios. No se realizó ninguna llamada de inferencia ni se consumió cuota gratuita.
 
 ### Verificación pendiente / bloqueos
-- La URL Preview y `/api/provider-status` no han podido consultarse desde el acceso web disponible; por tanto, la conectividad real de la ruta y la cuota gratuita actual de OpenRouter siguen sin verificar.
+- La URL Preview y `/api/provider-status` no han podido consultarse desde el acceso web disponible;
+- Se confirmó en la configuración del proyecto Vercel que `ssoProtection.enabled=true` para `deploymentType=preview`. Esto explica el bloqueo de acceso desde el navegador web utilizado. La protección SSO no se ha desactivado ni se ha creado un bypass.
+ por tanto, la conectividad real de la ruta y la cuota gratuita actual de OpenRouter siguen sin verificar.
 - `src/api/provider-status.js` dispone de una consulta GET de solo lectura para catálogo y cuota; no usar POST ni `?smoke=1`, porque esos modos hacen una llamada de inferencia.
 - La variable `NEXORA_PUBLIC_DEMO_ENABLED` no aparece configurada en el inventario de variables de proyecto. Por tanto, `/api/demo` continúa cerrado por defecto. La página clínica utiliza `/api/conversa`, que es una ruta distinta.
 - Vercel marca la variable cifrada `NEXORA_NONPROD_DATABASE_URL` con el aviso `readable-secret`. No se ha revelado ni modificado; revisar este aviso antes de una prueba real.
