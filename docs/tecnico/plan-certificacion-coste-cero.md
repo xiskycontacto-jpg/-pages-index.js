@@ -125,3 +125,14 @@ Obtener la lectura GET de `/api/provider-status` en la Preview protegida, confir
 - Deployment Preview posterior a los cambios de código: `dpl_86u96wAHo37hC1BsWa1DXirAnxQN`, READY, commit `f2d74ec9b57680e86d95344efa2f9a2290b8773a`. Production sigue intacta.
 - GitHub Actions run `49184940852` completó con éxito los pasos de política de proveedor, contratos simulados de agentes/orquestación, sintaxis y aislamiento de demo. Este run corresponde al commit `0bd58dcc1bcc2e91afa18b8a2a04e0d99e8902eb`; los cambios posteriores de diagnóstico GET-only aún requieren confirmación de CI.
 - Estado final: guardas de coste/modelo para ejecuciones generales implementadas; diagnóstico de proveedor solo lectura; secreto de DB protegido; Preview READY; conectividad real y cuota actual todavía NO VERIFICADAS; cero llamadas de generación.
+
+
+### Cierre de esta sesión — 2026-12-14
+- Se pausó la inferencia pública de `/api/conversa`: requiere `NEXORA_PUBLIC_CONVERSA_ENABLED=true`. La ausencia de esa variable mantiene la demo bloqueada por defecto hasta comprobar cuota y autorizar pruebas.
+- Se cambió `NEXORA_CERTIFICATION_FREE_QUOTA_CONFIRMED` a `false` en la Preview de la rama clínica. La confirmación anterior era histórica y no se reutiliza como prueba de cuota actual; el modo de certificación queda bloqueado antes de cualquier inferencia.
+- GitHub Actions run `49185209689` — PASS. Los cuatro pasos de pruebas: política fail-closed, contratos simulados de agentes/orquestación, sintaxis de endpoints y seguridad/aislamiento de la demo pública. Commit probado: `d0018197ddf5d762dd0c75896c7c294e4059c7c5`.
+- Vercel Preview deployment `dpl_CKX5y8D7hg9PmNLsXTC7rDj33MfF` — READY, branch clínica, commit `d0018197ddf5d762dd0c75896c7c294e4059c7c5`. `target=null` en el registro API y la tarjeta lo identifica como Preview; el deployment de Production permanece `dpl_JDe8btzhdpqbRPTxTMA7eHWGb9iM`.
+- La variable de base de datos no productiva ahora figura como Secret/Sensitive y sin alertas de seguridad. Su valor no se leyó ni cambió; el despliegue nuevo se creó después de la conversión.
+- No se ejecutó el endpoint de diagnóstico porque el acceso web no pudo abrir la Preview ni con bypass temporal. Los bypass temporales creados en esta sesión se revocaron; SSO sigue activo.
+- No se hicieron llamadas de inferencia, no se consumió cuota gratuita, no se activó ningún proveedor de pago y no se modificó Production.
+- Pendiente real: lectura GET del diagnóstico para verificar conectividad y cuota actual; después, autorización explícita separada para una única llamada de prueba con coste observado exactamente cero. Hasta entonces, demo pública y certificación de IA permanecen bloqueadas.
