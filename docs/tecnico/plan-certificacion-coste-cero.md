@@ -106,3 +106,10 @@ Registrar por ejecución: commit, entorno, agente, ID de prueba, proveedor/model
 
 ### Próximo paso seguro
 Obtener la lectura GET de `/api/provider-status` en la Preview protegida, confirmar cuota gratuita disponible y comprobar el aviso de seguridad de la base aislada. Solo después, y manteniendo el modelo fijado, el fallback desactivado y el control estricto de coste, valorar una única llamada de prueba autorizada.
+
+
+### Continuación de comprobaciones — 2026-12-14
+- Se generó un enlace de bypass de Preview con caducidad de 15 minutos para intentar consultar únicamente el endpoint GET de diagnóstico. El acceso desde la herramienta web devolvió un error interno antes de mostrar la respuesta; no se ejecutó el endpoint ni se hizo ninguna inferencia.
+- El enlace temporal fue revocado inmediatamente después del intento. No se desactivó SSO ni se cambió la protección del proyecto.
+- La lectura de logs runtime de Vercel para 24 horas falló porque el plan Hobby conserva una ventana inferior. El fallo de consulta no demuestra ausencia de errores ni de solicitudes.
+- Estado final de esta continuación: despliegue Preview READY; pruebas automatizadas previas PASS; diagnóstico runtime NO EJECUTADO; cuota actual NO VERIFICADA; cero llamadas de generación y cero créditos consumidos.
