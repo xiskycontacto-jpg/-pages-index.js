@@ -4,7 +4,7 @@ import { requireSameOrigin } from "../lib/auth.js";
 export const config = { maxDuration: 30 };
 
 // Strictly free model only. No paid fallback, no provider-policy fallback.
-const FREE_MODEL = "nvidia/nemotron-3.5-lightning:free";
+const FREE_MODEL = "meta/muse-ember-1.1:free";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
 export default async function handler(req, res) {
