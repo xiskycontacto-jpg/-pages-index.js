@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nexora-voice-poc"
-version = "0.1.0"
+version = "0.1.1"
 description = "Isolated Pipecat SmallWebRTC audio loopback proof of concept"
 requires-python = ">=3.10"
 dependencies = [
-  "pipecat-ai[webrtc]",
+  "pipecat-ai[runner,webrtc]",
 ]
 
 [tool.setuptools]
