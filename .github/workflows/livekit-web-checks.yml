@@ -5,7 +5,7 @@ on:
     branches:
       - nexora/livekit-cloud-free-pilot-2026-12
     paths:
-      - "src/api/livekit-token.js"
+      - "src/api/session.js"
       - "src/public/livekit-demo.html"
       - "src/package.json"
       - ".github/workflows/livekit-web-checks.yml"
@@ -28,4 +28,4 @@ jobs:
       - name: Install runtime dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Check token endpoint syntax
-        run: node --check api/livekit-token.js
+        run: node --check api/session.js
