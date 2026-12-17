@@ -21,11 +21,33 @@ function clearAudio() {
   audioEl.srcObject = null;
 }
 
+function getSignalingEndpoint() {
+  const params = new URLSearchParams(window.location.search);
+  const configuredServer = params.get("server");
+  const serverUrl = configuredServer
+    ? new URL(configuredServer)
+    : new URL(`${window.location.protocol}//${window.location.hostname}:7860`);
+
+  if (!["http:", "https:"].includes(serverUrl.protocol)) {
+    throw new Error("El servidor de voz debe usar HTTP o HTTPS");
+  }
+
+  serverUrl.pathname = "/start";
+  serverUrl.search = "";
+  serverUrl.hash = "";
+  return serverUrl.toString();
+}
+
 connectButton.addEventListener("click", async () => {
   connectButton.disabled = true;
   setStatus("Solicitando micrófono…");
 
   try {
+    if (!window.isSecureContext) {
+      throw new Error("El navegador exige HTTPS (o localhost) para acceder al micrófono");
+    }
+
+    const endpoint = getSignalingEndpoint();
     const transport = new SmallWebRTCTransport();
     client = new PipecatClient({ transport, enableMic: true, enableCam: false });
     client.on(RTVIEvent.TransportStateChanged, (state) => {
@@ -55,7 +77,7 @@ connectButton.addEventListener("click", async () => {
     });
 
     await client.startBotAndConnect({
-      endpoint: "http://127.0.0.1:7860/start",
+      endpoint,
       requestData: { transport: "webrtc" },
     });
   } catch (error) {
