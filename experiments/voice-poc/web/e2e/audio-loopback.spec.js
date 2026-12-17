@@ -17,4 +17,15 @@ test("browser connects over SmallWebRTC and receives the audio return track", as
 
   await page.getByRole("button", { name: "Desconectar" }).click();
   await expect(page.locator("#status")).toHaveText("Desconectado");
+
+  await page.getByRole("button", { name: "Conectar micrófono" }).click();
+  await expect
+    .poll(async () => page.locator("#bot-audio").evaluate((audio) => {
+      const stream = audio.srcObject;
+      return stream instanceof MediaStream && stream.getAudioTracks().some((track) => track.readyState === "live");
+    }), { timeout: 30_000 })
+    .toBe(true);
+
+  await page.getByRole("button", { name: "Desconectar" }).click();
+  await expect(page.locator("#status")).toHaveText("Desconectado");
 });
