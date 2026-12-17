@@ -27,7 +27,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: "python bot.py -t webrtc",
+      command: "python bot.py -t webrtc > /tmp/nexora-voice-e2e.log 2>&1",
       url: "http://127.0.0.1:7860/docs",
       cwd: "../",
       reuseExistingServer: false,
