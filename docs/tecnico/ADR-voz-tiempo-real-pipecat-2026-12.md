@@ -231,3 +231,13 @@ Resultado: Playwright 1/1 passed y las cuatro comprobaciones de log pasaron. Est
 Permite comprobar micrófono, SpeechRecognition y SpeechSynthesis del navegador en Android/escritorio con una respuesta fija. No utiliza Pipecat, modelos locales ni IA; el reconocimiento del navegador puede enviar audio a su proveedor. No debe usarse con datos sensibles.
 
 **No confundir:** el diagnóstico de navegador facilita la prueba física, pero no certifica el pipeline Pipecat en Android. La prueba física en Chrome Android, red móvil/Wi-Fi y HTTPS sigue pendiente. El servidor Pipecat no se ha desplegado; producción permanece intacta y no se ha creado infraestructura facturable.
+
+
+## Corrección de estado CI — 2026-12-17
+
+La separación de las suites queda validada:
+- CI rápido de transporte/compilación: [50085307749](https://github.com/xiskycontacto-jpg/-pages-index.js/actions/runs/50085307749) y [50085359075](https://github.com/xiskycontacto-jpg/-pages-index.js/actions/runs/50085359075), ambos `success`.
+- E2E conversacional con modelos locales y aserciones de logs: [50084750282](https://github.com/xiskycontacto-jpg/-pages-index.js/actions/runs/50084750282), `success`.
+- El test de conversación se ejecuta únicamente con `playwright.voice.config.js`; la suite rápida ejecuta únicamente `audio-loopback.spec.js`.
+
+Una ejecución intermedia falló al añadir una comprobación de energía adicional en Web Audio; la ejecución posterior pasó con la sonda estable y las comprobaciones explícitas de transcripción, respuesta e interrupción. No se interpreta ese fallo de instrumentación como fallo del pipeline, porque la E2E reforzada posterior pasó.
