@@ -160,3 +160,21 @@ La documentación oficial consultada confirma que Build cuesta 0 USD/mes y que l
 - LiveKit pricing: https://livekit.com/pricing
 
 **Estado de esta fase:** diseño técnico seleccionado; implementación de pipeline conversacional, ejecución local con modelos, prueba Android y certificación de voz siguen pendientes. No se afirma que la conversación ya exista.
+
+
+## Estado de implementación — 2026-12-17, actualización posterior
+
+La fase de laboratorio ya no está solo diseñada: existe una primera implementación en `experiments/voice-poc/bot.py`, aislada de producción.
+
+- Whisper Tiny multilingüe configurado con `Language.ES`, CPU e int8.
+- Kokoro configurado con `Language.ES` y la voz candidata `ef_dora`.
+- Silero VAD conectado mediante `LLMContextAggregatorPair` y `LLMUserAggregatorParams`; no se configura en `TransportParams` porque Pipecat 1.18 no expone ahí ese campo.
+- El turno finalizado se recibe mediante el evento `on_user_turn_stopped` y se convierte en una respuesta determinista hablada con `TTSSpeakFrame`.
+- Se mantiene un modo `loopback` separado para CI; no descarga modelos ni llama a servicios de IA.
+- Se añadieron pruebas unitarias de las respuestas fijas, configuración de idioma/voz y construcción de los agregadores VAD.
+
+**Evidencia CI:** commit `acf22346c933e3434cfdd4214022cd8b808ebf97`, ejecución [50082412965](https://github.com/xiskycontacto-jpg/-pages-index.js/actions/runs/50082412965), superada. El commit posterior `c23bcc60ebec7ea65f54c1f5fc821bb9e8c9a7ed` añade pruebas de construcción de VAD y configuración de modelos; su CI está en curso al redactar esta actualización.
+
+**Límite:** el workflow CI valida importaciones, configuración, lógica determinista, arranque del runner y audio WebRTC simulado. No carga pesos Whisper/Kokoro, no procesa voz humana, no reproduce una respuesta TTS real, no prueba interrupciones acústicas y no prueba Android. Por tanto, la fase conversacional sigue sin certificación funcional.
+
+**Bloqueo de despliegue:** Vercel Preview solo sirve la capa web; no ejecuta el proceso Python persistente de Pipecat. No existe aún un servidor público de voz HTTPS/ICE/TURN sin coste y con disponibilidad suficiente. No se ha creado infraestructura externa ni se ha tocado producción.
