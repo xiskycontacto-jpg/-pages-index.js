@@ -56,3 +56,9 @@ jobs:
         env:
           NEXORA_TEST_AUDIO_FILE: /tmp/nexora-voice-fixture.wav
         run: npx playwright test --config=playwright.voice.config.js
+      - name: Verify transcript, spoken reply and interruption
+        run: |
+          grep -q "USER_TRANSCRIPT=Hola soy Nexora" /tmp/nexora-voice-e2e.log
+          grep -q "SCRIPTED_REPLY=Hola. Soy Nexora." /tmp/nexora-voice-e2e.log
+          grep -q "broadcasting interruption" /tmp/nexora-voice-e2e.log
+          grep -q "Bot stopped speaking" /tmp/nexora-voice-e2e.log
