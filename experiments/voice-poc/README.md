@@ -184,3 +184,14 @@ Workflow [50083780069](https://github.com/xiskycontacto-jpg/-pages-index.js/acti
 - The fixture looped while TTS was active. Pipecat logged `broadcasting interruption` and `Bot stopped speaking`, then processed the next transcript and generated another response.
 
 This is a full local-model conversation test over WebRTC with a simulated microphone, not a physical microphone or Android test. The browser test is repeatable and uses only open model weights and local CPU inference.
+
+
+## Physical device diagnostic page (Preview only)
+
+A browser-native diagnostic page is deployed on the isolated Vercel Preview and returns HTTP 200:
+
+`https://agencia-ia-agent-0-10m06d3be-francesc-s-projects.vercel.app/voice-check.html`
+
+Use it on Android Chrome or desktop Chrome/Edge to check microphone permission, browser speech recognition, available system voices and spoken playback. It returns a fixed scripted response and makes no Nexora AI/API call. Browser speech recognition may send audio to the browser provider, so do not speak personal, patient or confidential information.
+
+This is only a device/browser compatibility check. It does **not** use Pipecat, Whisper, Kokoro, WebRTC or an LLM and does not certify the local conversational pipeline on Android. Physical-device testing remains unchecked until a real device has completed the test.
