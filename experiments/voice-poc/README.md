@@ -8,8 +8,9 @@ Verify the WebRTC media path independently from AI: browser microphone → Pipec
 
 ## Requirements
 
-- Python 3.10+ (use a supported version for the selected Pipecat release).
-- Node.js 20+ and npm.
+- Python 3.10+ (use a version supported by the selected Pipecat release).
+- Node.js 22.14+ (matches the web package engine requirement).
+- npm.
 - Microphone-enabled browser on localhost or HTTPS.
 - No GPU and no AI-provider account required.
 
@@ -39,7 +40,7 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite. Grant microphone permission, press **Connect**, then **Disconnect** to end the session. Use headphones to avoid acoustic feedback.
+Open the local URL printed by Vite on the same computer. Grant microphone permission, press **Connect**, then **Disconnect** to end the session. Use headphones to avoid acoustic feedback.
 
 ## Expected behavior
 
@@ -51,6 +52,7 @@ Open the local URL printed by Vite. Grant microphone permission, press **Connect
 ## Important limits
 
 - This scaffold is not deployed and cannot be tested from the repository alone.
+- The current Vite configuration binds to loopback; the browser client is intended to run on the same computer as the local server.
 - SmallWebRTC avoids a third-party room provider; it does not eliminate the need for a running server or guarantee connectivity through every NAT/firewall. Production may require STUN/TURN configuration.
 - This is not a permanent hosting solution. Do not deploy it to Vercel Functions.
 - The browser client SDK APIs can evolve. Validate against the installed package version before integrating it into Nexora.
