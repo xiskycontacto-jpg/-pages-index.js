@@ -52,6 +52,33 @@ def build_test_reply(transcript: str) -> str:
     )
 
 
+def build_local_voice_settings():
+    """Return explicit Spanish CPU STT and Spanish TTS settings without loading models."""
+    stt_settings = WhisperSTTService.Settings(
+        model=os.getenv("NEXORA_WHISPER_MODEL", "tiny"),
+        language=Language.ES,
+        no_speech_prob=0.4,
+    )
+    tts_settings = KokoroTTSService.Settings(
+        voice=os.getenv("NEXORA_KOKORO_VOICE", "ef_dora"),
+        language=Language.ES,
+        speed=1.0,
+    )
+    return stt_settings, tts_settings
+
+
+def build_turn_aggregators():
+    """Create the VAD-backed user and assistant context aggregators."""
+    context = LLMContext()
+    user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
+        context,
+        user_params=LLMUserAggregatorParams(
+            vad_analyzer=SileroVADAnalyzer(),
+        ),
+    )
+    return context, user_aggregator, assistant_aggregator
+
+
 class ScriptedVoiceResponder(FrameProcessor):
     """Queue deterministic spoken replies after a user turn is finalized."""
 
@@ -88,30 +115,15 @@ async def bot(runner_args: RunnerArguments):
     elif mode == "conversation":
         # Whisper's multilingual tiny model is explicitly pinned to Spanish and CPU.
         # First use downloads weights into the local model cache.
+        stt_settings, tts_settings = build_local_voice_settings()
         stt = WhisperSTTService(
-            settings=WhisperSTTService.Settings(
-                model=os.getenv("NEXORA_WHISPER_MODEL", "tiny"),
-                language=Language.ES,
-                no_speech_prob=0.4,
-            ),
+            settings=stt_settings,
             device="cpu",
             compute_type="int8",
         )
         # Kokoro is local TTS; ef_dora is its Spanish female voice.
-        tts = KokoroTTSService(
-            settings=KokoroTTSService.Settings(
-                voice=os.getenv("NEXORA_KOKORO_VOICE", "ef_dora"),
-                language=Language.ES,
-                speed=1.0,
-            )
-        )
-        context = LLMContext()
-        user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
-            context,
-            user_params=LLMUserAggregatorParams(
-                vad_analyzer=SileroVADAnalyzer(),
-            ),
-        )
+        tts = KokoroTTSService(settings=tts_settings)
+        context, user_aggregator, assistant_aggregator = build_turn_aggregators()
         responder = ScriptedVoiceResponder()
 
         @user_aggregator.event_handler("on_user_turn_stopped")
