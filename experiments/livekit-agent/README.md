@@ -61,6 +61,33 @@ deploy an agent. The project is isolated from Nexora's Vercel production.
 The Build plan is advertised as $0/month with hard usage caps. Do not upgrade
 to Ship/Scale and do not add external model providers or API keys.
 
-A production web link still needs a backend token endpoint and a LiveKit web
-client. This repository folder is the hosted agent only; it is not yet a
-public customer-facing Nexora page.
+## Nexora private web test
+
+The isolated branch now includes a private browser client at
+`/livekit-demo.html`. It uses the pinned LiveKit browser SDK and requests a
+short-lived participant token through the existing `/api/session` function.
+The token route requires a valid Nexora session, applies the existing Neon
+per-IP rate limiter, creates a random room and identity, and expires the token
+after ten minutes. It does not expose the LiveKit API secret to the browser.
+
+The token action is deliberately routed through the existing session function
+rather than a new serverless file: the linked Vercel Hobby project has a
+12-function deployment limit.
+
+For the isolated Vercel Preview branch only, configure these environment
+variables after the LiveKit project is authenticated:
+
+- `NEXORA_LIVEKIT_ENABLED=true`
+- `LIVEKIT_URL` (the project's secure WebSocket URL)
+- `LIVEKIT_API_KEY`
+- `LIVEKIT_API_SECRET`
+
+The Preview also needs its isolated `NEXORA_NONPROD_DATABASE_URL`,
+`NEXORA_SESSION_SECRET`, and the existing Nexora access password. Do not copy
+LiveKit credentials into Production. The feature remains closed until the
+LiveKit variables are present and explicitly enabled.
+
+The project ID supplied by the owner is `p_3wtlfyf98yd`. The repository does
+not have an authenticated LiveKit CLI session, so agent deployment and real
+audio tests are not yet certified. The owner must complete LiveKit's account
+device authorization once; no API keys or secrets should be pasted into chat.
