@@ -212,3 +212,22 @@ Evidencia del log de servidor:
 **Alcance de certificación alcanzado:** circuito STT → respuesta de prueba → TTS → WebRTC y barge-in con audio sintético en Chromium, en CPU. No equivale todavía a certificación de voz humana real, móvil Android, redes móviles o LLM conversacional.
 
 **Pendiente de la prueba mejorada:** el workflow [50083828211](https://github.com/xiskycontacto-jpg/-pages-index.js/actions/runs/50083828211) añade comprobación explícita de reproducción del elemento de audio además de la señal de la pista; su ejecución seguía en curso al registrar esta nota.
+
+
+## Certificación automatizada reforzada y diagnóstico Android — 2026-12-17
+
+**Workflow E2E reforzado superado:** [50084750282](https://github.com/xiskycontacto-jpg/-pages-index.js/actions/runs/50084750282). Además de la prueba de navegador, el workflow comprueba en los logs del servidor:
+- transcripción esperada `USER_TRANSCRIPT=Hola soy Nexora`;
+- respuesta hablada determinista `SCRIPTED_REPLY=Hola. Soy Nexora.`;
+- evento `broadcasting interruption`;
+- evento `Bot stopped speaking`.
+
+Resultado: Playwright 1/1 passed y las cuatro comprobaciones de log pasaron. Esta es evidencia repetible del pipeline local completo y de la interrupción con micrófono sintético.
+
+**Corrección de CI:** la suite rápida de loopback estaba descubriendo por defecto el nuevo spec conversacional y fallaba al ejecutarlo sin fixture/modelos. Se separó explícitamente: `playwright.config.js` ejecuta solo `audio-loopback.spec.js`; `playwright.voice.config.js` ejecuta el E2E con modelos. La nueva ejecución rápida tras esta corrección está en curso.
+
+**Diagnóstico de dispositivo:** se añadió `src/public/voice-check.html`, publicado únicamente en Vercel Preview y verificado HTTP 200:
+`https://agencia-ia-agent-0-10m06d3be-francesc-s-projects.vercel.app/voice-check.html`.
+Permite comprobar micrófono, SpeechRecognition y SpeechSynthesis del navegador en Android/escritorio con una respuesta fija. No utiliza Pipecat, modelos locales ni IA; el reconocimiento del navegador puede enviar audio a su proveedor. No debe usarse con datos sensibles.
+
+**No confundir:** el diagnóstico de navegador facilita la prueba física, pero no certifica el pipeline Pipecat en Android. La prueba física en Chrome Android, red móvil/Wi-Fi y HTTPS sigue pendiente. El servidor Pipecat no se ha desplegado; producción permanece intacta y no se ha creado infraestructura facturable.
