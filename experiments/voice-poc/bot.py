@@ -6,8 +6,8 @@ from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineWorker
 from pipecat.runner.run import main
 from pipecat.runner.types import RunnerArguments
+from pipecat.runner.utils import create_transport
 from pipecat.transports.base_transport import TransportParams
-from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 from pipecat.workers.runner import WorkerRunner
 
 logging.basicConfig(level=logging.INFO)
@@ -15,22 +15,18 @@ logger = logging.getLogger("nexora-voice-poc")
 
 
 async def bot(runner_args: RunnerArguments):
-    """Create a no-AI audio pass-through session for the SmallWebRTC runner."""
-    webrtc_connection = getattr(runner_args, "webrtc_connection", None)
-    if webrtc_connection is None:
-        raise RuntimeError("Start this POC with the SmallWebRTC runner: python bot.py -t webrtc")
-
-    transport = SmallWebRTCTransport(
-        webrtc_connection=webrtc_connection,
-        params=TransportParams(
+    """Create a no-AI audio pass-through session using Pipecat's runner."""
+    transport_params = {
+        "webrtc": lambda: TransportParams(
             audio_in_enabled=True,
             audio_out_enabled=True,
             video_in_enabled=False,
             video_out_enabled=False,
         ),
-    )
+    }
+    transport = await create_transport(runner_args, transport_params)
 
-    # Audio frames pass directly through; no STT, LLM, TTS, or external API is called.
+    # No STT, LLM, TTS, API keys, or external inference.
     pipeline = Pipeline([transport.input(), transport.output()])
     worker = PipelineWorker(pipeline)
     runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
