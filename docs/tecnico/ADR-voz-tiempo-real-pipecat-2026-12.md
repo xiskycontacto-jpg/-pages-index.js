@@ -178,3 +178,19 @@ La fase de laboratorio ya no está solo diseñada: existe una primera implementa
 **Límite:** el workflow CI valida importaciones, configuración, lógica determinista, arranque del runner y audio WebRTC simulado. No carga pesos Whisper/Kokoro, no procesa voz humana, no reproduce una respuesta TTS real, no prueba interrupciones acústicas y no prueba Android. Por tanto, la fase conversacional sigue sin certificación funcional.
 
 **Bloqueo de despliegue:** Vercel Preview solo sirve la capa web; no ejecuta el proceso Python persistente de Pipecat. No existe aún un servidor público de voz HTTPS/ICE/TURN sin coste y con disponibilidad suficiente. No se ha creado infraestructura externa ni se ha tocado producción.
+
+
+## Evidencia de modelos locales — 2026-12-17
+
+**Prueba de ida y vuelta Kokoro → Whisper superada** en GitHub Actions, workflow [50083304101](https://github.com/xiskycontacto-jpg/-pages-index.js/actions/runs/50083304101), sin GPU y sin proveedor de inferencia:
+
+- Kokoro `ef_dora`, idioma español, generó 2,67 segundos de audio en 1,69 segundos.
+- Whisper Tiny detectó español con probabilidad 1,00.
+- La primera transcripción sin sesgo confundió el nombre de marca con «Nektora».
+- Se añadió `hotwords="Nexora"` y un `initial_prompt` de castellano en la configuración de Whisper.
+- La repetición devolvió: «Hola soy Nexora, te escucho y puedo ayudarte».
+- El workflow ejecutó modelos locales descargados desde sus repositorios públicos. No se usó GPU, LLM, API de inferencia, datos personales ni servicio de pago.
+
+**Turnos e interrupciones:** Pipecat 1.18 crea por defecto estrategias de inicio VAD/transcripción y finalización con `LocalSmartTurnAnalyzerV3`. El agregador emite `InterruptionFrame` cuando el turno del usuario comienza con interrupciones habilitadas. El prototipo ya usa ese agregador. La interrupción durante audio TTS aún no se ha probado con micrófono real ni con navegador.
+
+**Conclusión actual:** los motores locales STT y TTS funcionan por separado y superan una prueba cruzada de audio sintético. Sigue pendiente certificar el pipeline en vivo con voz humana, audio TTS transmitido por WebRTC, interrupción acústica, reconexión en sesión y Android. No se debe presentar la demo como conversación de IA certificada.
