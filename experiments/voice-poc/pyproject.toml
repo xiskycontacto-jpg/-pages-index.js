@@ -12,4 +12,4 @@ dependencies = [
 ]
 
 [tool.setuptools]
-py-modules = ["bot"]
+py-modules = ["bot", "nexora_conversa"]
