@@ -1,14 +1,14 @@
 # Nexora voice POC — Pipecat + SmallWebRTC (audio loopback)
 
-**Status: automated CI validated.** Pipecat dependencies install, the runner starts, the web client builds, and Chromium completes a WebRTC audio-return-track test using a simulated microphone. A physical Android test and real-device acoustic check remain outstanding. This experiment is isolated from production code. It contains no LLM, STT, TTS, API keys, patient data, or paid-service integration.
+**Status: first local conversation pipeline implemented; automated validation pending.** The experimental branch now contains local Spanish Whisper STT, a deterministic scripted reply stage, local Kokoro TTS, and Silero VAD configuration. The existing Chromium CI path deliberately remains in loopback mode so it does not download model weights or perform inference. A physical Android test and a real speech/audio test remain outstanding. This experiment is isolated from production code. It contains no LLM, external inference API, API keys, patient data, or paid-service integration.
 
 ## Purpose
 
-Verify the WebRTC media path independently from AI: browser microphone → Pipecat SmallWebRTC input → pipeline pass-through → browser audio output. This is an audio loopback test, not a conversational agent and not a Nexora integration.
+Verify two isolated paths: (1) CI audio loopback to validate WebRTC transport without model downloads; (2) a local Spanish voice lab: browser microphone → Silero VAD → Whisper STT → deterministic scripted response → Kokoro TTS → browser audio output. This is not yet an LLM-powered agent or a Nexora production integration.
 
 ## Requirements
 
-- Python 3.10+ (use a version supported by the selected Pipecat release).
+- Python 3.11+ (Pipecat 1.18+).
 - Node.js 22.14+ (matches the web package engine requirement).
 - npm.
 - Microphone-enabled browser on localhost or HTTPS.
@@ -28,7 +28,7 @@ pip install -e .
 python bot.py -t webrtc
 ```
 
-The Pipecat development runner starts the WebRTC signaling endpoint on port 7860. Keep this process running.
+The Pipecat development runner starts the WebRTC signaling endpoint on port 7860. Keep this process running. The default mode is the local Spanish conversation pipeline. On first connection it downloads Whisper Tiny and Kokoro model files into the local cache; this requires internet access, disk space, RAM and CPU. No GPU is required, but latency may be high on a modest machine.
 
 ### Browser client
 
@@ -61,9 +61,10 @@ SmallWebRTC carries the media peer-to-peer after signaling. Network/firewall/NAT
 ## Expected behavior
 
 - Connect establishes a peer-to-peer WebRTC session to the Pipecat runner.
-- The server passes received audio frames to its output unchanged; the browser should hear microphone loopback.
+- In CI loopback mode, the server passes received audio frames to its output unchanged.
+- In local conversation mode, Whisper transcribes Spanish speech, a deterministic responder chooses a fixed test reply, and Kokoro synthesizes Spanish audio with voice `ef_dora`.
 - Disconnect stops the session and releases media resources.
-- No AI inference is invoked.
+- No remote AI inference is invoked. Whisper and Kokoro run locally; the reply stage is scripted, not an LLM.
 
 ## Important limits
 
@@ -85,6 +86,11 @@ SmallWebRTC carries the media peer-to-peer after signaling. Network/firewall/NAT
 - [x] Browser receives the loopback audio track without an AI service.
 - [x] Disconnect releases media and closes the session in the browser test.
 - [x] Chromium reconnects successfully after disconnecting the first session.
+- [x] Deterministic Spanish response rules have unit tests.
+- [ ] Local Whisper model downloads and transcribes real Spanish microphone audio.
+- [ ] Local Kokoro model synthesizes Spanish speech and the browser plays it.
+- [ ] End-to-end speech test verifies transcript, response and audio together.
+- [ ] User interruption stops TTS playback and processes the new utterance.
 - [ ] Physical Android Chrome test on a reachable HTTPS page and signaling endpoint.
 - [ ] Real-device acoustic loopback and network recovery test.
 
@@ -129,3 +135,23 @@ Official references:
 - https://docs.pipecat.ai/api-reference/server/services/stt/whisper
 - https://docs.pipecat.ai/api-reference/server/services/tts/kokoro
 - https://docs.pipecat.ai/learn/speech-to-text
+
+
+## Local conversation mode
+
+The default server mode is `conversation`. It loads:
+
+- `WhisperSTTService`: multilingual `tiny` model, explicitly configured with `Language.ES`, CPU and int8.
+- `SileroVADAnalyzer`: local speech detection with a conservative end-of-speech pause.
+- `KokoroTTSService`: Spanish female voice `ef_dora`.
+- `ScriptedVoiceResponder`: fixed Spanish test replies for greetings, appointments, prices and a transparent fallback. It is not a generative model.
+
+Optional environment variables:
+
+- `NEXORA_WHISPER_MODEL`: defaults to `tiny`; use a larger multilingual model only after measuring available RAM and latency.
+- `NEXORA_KOKORO_VOICE`: defaults to `ef_dora`.
+- `NEXORA_VOICE_MODE=loopback`: transport-only mode reserved for automated CI.
+
+The browser test runner sets `NEXORA_VOICE_MODE=loopback` explicitly. This keeps the WebRTC test deterministic and prevents CI from downloading several hundred megabytes of model data. The local conversational path is not yet covered by a live speech E2E test.
+
+**Important:** this milestone is a spoken scripted demo, not an intelligent conversation. It does not answer arbitrary questions intelligently, use clinic knowledge, book appointments, access Nexora memory, or execute missions. The server process must remain running on a machine reachable by the browser. Do not deploy it to Vercel Functions or expose the development server publicly.
