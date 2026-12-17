@@ -1,0 +1,48 @@
+name: Nexora voice POC checks
+
+on:
+  push:
+    branches:
+      - nexora/voice-architecture-evaluation-2026-12
+    paths:
+      - "experiments/voice-poc/**"
+      - ".github/workflows/voice-poc.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: experiments/voice-poc
+    steps:
+      - name: Checkout isolated branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: experiments/voice-poc/pyproject.toml
+      - name: Install Pipecat POC
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+      - name: Compile and import server
+        run: |
+          python -m compileall -q bot.py
+          python -c "import bot; print('Pipecat bot imports successfully')"
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.14"
+      - name: Install browser client dependencies
+        working-directory: experiments/voice-poc/web
+        run: npm install --no-audit --no-fund
+      - name: Build browser client
+        working-directory: experiments/voice-poc/web
+        run: npm run build
