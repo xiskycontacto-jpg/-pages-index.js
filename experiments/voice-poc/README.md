@@ -93,3 +93,21 @@ SmallWebRTC carries the media peer-to-peer after signaling. Network/firewall/NAT
 - https://docs.pipecat.ai/api-reference/server/services/transport/small-webrtc
 - https://docs.pipecat.ai/client/concepts/choosing-a-transport
 - https://github.com/pipecat-ai/pipecat-client-web-transports
+
+
+## Hosting decision — research update (2026-12-17)
+
+The current SmallWebRTC prototype is validated in GitHub Actions, but it is **not deployed**. Do not treat a green CI run as proof of Android or public-network connectivity.
+
+Hosting candidates checked:
+
+- **Northflank Sandbox:** always-on services and up to USD 20/month of included resources are advertised. However, normal public service ingress exposes HTTP/HTTP2 only; public UDP/TCP needs a separate Layer 4 load balancer. The public documentation does not establish that this Layer 4 load balancer is included in Sandbox. Therefore it is not yet approved as a zero-cost SmallWebRTC host.
+- **Oracle Always Free:** offers up to 2 OCPUs and 12 GB RAM on Ampere A1, but Oracle may reclaim an Always Free compute instance after a seven-day period when CPU, network and (for A1) memory utilization all remain below its idle thresholds. This is not a dependable unattended voice host for an early-stage demo with low traffic.
+- **Koyeb Free:** scales the free service to zero after one hour without traffic; unsuitable for an always-available voice endpoint.
+- **Daily WebRTC:** Pipecat supports DailyTransport and Daily advertises 10,000 free participant minutes/month. Usage beyond that is billed automatically and the published pricing FAQ says there is no hard cap. It is not adopted under the zero-spend constraint unless a reliable hard stop is implemented and explicitly approved.
+
+**Decision:** keep Pipecat + SmallWebRTC as the approved no-provider prototype. Do not deploy to Northflank, Oracle, Koyeb or Daily yet. A host must provide both secure signaling and a reachable media path (including UDP/TURN where required), fit the free allowance, and have a credible spend lockout. Do not add a card, activate a paid trial, create a billable resource or enable paid overages.
+
+### Latest automated validation
+
+Commit `ad98077727742a0fa856ec9c64aa230e4db12045` passed GitHub Actions run [50080076686](https://github.com/xiskycontacto-jpg/-pages-index.js/actions/runs/50080076686). The workflow passed dependency installation, Python import/compile, runner startup, npm install/build, Chromium WebRTC loopback with a simulated microphone, audio return-track receipt, disconnect and reconnect. This is CI evidence only; physical Android and real-network tests remain unchecked.
