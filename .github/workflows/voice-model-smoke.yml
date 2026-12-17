@@ -1,0 +1,43 @@
+name: Nexora local voice model smoke test
+
+on:
+  push:
+    branches:
+      - nexora/voice-architecture-evaluation-2026-12
+    paths:
+      - "experiments/voice-poc/tests/model_smoke.py"
+      - ".github/workflows/voice-model-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-model-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: experiments/voice-poc
+    steps:
+      - name: Checkout isolated branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Restore open model caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/huggingface/hub
+            ~/.cache/pipecat/kokoro-onnx
+          key: nexora-local-voice-models-py311-v1
+      - name: Install local voice dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+      - name: Run CPU-only Spanish TTS to STT round trip
+        env:
+          NEXORA_RUN_MODEL_SMOKE: "1"
+        run: python tests/model_smoke.py
