@@ -86,13 +86,15 @@ def main() -> None:
             beam_size=1,
             vad_filter=False,
             condition_on_previous_text=False,
+            hotwords="Nexora",
+            initial_prompt="La marca se escribe Nexora. Conversación en castellano.",
         )
         transcript = " ".join(segment.text.strip() for segment in segments).strip()
         stt_seconds = time.monotonic() - started
 
     normalized = transcript.casefold()
-    if "hola" not in normalized:
-        raise AssertionError(f"Whisper did not recover the expected Spanish greeting: {transcript!r}")
+    if "hola" not in normalized or "nexora" not in normalized:
+        raise AssertionError(f"Whisper did not recover the Spanish greeting and brand name: {transcript!r}")
 
     print(f"Kokoro voice: {VOICE}; language: {LANGUAGE}; sample rate: {sample_rate}")
     print(f"Generated audio: {len(audio) / sample_rate:.2f}s in {tts_seconds:.2f}s")
