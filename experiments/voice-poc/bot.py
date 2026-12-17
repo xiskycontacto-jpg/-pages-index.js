@@ -27,6 +27,8 @@ from pipecat.transcriptions.language import Language
 from pipecat.transports.base_transport import TransportParams
 from pipecat.workers.runner import WorkerRunner
 
+from nexora_conversa import FreeNexoraAPIResponder, NexoraConversationError, voice_llm_enabled
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("nexora-voice-lab")
 
@@ -82,12 +84,28 @@ def build_turn_aggregators():
 
 
 class ScriptedVoiceResponder(FrameProcessor):
-    """Queue deterministic spoken replies after a user turn is finalized."""
+    """Use Nexora's guarded free API only when explicitly enabled; otherwise stay scripted."""
+
+    def __init__(self):
+        super().__init__()
+        self.api_responder = (
+            FreeNexoraAPIResponder(os.getenv("NEXORA_CONVERSA_MODE", "discovery"))
+            if voice_llm_enabled() else None
+        )
 
     async def speak(self, transcript: str):
-        reply = build_test_reply(transcript)
-        logger.info("USER_TRANSCRIPT=%s", transcript)
-        logger.info("SCRIPTED_REPLY=%s", reply)
+        if self.api_responder:
+            try:
+                reply = await self.api_responder.reply(transcript)
+                logger.info("NEXORA_API_REPLY_VERIFIED model=meta/muse-ember-1.1:free cost=0")
+            except NexoraConversationError as error:
+                # Never disguise a failed AI turn as a scripted intelligent response.
+                logger.warning("NEXORA_API_TURN_UNAVAILABLE reason=%s", str(error)[:180])
+                reply = "Ahora mismo no puedo acceder a la conversación inteligente. Inténtalo de nuevo más tarde."
+        else:
+            reply = build_test_reply(transcript)
+            logger.info("USER_TRANSCRIPT=%s", transcript)
+            logger.info("SCRIPTED_REPLY=%s", reply)
         await self.queue_frame(
             TTSSpeakFrame(reply, append_to_context=False),
             FrameDirection.DOWNSTREAM,
