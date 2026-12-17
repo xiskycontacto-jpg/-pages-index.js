@@ -1,0 +1,31 @@
+name: Nexora LiveKit web checks
+
+on:
+  push:
+    branches:
+      - nexora/livekit-cloud-free-pilot-2026-12
+    paths:
+      - "src/api/livekit-token.js"
+      - "src/public/livekit-demo.html"
+      - "src/package.json"
+      - ".github/workflows/livekit-web-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install runtime dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Check token endpoint syntax
+        run: node --check api/livekit-token.js
