@@ -190,7 +190,7 @@ This is a full local-model conversation test over WebRTC with a simulated microp
 
 A browser-native diagnostic page is deployed on the isolated Vercel Preview and returns HTTP 200:
 
-`https://agencia-ia-agent-0-10m06d3be-francesc-s-projects.vercel.app/voice-check.html`
+`https://agencia-ia-agent-0-hdmxy6cs3-francesc-s-projects.vercel.app/voice-check.html`
 
 Use it on Android Chrome or desktop Chrome/Edge to check microphone permission, browser speech recognition, available system voices and spoken playback. It returns a fixed scripted response and makes no Nexora AI/API call. Browser speech recognition may send audio to the browser provider, so do not speak personal, patient or confidential information.
 
