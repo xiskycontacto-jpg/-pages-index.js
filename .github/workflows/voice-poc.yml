@@ -36,6 +36,8 @@ jobs:
         run: |
           python -m compileall -q bot.py
           python -c "import bot; print('Pipecat bot imports successfully')"
+      - name: Run scripted conversation unit tests
+        run: python -m unittest discover -s tests -v
       - name: Smoke-test Pipecat signaling server startup
         run: |
           python bot.py -t webrtc > /tmp/pipecat-runner.log 2>&1 &
