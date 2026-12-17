@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#08111f">
+<title>Nexora · diagnóstico de voz</title>
+<style>
+:root{color-scheme:dark;--bg:#08111f;--panel:#101d30;--line:#263a54;--cyan:#62dce8;--muted:#a9b8cb;--white:#f5f8fc;--green:#73d7ae;--red:#ff9292}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 70% 0%,#173b50 0,transparent 45%),var(--bg);color:var(--white);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+main{width:min(760px,94vw);margin:34px auto 60px}
+.brand{color:var(--cyan);font-size:12px;font-weight:850;letter-spacing:.2em}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.08;margin:14px 0}
+p{color:var(--muted)}
+.panel{background:linear-gradient(145deg,#13243a,#0d192a);border:1px solid var(--line);border-radius:18px;padding:20px;margin-top:18px;box-shadow:0 16px 50px #0004}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:block;color:#c5d3e2;font-size:13px;margin:12px 0 6px}
+select{width:100%;background:#081321;border:1px solid #30445e;border-radius:10px;color:var(--white);padding:11px;font:inherit}
+.controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+button{border:0;border-radius:10px;background:var(--cyan);color:#06131d;font-weight:800;padding:12px 16px;font:inherit;cursor:pointer}
+button.secondary{background:#263950;color:var(--white);border:1px solid #3a526f}
+button:disabled{opacity:.45;cursor:not-allowed}
+.status{background:#081321;border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:14px;min-height:48px;color:var(--muted)}
+.status.ok{color:var(--green)}.status.error{color:var(--red)}
+.result{background:#081321;border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:12px;min-height:68px;white-space:pre-wrap;overflow-wrap:anywhere}
+.result strong{display:block;font-size:12px;color:var(--cyan);letter-spacing:.08em;margin-bottom:6px}
+.note{font-size:12px;border-top:1px solid var(--line);padding-top:14px;margin-top:18px}
+@media(max-width:560px){.grid{grid-template-columns:1fr}.panel{padding:16px}}
+</style>
+</head>
+<body>
+<main>
+<div class="brand">NEXORA IA / VOICE CHECK</div>
+<h1>Diagnóstico de voz del dispositivo</h1>
+<p>Comprueba el micrófono, el reconocimiento de voz y la reproducción hablada desde Chrome, Edge o un navegador compatible. Esta página no necesita iniciar sesión ni ejecutar misiones.</p>
+
+<section class="panel">
+<div class="grid">
+  <div>
+    <label for="language">Idioma de reconocimiento</label>
+    <select id="language">
+      <option value="es-ES">Castellano</option>
+      <option value="ca-ES">Català</option>
+      <option value="en-US">English</option>
+    </select>
+  </div>
+  <div>
+    <label for="voice">Voz de respuesta disponible</label>
+    <select id="voice"><option value="">Voz predeterminada del dispositivo</option></select>
+  </div>
+</div>
+<div class="controls">
+  <button id="checkMic" type="button">Comprobar micrófono</button>
+  <button id="speak" type="button">Hablar</button>
+  <button id="stopListen" class="secondary" type="button" disabled>Detener escucha</button>
+  <button id="stopVoice" class="secondary" type="button">Detener voz</button>
+  <button id="replay" class="secondary" type="button" disabled>Repetir respuesta</button>
+</div>
+<div id="status" class="status" role="status" aria-live="polite">Comprobando compatibilidad del navegador…</div>
+<div class="result"><strong>LO QUE HAS DICHO</strong><span id="transcript">Todavía no hay ninguna transcripción.</span></div>
+<div class="result"><strong>RESPUESTA HABLADA DE PRUEBA</strong><span id="answer">La respuesta será fija; esta página no utiliza un modelo de inteligencia artificial.</span></div>
+<p class="note">Importante: esta prueba utiliza las funciones de voz del navegador y del dispositivo, no el motor Pipecat/Whisper/Kokoro. El reconocimiento puede enviar audio al proveedor del navegador. No digas nombres de pacientes, datos personales ni información confidencial. La conversación es por turnos y no está conectada a Nexora de producción.</p>
+</section>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null;
+  let lastAnswer = "";
+
+  function setStatus(message, kind = "") {
+    $("status").textContent = message;
+    $("status").className = "status " + kind;
+  }
+
+  function refreshVoices() {
+    if (!("speechSynthesis" in window)) return;
+    const voices = speechSynthesis.getVoices();
+    const select = $("voice");
+    const previous = select.value;
+    select.innerHTML = "";
+    const fallback = document.createElement("option");
+    fallback.value = "";
+    fallback.textContent = "Voz predeterminada del dispositivo";
+    select.appendChild(fallback);
+    voices
+      .filter((voice) => voice.lang.toLowerCase().startsWith("es") || voice.lang.toLowerCase().startsWith("ca") || voice.lang.toLowerCase().startsWith("en"))
+      .forEach((voice) => {
+        const option = document.createElement("option");
+        option.value = voice.voiceURI;
+        option.textContent = voice.name + " · " + voice.lang + (voice.localService ? " · local" : "");
+        select.appendChild(option);
+      });
+    if ([...select.options].some((option) => option.value === previous)) select.value = previous;
+  }
+
+  function selectedVoice() {
+    const uri = $("voice").value;
+    if (!uri) return null;
+    return speechSynthesis.getVoices().find((voice) => voice.voiceURI === uri) || null;
+  }
+
+  function createReply(transcript) {
+    const normalized = transcript.toLocaleLowerCase("es");
+    if (/\b(hola|buenas|buenos días)\b/.test(normalized)) {
+      return "Hola. Te he escuchado correctamente. El micrófono y la respuesta hablada del navegador están funcionando.";
+    }
+    return "He recibido tu mensaje: " + transcript + ". Esta es una respuesta fija de diagnóstico. La prueba de voz del navegador ha terminado.";
+  }
+
+  function speak(text) {
+    if (!("speechSynthesis" in window)) {
+      setStatus("Este navegador no dispone de síntesis de voz.", "error");
+      return;
+    }
+    speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = $("language").value;
+    utterance.rate = 0.96;
+    utterance.pitch = 1;
+    utterance.volume = 1;
+    const voice = selectedVoice();
+    if (voice) utterance.voice = voice;
+    utterance.onstart = () => setStatus("Reproduciendo respuesta hablada…", "ok");
+    utterance.onend = () => setStatus("Respuesta terminada. Pulsa «Hablar» para probar otro turno.", "ok");
+    utterance.onerror = () => setStatus("No se pudo reproducir la respuesta. Comprueba el volumen y las voces del dispositivo.", "error");
+    speechSynthesis.speak(utterance);
+  }
+
+  $("checkMic").addEventListener("click", async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setStatus("Este navegador no permite comprobar el micrófono en este contexto.", "error");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((track) => track.stop());
+      setStatus("Permiso de micrófono concedido. Ahora puedes pulsar «Hablar».", "ok");
+    } catch (error) {
+      setStatus("No se pudo acceder al micrófono: " + (error.message || error.name), "error");
+    }
+  });
+
+  $("speak").addEventListener("click", () => {
+    if (!Recognition) {
+      setStatus("El reconocimiento de voz no está disponible en este navegador. Prueba Chrome o Edge actualizado.", "error");
+      return;
+    }
+    if (!window.isSecureContext) {
+      setStatus("El micrófono requiere HTTPS o localhost.", "error");
+      return;
+    }
+    if (recognition) {
+      try { recognition.abort(); } catch {}
+    }
+    recognition = new Recognition();
+    recognition.lang = $("language").value;
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+    let finalText = "";
+    recognition.onstart = () => {
+      $("speak").disabled = true;
+      $("stopListen").disabled = false;
+      setStatus("Escuchando… habla con normalidad.", "ok");
+    };
+    recognition.onresult = (event) => {
+      let interim = "";
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const result = event.results[index];
+        if (result.isFinal) finalText += result[0].transcript;
+        else interim += result[0].transcript;
+      }
+      $("transcript").textContent = (finalText + " " + interim).trim() || "Escuchando…";
+    };
+    recognition.onerror = (event) => {
+      setStatus("Error de reconocimiento: " + event.error, "error");
+    };
+    recognition.onend = () => {
+      $("speak").disabled = false;
+      $("stopListen").disabled = true;
+      const transcript = finalText.trim();
+      if (!transcript) {
+        setStatus("No se ha recibido ninguna frase. Pulsa «Hablar» e inténtalo de nuevo.", "error");
+        return;
+      }
+      lastAnswer = createReply(transcript);
+      $("answer").textContent = lastAnswer;
+      $("replay").disabled = false;
+      speak(lastAnswer);
+    };
+    try {
+      recognition.start();
+    } catch (error) {
+      $("speak").disabled = false;
+      $("stopListen").disabled = true;
+      setStatus("No se pudo iniciar el reconocimiento: " + (error.message || error.name), "error");
+    }
+  });
+
+  $("stopListen").addEventListener("click", () => {
+    try { recognition?.stop(); } catch {}
+    setStatus("Deteniendo escucha…");
+  });
+  $("stopVoice").addEventListener("click", () => {
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    setStatus("Reproducción detenida.");
+  });
+  $("replay").addEventListener("click", () => {
+    if (lastAnswer) speak(lastAnswer);
+  });
+
+  const capabilities = [
+    "Micrófono: " + (navigator.mediaDevices?.getUserMedia ? "disponible" : "no disponible"),
+    "Reconocimiento: " + (Recognition ? "disponible" : "no disponible"),
+    "Síntesis: " + ("speechSynthesis" in window ? "disponible" : "no disponible"),
+  ];
+  setStatus(capabilities.join(" · "), Recognition && ("speechSynthesis" in window) ? "ok" : "error");
+  refreshVoices();
+  if ("speechSynthesis" in window) speechSynthesis.addEventListener("voiceschanged", refreshVoices);
+})();
+</script>
+</body>
+</html>
