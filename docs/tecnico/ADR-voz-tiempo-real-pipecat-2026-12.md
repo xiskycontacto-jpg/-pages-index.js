@@ -194,3 +194,21 @@ La fase de laboratorio ya no está solo diseñada: existe una primera implementa
 **Turnos e interrupciones:** Pipecat 1.18 crea por defecto estrategias de inicio VAD/transcripción y finalización con `LocalSmartTurnAnalyzerV3`. El agregador emite `InterruptionFrame` cuando el turno del usuario comienza con interrupciones habilitadas. El prototipo ya usa ese agregador. La interrupción durante audio TTS aún no se ha probado con micrófono real ni con navegador.
 
 **Conclusión actual:** los motores locales STT y TTS funcionan por separado y superan una prueba cruzada de audio sintético. Sigue pendiente certificar el pipeline en vivo con voz humana, audio TTS transmitido por WebRTC, interrupción acústica, reconexión en sesión y Android. No se debe presentar la demo como conversación de IA certificada.
+
+
+## Prueba integral WebRTC — 2026-12-17
+
+**Primera E2E conversacional superada:** [workflow 50083780069](https://github.com/xiskycontacto-jpg/-pages-index.js/actions/runs/50083780069).
+
+El workflow crea una frase de audio con Kokoro y la introduce en Chromium como micrófono simulado. La sesión de Pipecat procesa ese audio con Whisper, VAD/Smart Turn, respuesta determinista y Kokoro TTS; Chromium recibe el audio de vuelta por SmallWebRTC. La prueba Playwright comprobó que la pista de audio remota tenía señal no silenciosa.
+
+Evidencia del log de servidor:
+- Transcripción: `Hola soy Nexora, te escucho y puedo ayudarte.`
+- Respuesta determinista: `Hola. Soy Nexora. Te escucho. ¿En qué puedo ayudarte?`
+- Kokoro comenzó a generar TTS y el transporte registró que el bot empezó a hablar.
+- La pista de audio de entrada se repitió mientras el bot hablaba. El agregador VAD registró `broadcasting interruption` y el transporte registró `Bot stopped speaking`.
+- El segundo turno se transcribió y produjo una segunda respuesta TTS.
+
+**Alcance de certificación alcanzado:** circuito STT → respuesta de prueba → TTS → WebRTC y barge-in con audio sintético en Chromium, en CPU. No equivale todavía a certificación de voz humana real, móvil Android, redes móviles o LLM conversacional.
+
+**Pendiente de la prueba mejorada:** el workflow [50083828211](https://github.com/xiskycontacto-jpg/-pages-index.js/actions/runs/50083828211) añade comprobación explícita de reproducción del elemento de audio además de la señal de la pista; su ejecución seguía en curso al registrar esta nota.
