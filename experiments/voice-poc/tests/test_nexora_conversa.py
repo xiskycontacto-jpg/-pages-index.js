@@ -49,7 +49,7 @@ class NexoraConversationAdapterTests(unittest.TestCase):
         mocked.return_value = FakeResponse(self.valid_payload())
         result = request_free_answer(
             [{"role": "user", "content": "Hola"}],
-            env={"NEXORA_VOICE_LLM_ENABLED": "true"},
+            env={"NEXORA_VOICE_LLM_ENABLED": "true", "NEXORA_CONVERSA_API_URL": "https://nexora-preview.example/api/conversa"},
         )
         self.assertEqual(result, "Hola, soy Nexora.")
         request = mocked.call_args.args[0]
@@ -71,6 +71,13 @@ class NexoraConversationAdapterTests(unittest.TestCase):
                                 env={"NEXORA_VOICE_LLM_ENABLED": "true"})
 
     @patch("nexora_conversa.urlopen")
+    def test_missing_endpoint_is_rejected_without_request(self, mocked):
+        with self.assertRaises(NexoraConversationError):
+            request_free_answer([{"role": "user", "content": "Hola"}],
+                                env={"NEXORA_VOICE_LLM_ENABLED": "true"})
+        mocked.assert_not_called()
+
+    @patch("nexora_conversa.urlopen")
     def test_non_https_endpoint_is_rejected(self, mocked):
         with self.assertRaises(NexoraConversationError):
             request_free_answer([{"role": "user", "content": "Hola"}],
@@ -82,7 +89,7 @@ class NexoraConversationAdapterTests(unittest.TestCase):
     def test_history_is_sent_and_kept_in_memory(self, mocked):
         mocked.return_value = FakeResponse(self.valid_payload())
         responder = FreeNexoraAPIResponder()
-        with patch.dict("os.environ", {"NEXORA_VOICE_LLM_ENABLED": "true"}):
+        with patch.dict("os.environ", {"NEXORA_VOICE_LLM_ENABLED": "true", "NEXORA_CONVERSA_API_URL": "https://nexora-preview.example/api/conversa"}):
             answer = asyncio.run(responder.reply("Hola"))
         self.assertEqual(answer, "Hola, soy Nexora.")
         self.assertEqual(responder.messages[-1], {"role": "assistant", "content": answer})
