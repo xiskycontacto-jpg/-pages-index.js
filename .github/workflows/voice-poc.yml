@@ -36,6 +36,25 @@ jobs:
         run: |
           python -m compileall -q bot.py
           python -c "import bot; print('Pipecat bot imports successfully')"
+      - name: Smoke-test Pipecat signaling server startup
+        run: |
+          python bot.py -t webrtc > /tmp/pipecat-runner.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:7860/docs >/dev/null; then
+              echo "Pipecat runner HTTP endpoint is responding"
+              exit 0
+            fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              cat /tmp/pipecat-runner.log
+              exit 1
+            fi
+            sleep 1
+          done
+          cat /tmp/pipecat-runner.log
+          echo "Pipecat runner did not become ready in 30 seconds"
+          exit 1
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
