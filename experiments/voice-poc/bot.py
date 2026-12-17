@@ -29,17 +29,17 @@ logger = logging.getLogger("nexora-voice-lab")
 
 def build_test_reply(transcript: str) -> str:
     """Return a short deterministic Spanish reply; this is deliberately not an LLM."""
-    cleaned = re.sub(r"\\s+", " ", transcript).strip()
+    cleaned = re.sub(r"\s+", " ", transcript).strip()
     normalized = cleaned.casefold()
     if not cleaned:
         return "No he podido reconocer lo que has dicho. ¿Puedes repetirlo?"
-    if re.search(r"\\b(hola|buenas|buenos días|buenas tardes)\\b", normalized):
+    if re.search(r"\b(hola|buenas|buenos días|buenas tardes)\b", normalized):
         return "Hola. Soy Nexora. Te escucho. ¿En qué puedo ayudarte?"
-    if re.search(r"\\b(cita|reservar|reserva)\\b", normalized):
+    if re.search(r"\b(cita|reservar|reserva)\b", normalized):
         return "Puedo ayudarte a solicitar una cita. Dime qué día y qué horario te viene bien."
-    if re.search(r"\\b(precio|cuesta|presupuesto)\\b", normalized):
+    if re.search(r"\b(precio|cuesta|presupuesto)\b", normalized):
         return "Puedo orientarte sobre precios. Dime qué servicio te interesa."
-    if re.search(r"\\b(gracias|muchas gracias)\\b", normalized):
+    if re.search(r"\b(gracias|muchas gracias)\b", normalized):
         return "De nada. Cuando quieras, seguimos."
     return (
         f"Te he entendido decir: {cleaned}. "
