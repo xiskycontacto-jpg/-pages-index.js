@@ -9,7 +9,6 @@ import os
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-DEFAULT_API_URL = "https://agencia-ia-agent-0.vercel.app/api/conversa"
 ALLOWED_MODEL = "meta/muse-ember-1.1:free"
 DEFAULT_ORIGIN = "https://agencia-ia-agent-0.vercel.app"
 
@@ -28,7 +27,9 @@ def request_free_answer(messages, mode="discovery", env=None, timeout=24):
     env = os.environ if env is None else env
     if not voice_llm_enabled(env):
         raise NexoraConversationError("La conversación IA por voz está desactivada.")
-    api_url = env.get("NEXORA_CONVERSA_API_URL", DEFAULT_API_URL).strip()
+    api_url = env.get("NEXORA_CONVERSA_API_URL", "").strip()
+    if not api_url:
+        raise NexoraConversationError("Falta configurar un endpoint de conversación aislado; producción no se usa por defecto.")
     if not api_url.startswith("https://"):
         raise NexoraConversationError("El endpoint de conversación debe usar HTTPS.")
     origin = env.get("NEXORA_CONVERSA_ORIGIN", DEFAULT_ORIGIN).strip()
