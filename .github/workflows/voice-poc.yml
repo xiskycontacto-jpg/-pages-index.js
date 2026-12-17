@@ -65,3 +65,9 @@ jobs:
       - name: Build browser client
         working-directory: experiments/voice-poc/web
         run: npm run build
+      - name: Install Chromium for browser test
+        working-directory: experiments/voice-poc/web
+        run: npx playwright install --with-deps chromium
+      - name: Test WebRTC audio loopback in Chromium
+        working-directory: experiments/voice-poc/web
+        run: npm run test:e2e
