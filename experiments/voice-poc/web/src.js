@@ -24,12 +24,35 @@ function clearAudio() {
 function getSignalingEndpoint() {
   const params = new URLSearchParams(window.location.search);
   const configuredServer = params.get("server");
-  const serverUrl = configuredServer
-    ? new URL(configuredServer)
-    : new URL(`${window.location.protocol}//${window.location.hostname}:7860`);
+  const isLocalDevelopment = ["localhost", "127.0.0.1", "[::1]"].includes(
+    window.location.hostname,
+  );
+
+  if (!configuredServer && !isLocalDevelopment) {
+    throw new Error(
+      "Falta configurar el servidor de voz. La web y el servidor WebRTC son servicios separados.",
+    );
+  }
+
+  let serverUrl;
+  try {
+    serverUrl = configuredServer
+      ? new URL(configuredServer)
+      : new URL(`${window.location.protocol}//${window.location.hostname}:7860`);
+  } catch {
+    throw new Error("La dirección del servidor de voz no es válida");
+  }
 
   if (!["http:", "https:"].includes(serverUrl.protocol)) {
     throw new Error("El servidor de voz debe usar HTTP o HTTPS");
+  }
+
+  if (window.location.protocol === "https:" && serverUrl.protocol !== "https:") {
+    throw new Error("La web usa HTTPS: el servidor de voz también debe usar HTTPS");
+  }
+
+  if (serverUrl.username || serverUrl.password) {
+    throw new Error("No incluyas credenciales en la dirección del servidor de voz");
   }
 
   serverUrl.pathname = "/start";
