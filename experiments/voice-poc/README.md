@@ -1,10 +1,10 @@
 # Nexora voice POC — Pipecat + SmallWebRTC (audio loopback)
 
-**Status: local Spanish STT/TTS and full scripted WebRTC conversation validated in CI with synthetic microphone audio.** The experimental branch contains local Spanish Whisper STT, a deterministic scripted reply stage, local Kokoro TTS, and Silero VAD/Smart Turn aggregation. An isolated model smoke test validated both engines on CPU; a separate Chromium E2E test generated a Spanish audio fixture, sent it as microphone input, transcribed it, generated a reply and received non-silent TTS audio over WebRTC. The looping fixture also caused a second turn during TTS, and the logs confirm interruption and a second response. Human-microphone testing, physical Android networking and a real LLM conversation remain outstanding. This experiment is isolated from production code. It contains no LLM, external inference API, API keys, patient data, or paid-service integration.
+**Status: local Spanish STT/TTS and scripted WebRTC conversation are validated in CI with synthetic microphone audio.** An optional adapter now connects Pipecat to Nexora's existing strictly-free conversation API. The adapter is disabled by default, contains no provider key, and accepts a response only when the API confirms the pinned `meta/muse-ember-1.1:free` model and exact zero cost. The API itself must also have its existing `NEXORA_PUBLIC_CONVERSA_ENABLED=true` guard enabled before any provider request can occur. Human-microphone testing, public Pipecat hosting, physical Android networking and a real LLM voice turn remain outstanding. This branch is isolated from production.
 
 ## Purpose
 
-Verify two isolated paths: (1) CI audio loopback to validate WebRTC transport without model downloads; (2) a local Spanish voice lab: browser microphone → Silero VAD → Whisper STT → deterministic scripted response → Kokoro TTS → browser audio output. This is not yet an LLM-powered agent or a Nexora production integration.
+Verify the transport and local voice path: browser microphone → Silero VAD → Whisper STT → scripted reply or explicitly enabled Nexora free-API reply → Kokoro TTS → browser audio output. The API adapter is implemented but disabled by default; no model call is made by CI.
 
 ## Requirements
 
@@ -122,7 +122,7 @@ Hosting candidates checked:
 Commit `ad98077727742a0fa856ec9c64aa230e4db12045` passed GitHub Actions run [50080076686](https://github.com/xiskycontacto-jpg/-pages-index.js/actions/runs/50080076686). The workflow passed dependency installation, Python import/compile, runner startup, npm install/build, Chromium WebRTC loopback with a simulated microphone, audio return-track receipt, disconnect and reconnect. This is CI evidence only; physical Android and real-network tests remain unchecked.
 
 
-## Next milestone — local Spanish conversation pipeline (design selected, not implemented)
+## Completed milestone — local Spanish conversation pipeline (implemented and CI-validated)
 
 The next isolated implementation will add a laboratory conversation path without paid inference:
 
@@ -132,7 +132,7 @@ The next isolated implementation will add a laboratory conversation path without
 - A deterministic scripted response stage first, so audio capture → transcription → response → speech can be tested without LLM calls.
 - Only after this route is measured will a free LLM be considered, and only after checking actual quota and zero-cost availability.
 
-This is a technical selection based on current Pipecat documentation, not a working feature. No STT/TTS models have yet been installed or run in this repository. No patient data, production APIs, paid providers, cloud resources, or production deployments are involved.
+This milestone is implemented and CI-validated with synthetic speech. The voice API adapter is implemented separately and remains disabled by default. No provider inference, patient data, paid provider, cloud voice host or production deployment is used by these automated tests.
 
 Official references:
 - https://docs.pipecat.ai/api-reference/server/services/stt/whisper
@@ -195,3 +195,23 @@ A browser-native diagnostic page is deployed on the isolated Vercel Preview and 
 Use it on Android Chrome or desktop Chrome/Edge to check microphone permission, browser speech recognition, available system voices and spoken playback. It returns a fixed scripted response and makes no Nexora AI/API call. Browser speech recognition may send audio to the browser provider, so do not speak personal, patient or confidential information.
 
 This is only a device/browser compatibility check. It does **not** use Pipecat, Whisper, Kokoro, WebRTC or an LLM and does not certify the local conversational pipeline on Android. Physical-device testing remains unchecked until a real device has completed the test.
+
+
+## Guarded connection to Nexora's existing free conversation API
+
+The Pipecat responder now supports an optional server-to-server adapter in `nexora_conversa.py`. It reuses the existing Nexora API; it does not store or receive an OpenRouter key.
+
+Environment settings on the Pipecat host:
+
+- `NEXORA_VOICE_LLM_ENABLED=true`: explicitly opts this voice process into the API path. Default is `false`.
+- `NEXORA_CONVERSA_API_URL`: optional HTTPS override; default is `https://agencia-ia-agent-0.vercel.app/api/conversa`.
+- `NEXORA_CONVERSA_ORIGIN`: optional Origin override; default is the existing Nexora app origin.
+- `NEXORA_CONVERSA_MODE=discovery|clinic`: selects the existing API's safe discovery or fictional clinic demo prompt.
+
+The API's independent `NEXORA_PUBLIC_CONVERSA_ENABLED=true` setting and provider key are still required on the API host. The adapter cannot override that server-side guard. It accepts a response only when the API returns `ok=true`, `free_only=true`, `cost=0`, the exact pinned free model and non-empty answer. Non-HTTPS endpoints, provider errors, missing cost evidence and unexpected models fail closed. There is no paid fallback and no scripted-response disguise when the AI route is enabled but unavailable.
+
+Conversation history is kept only in the Pipecat process memory and sent as a maximum of eight recent messages; this adapter does not persist transcripts. Do not use real patient information. The API's public free quotas and limits remain authoritative.
+
+Automated adapter tests use a mocked HTTP response: no internet request, OpenRouter call, inference, API key, database or quota is consumed. The adapter test workflow runs independently on GitHub Actions.
+
+**Activation is not complete:** the voice adapter is wired, but the live API remains disabled pending a fresh read-only quota/configuration check and an explicit activation decision. This branch does not change Vercel environment variables or production.
