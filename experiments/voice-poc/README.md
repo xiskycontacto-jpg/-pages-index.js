@@ -204,11 +204,11 @@ The Pipecat responder now supports an optional server-to-server adapter in `nexo
 Environment settings on the Pipecat host:
 
 - `NEXORA_VOICE_LLM_ENABLED=true`: explicitly opts this voice process into the API path. Default is `false`.
-- `NEXORA_CONVERSA_API_URL`: optional HTTPS override; default is `https://agencia-ia-agent-0.vercel.app/api/conversa`.
-- `NEXORA_CONVERSA_ORIGIN`: optional Origin override; default is the existing Nexora app origin.
+- `NEXORA_CONVERSA_API_URL`: required HTTPS URL for an isolated Preview API. There is deliberately no production URL default.
+- `NEXORA_CONVERSA_ORIGIN`: optional Origin override; defaults to the existing Nexora app origin.
 - `NEXORA_CONVERSA_MODE=discovery|clinic`: selects the existing API's safe discovery or fictional clinic demo prompt.
 
-The API's independent `NEXORA_PUBLIC_CONVERSA_ENABLED=true` setting and provider key are still required on the API host. The adapter cannot override that server-side guard. It accepts a response only when the API returns `ok=true`, `free_only=true`, `cost=0`, the exact pinned free model and non-empty answer. Non-HTTPS endpoints, provider errors, missing cost evidence and unexpected models fail closed. There is no paid fallback and no scripted-response disguise when the AI route is enabled but unavailable.
+The API's independent `NEXORA_PUBLIC_CONVERSA_ENABLED=true` setting and provider key are still required on the API host. The current voice branch has no branch-scoped API/database environment, and the Preview project is SSO-protected; therefore a public isolated API endpoint is not yet available. Do not point this adapter at the production domain. The adapter cannot override that server-side guard. It accepts a response only when the API returns `ok=true`, `free_only=true`, `cost=0`, the exact pinned free model and non-empty answer. Non-HTTPS endpoints, provider errors, missing cost evidence and unexpected models fail closed. There is no paid fallback and no scripted-response disguise when the AI route is enabled but unavailable.
 
 Conversation history is kept only in the Pipecat process memory and sent as a maximum of eight recent messages; this adapter does not persist transcripts. Do not use real patient information. The API's public free quotas and limits remain authoritative.
 
