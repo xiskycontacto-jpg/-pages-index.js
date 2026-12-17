@@ -28,7 +28,7 @@ pip install -e .
 python bot.py -t webrtc
 ```
 
-The Pipecat development runner starts the WebRTC signaling endpoint. Keep this process running while testing.
+The Pipecat development runner starts the WebRTC signaling endpoint on port 7860. Keep this process running.
 
 ### Browser client
 
@@ -42,9 +42,23 @@ npm run dev
 
 Open the local URL printed by Vite on the same computer. Grant microphone permission, press **Connect**, then **Disconnect** to end the session. Use headphones to avoid acoustic feedback.
 
+The client derives the signaling server from the page hostname (port 7860). For a separately hosted signaling server, provide its base URL as a query parameter, for example:
+
+```text
+https://voice-test.example/?server=https%3A%2F%2Fvoice-test.example
+```
+
+The `server` parameter is a base URL; the client appends `/start`.
+
+## Android / other-device test
+
+The browser must be able to reach both the web page and the Pipecat signaling/media server. The page and signaling endpoint must use HTTPS on a real phone because browsers restrict microphone access to secure contexts (localhost is the desktop-development exception). A plain LAN address over HTTP is not a valid Android microphone test.
+
+SmallWebRTC carries the media peer-to-peer after signaling. Network/firewall/NAT conditions can still block the media path; STUN/TURN may be needed in some networks. Do not expose the development runner publicly without authentication and network controls.
+
 ## Expected behavior
 
-- Connect establishes a peer-to-peer WebRTC session to the local Pipecat runner.
+- Connect establishes a peer-to-peer WebRTC session to the Pipecat runner.
 - The server passes received audio frames to its output unchanged; the browser should hear microphone loopback.
 - Disconnect stops the session and releases media resources.
 - No AI inference is invoked.
@@ -52,7 +66,7 @@ Open the local URL printed by Vite on the same computer. Grant microphone permis
 ## Important limits
 
 - This scaffold is not deployed and cannot be tested from the repository alone.
-- The current Vite configuration binds to loopback; the browser client is intended to run on the same computer as the local server.
+- The Vite development server and Pipecat runner are separate processes; both must be reachable by the test device.
 - SmallWebRTC avoids a third-party room provider; it does not eliminate the need for a running server or guarantee connectivity through every NAT/firewall. Production may require STUN/TURN configuration.
 - This is not a permanent hosting solution. Do not deploy it to Vercel Functions.
 - The browser client SDK APIs can evolve. Validate against the installed package version before integrating it into Nexora.
@@ -69,7 +83,8 @@ Open the local URL printed by Vite on the same computer. Grant microphone permis
 - [x] Browser receives the loopback audio track without an AI service.
 - [x] Disconnect releases media and closes the session in the browser test.
 - [x] Chromium reconnects successfully after disconnecting the first session.
-- [ ] Physical Android Chrome test on a reachable HTTPS deployment or local network.
+- [ ] Physical Android Chrome test on a reachable HTTPS page and signaling endpoint.
+- [ ] Real-device acoustic loopback and network recovery test.
 
 ## Source references
 
