@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#111827" />
+    <title>Nexora — prueba de audio WebRTC</title>
+    <style>
+      :root { font-family: system-ui, sans-serif; color: #f9fafb; background: #111827; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 1rem; }
+      main { width: min(100%, 34rem); background: #1f2937; padding: 1.5rem; border-radius: 1rem; }
+      h1 { font-size: 1.4rem; margin-top: 0; }
+      p { color: #d1d5db; line-height: 1.5; }
+      .controls { display: flex; gap: .75rem; flex-wrap: wrap; margin: 1.25rem 0; }
+      button { border: 0; border-radius: .6rem; padding: .8rem 1rem; font: inherit; font-weight: 650; }
+      button:disabled { opacity: .45; }
+      #connect { background: #a7f3d0; color: #064e3b; }
+      #disconnect { background: #fecaca; color: #7f1d1d; }
+      #status { font-weight: 700; }
+      small { color: #9ca3af; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Nexora · prueba técnica de voz</h1>
+      <p>Prueba de ida y vuelta de audio WebRTC. No hay IA, transcripción ni llamadas a proveedores externos.</p>
+      <p>Estado: <span id="status" role="status" aria-live="polite">Desconectado</span></p>
+      <div class="controls">
+        <button id="connect" type="button">Conectar micrófono</button>
+        <button id="disconnect" type="button" disabled>Desconectar</button>
+      </div>
+      <audio id="bot-audio" autoplay playsinline></audio>
+      <small>Usa auriculares para evitar que el micrófono recoja el audio de los altavoces.</small>
+    </main>
+    <script type="module" src="/src.js"></script>
+  </body>
+</html>
