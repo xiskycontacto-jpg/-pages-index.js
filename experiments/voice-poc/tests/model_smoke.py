@@ -1,5 +1,7 @@
 """Optional real-model smoke test: local Kokoro Spanish TTS -> Whisper Tiny STT.
 
+This test is isolated from the fast transport-only CI workflow.
+
 Downloads open model weights from their public release/model repositories.
 No paid API, hosted inference, patient data, or GPU is used.
 """
