@@ -58,6 +58,8 @@ def build_local_voice_settings():
         model=os.getenv("NEXORA_WHISPER_MODEL", "tiny"),
         language=Language.ES,
         no_speech_prob=0.4,
+        hotwords="Nexora",
+        initial_prompt="La marca se escribe Nexora. Conversación en castellano.",
     )
     tts_settings = KokoroTTSService.Settings(
         voice=os.getenv("NEXORA_KOKORO_VOICE", "ef_dora"),
