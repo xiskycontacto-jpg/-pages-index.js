@@ -1,6 +1,6 @@
 # Nexora voice POC — Pipecat + SmallWebRTC (audio loopback)
 
-**Status: first local conversation pipeline implemented; automated validation pending.** The experimental branch now contains local Spanish Whisper STT, a deterministic scripted reply stage, local Kokoro TTS, and Silero VAD configuration. The existing Chromium CI path deliberately remains in loopback mode so it does not download model weights or perform inference. A physical Android test and a real speech/audio test remain outstanding. This experiment is isolated from production code. It contains no LLM, external inference API, API keys, patient data, or paid-service integration.
+**Status: local Spanish STT/TTS models validated in a CPU-only round trip; live browser conversation still pending.** The experimental branch contains local Spanish Whisper STT, a deterministic scripted reply stage, local Kokoro TTS, and Silero VAD turn aggregation. An isolated model smoke test generated Spanish speech with Kokoro and transcribed it with Whisper on CPU. The Chromium CI path deliberately remains in loopback mode so it does not download model weights or perform inference. A human-microphone test, TTS playback through WebRTC, physical Android test and interruption test remain outstanding. This experiment is isolated from production code. It contains no LLM, external inference API, API keys, patient data, or paid-service integration.
 
 ## Purpose
 
@@ -87,10 +87,12 @@ SmallWebRTC carries the media peer-to-peer after signaling. Network/firewall/NAT
 - [x] Disconnect releases media and closes the session in the browser test.
 - [x] Chromium reconnects successfully after disconnecting the first session.
 - [x] Deterministic Spanish response rules have unit tests.
-- [ ] Local Whisper model downloads and transcribes real Spanish microphone audio.
-- [ ] Local Kokoro model synthesizes Spanish speech and the browser plays it.
-- [ ] End-to-end speech test verifies transcript, response and audio together.
-- [ ] User interruption stops TTS playback and processes the new utterance.
+- [x] Kokoro generates a Spanish speech sample on CPU with voice `ef_dora`.
+- [x] Whisper Tiny transcribes the Kokoro sample on CPU and identifies Spanish; brand spelling is biased with a Nexora hotword/prompt.
+- [ ] Whisper transcribes real human microphone audio in the browser pipeline.
+- [ ] Browser receives and plays Kokoro output over WebRTC.
+- [ ] End-to-end speech test verifies human transcript, response and audio together.
+- [ ] Real user speech interrupts active TTS playback and starts a new turn.
 - [ ] Physical Android Chrome test on a reachable HTTPS page and signaling endpoint.
 - [ ] Real-device acoustic loopback and network recovery test.
 
@@ -155,3 +157,15 @@ Optional environment variables:
 The browser test runner sets `NEXORA_VOICE_MODE=loopback` explicitly. This keeps the WebRTC test deterministic and prevents CI from downloading several hundred megabytes of model data. The local conversational path is not yet covered by a live speech E2E test.
 
 **Important:** this milestone is a spoken scripted demo, not an intelligent conversation. It does not answer arbitrary questions intelligently, use clinic knowledge, book appointments, access Nexora memory, or execute missions. The server process must remain running on a machine reachable by the browser. Do not deploy it to Vercel Functions or expose the development server publicly.
+
+
+### Real local model round-trip evidence
+
+The isolated workflow [50083304101](https://github.com/xiskycontacto-jpg/-pages-index.js/actions/runs/50083304101) passed on CPU:
+
+- Kokoro `ef_dora` generated a 2.67-second Spanish sample in 1.69 seconds.
+- Whisper Tiny detected Spanish with probability 1.00.
+- With a Nexora hotword and initial prompt, Whisper returned: `Hola soy Nexora, te escucho y puedo ayudarte.`
+- No LLM, remote inference API, GPU or paid service was used.
+
+This proves both local model engines can run and exchange audio/text on a GitHub CPU runner. It does not yet prove the Pipecat live session, browser playback, human speech recognition, acoustic interruption or Android networking.
