@@ -96,3 +96,15 @@ LiveKit se mantiene como alternativa si Pipecat/SmallWebRTC no supera las prueba
 - Pipecat runner: https://reference-server.pipecat.ai/en/stable/api/pipecat.runner.run.html
 - LiveKit turn detection/interruption: https://docs.livekit.io/agents/logic/turns/
 - LiveKit self-hosted agent deployment: https://docs.livekit.io/agents/ops/deployment/
+
+
+## Estado de ejecución actualizado — 2026-12-17
+
+Esta sección actualiza las líneas de estado iniciales de este ADR. La rama experimental ya contiene un prototipo independiente de audio loopback con Pipecat + SmallWebRTC. No es una integración con Nexora en producción.
+
+- **CI automatizada:** superada en commit `ad98077727742a0fa856ec9c64aa230e4db12045`, workflow [50080076686](https://github.com/xiskycontacto-jpg/-pages-index.js/actions/runs/50080076686).
+- **Validado en CI:** instalación de dependencias, importación/compilación Python, arranque del runner, compilación web, Chromium con micrófono simulado, pista de audio de retorno y desconexión/reconexión.
+- **No validado:** Android físico, redes móviles reales, latencia percibida, cancelación de eco ni voz conversacional con STT/LLM/TTS.
+- **Sin despliegue:** no se ha creado ni desplegado ningún recurso cloud; producción sigue sin cambios.
+- **Alojamiento:** Northflank Sandbox no se considera aprobado para SmallWebRTC porque el UDP público requiere un balanceador L4 separado y no se ha verificado que esté incluido sin coste. Oracle Always Free puede reclamar máquinas inactivas; Koyeb Free duerme tras inactividad. Daily es una alternativa de transporte WebRTC administrado con 10.000 minutos de participante gratuitos al mes, pero factura el exceso sin límite duro publicado, por lo que no se adopta bajo la restricción de gasto cero.
+- **Decisión vigente:** conservar SmallWebRTC como prototipo aislado y no contratar, añadir tarjetas, activar trials ni crear recursos facturables. El siguiente bloqueo real es encontrar un entorno de prueba que permita media WebRTC accesible desde Android sin gasto ni falsa garantía de disponibilidad.
