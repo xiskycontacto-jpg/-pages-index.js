@@ -68,7 +68,7 @@ Open the local URL printed by Vite on the same computer. Grant microphone permis
 - [x] WebRTC reaches connected/ready state in automated Chromium.
 - [x] Browser receives the loopback audio track without an AI service.
 - [x] Disconnect releases media and closes the session in the browser test.
-- [ ] Reconnect is tested in a separate second session.
+- [x] Chromium reconnects successfully after disconnecting the first session.
 - [ ] Physical Android Chrome test on a reachable HTTPS deployment or local network.
 
 ## Source references
