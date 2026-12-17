@@ -1,6 +1,7 @@
 """Isolated Nexora voice lab: local Spanish STT -> scripted reply -> local TTS.
 
-No LLM, external inference API, patient data, or production integration is used.
+The responder stays scripted by default. An optional fail-closed adapter can call
+Nexora's existing strictly-free API when explicitly enabled on the voice host.
 The first conversational run downloads local model files and can be CPU-intensive.
 """
 
