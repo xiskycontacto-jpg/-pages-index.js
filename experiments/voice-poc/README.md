@@ -60,8 +60,10 @@ Open the local URL printed by Vite on the same computer. Grant microphone permis
 
 ## Acceptance checklist
 
-- [ ] Python dependencies install cleanly.
-- [ ] Pipecat runner starts and exposes its WebRTC signaling endpoint.
+- [x] Python dependencies install cleanly in GitHub Actions.
+- [x] Pipecat runner starts and exposes its HTTP signaling endpoint in CI.
+- [x] Browser client dependencies install and Vite production build succeeds in CI.
+- [ ] Chromium browser establishes WebRTC and receives the audio return track.
 - [ ] Browser receives microphone permission.
 - [ ] WebRTC reaches connected/ready state.
 - [ ] Audio is heard as loopback without an AI service.
