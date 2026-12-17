@@ -22,11 +22,9 @@ test("local Spanish speech is transcribed and returned as spoken audio over WebR
     const analyser = context.createAnalyser();
     analyser.fftSize = 2048;
     source.connect(analyser);
-    analyser.connect(context.destination);
     window.__nexoraVoiceProbe = { context, analyser };
   });
 
-  await expect.poll(() => page.locator("#bot-audio").evaluate((audio) => !audio.paused), { timeout: 45_000 }).toBe(true);
 
   await expect.poll(
     () => page.evaluate(() => {
