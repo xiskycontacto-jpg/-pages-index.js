@@ -1,0 +1,28 @@
+name: Nexora voice API adapter tests
+
+on:
+  push:
+    branches:
+      - nexora/voice-architecture-evaluation-2026-12
+    paths:
+      - "experiments/voice-poc/nexora_conversa.py"
+      - "experiments/voice-poc/tests/test_nexora_conversa.py"
+      - ".github/workflows/voice-api-adapter-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  adapter-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: experiments/voice-poc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run isolated adapter tests (no network, no provider calls)
+        run: python -m unittest discover -s tests -p "test_nexora_conversa.py" -v
