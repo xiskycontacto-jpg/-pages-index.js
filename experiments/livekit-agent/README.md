@@ -21,9 +21,10 @@ billing. Check the current dashboard before use.
 - TTS voice can be changed with `NEXORA_TTS_VOICE` after confirming the voice
   exists in LiveKit Inference. No provider API keys are embedded.
 
-The current documented Inworld voice choice is Diego (Spanish, male). The
-preferred Castilian female voice is not selected until its availability through
-LiveKit Inference is verified. Do not claim a female voice in this build.
+The current documented Inworld voice choice is Diego (Spanish, male). The preferred
+Castilian female voices (for example, Marta or Inmaculada) are not assumed to be
+available through LiveKit Inference until tested. Do not claim a female voice in
+this build.
 
 ## Data and safety
 
@@ -44,7 +45,8 @@ These checks do not contact LiveKit Inference and do not consume hosted quota.
 
 ## Deployment prerequisites
 
-A LiveKit Cloud Build project is required. The account owner must authenticate
+A LiveKit Cloud Build project is required. LiveKit advertises signup with no
+credit card. The account owner must create a project in eu-central and authenticate
 the LiveKit CLI once, then deploy this folder with:
 
 ```bash
