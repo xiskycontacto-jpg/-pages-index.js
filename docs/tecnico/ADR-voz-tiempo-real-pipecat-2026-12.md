@@ -108,3 +108,55 @@ Esta sección actualiza las líneas de estado iniciales de este ADR. La rama exp
 - **Sin despliegue:** no se ha creado ni desplegado ningún recurso cloud; producción sigue sin cambios.
 - **Alojamiento:** Northflank Sandbox no se considera aprobado para SmallWebRTC porque el UDP público requiere un balanceador L4 separado y no se ha verificado que esté incluido sin coste. Oracle Always Free puede reclamar máquinas inactivas; Koyeb Free duerme tras inactividad. Daily es una alternativa de transporte WebRTC administrado con 10.000 minutos de participante gratuitos al mes, pero factura el exceso sin límite duro publicado, por lo que no se adopta bajo la restricción de gasto cero.
 - **Decisión vigente:** conservar SmallWebRTC como prototipo aislado y no contratar, añadir tarjetas, activar trials ni crear recursos facturables. El siguiente bloqueo real es encontrar un entorno de prueba que permita media WebRTC accesible desde Android sin gasto ni falsa garantía de disponibilidad.
+
+
+## Siguiente fase decidida — pipeline conversacional local (2026-12-17)
+
+### Objetivo de esta fase
+
+Pasar del transporte de audio probado a una conversación de voz de laboratorio, sin conectar todavía Nexora de producción ni consumir inferencia de terceros. La primera entrega será una conversación acotada y determinista para demostrar captura, transcripción, respuesta y síntesis; no se presentará como agente comercial ni como IA generativa.
+
+### Componentes seleccionados para la prueba
+
+1. **Transporte:** conservar Pipecat + SmallWebRTC del POC actual.
+2. **STT:** Whisper local mediante `WhisperSTTService`, ejecutado en CPU y con idioma español. Empezar con un modelo multilingüe pequeño; medir precisión/latencia antes de aumentar tamaño. No usar la configuración por defecto English-only.
+3. **VAD/turnos:** Silero VAD local, con pruebas específicas de pausa, fin de turno e interrupción.
+4. **TTS:** Kokoro local mediante `KokoroTTSService`, idioma español y voz femenina `ef_dora` como primera candidata. Es una candidata técnica, no una voz aprobada por calidad hasta escucharla y medirla.
+5. **Respuesta temporal:** procesador determinista de diálogo con respuestas de prueba y contexto mínimo. No simular un LLM ni etiquetar esta etapa como conversación inteligente.
+6. **LLM real:** se conectará solo después de certificar el circuito STT→respuesta→TTS y volver a verificar una opción gratuita con cuota disponible y coste cero. OpenRouter no se dará por disponible por el mero hecho de que el modelo tenga sufijo `:free`.
+
+### Motivo de selección
+
+La documentación actual de Pipecat confirma Whisper local sin API key y con CPU, con soporte multilingüe; Kokoro local sin llamadas externas y con idioma español; y Silero VAD local para detección de voz y turnos. Kokoro documenta `ef_dora` como voz española femenina. Estas piezas permiten probar reconocimiento y síntesis sin GPU ni proveedor facturable. La latencia en CPU y la calidad real de la voz aún deben medirse en ejecución.
+
+### Entregas y puertas de aceptación
+
+- **Fase 1A — STT:** audio real del navegador llega al servidor y Whisper devuelve transcripción española visible; pruebas con frases de control, ruido, silencios y nombres propios.
+- **Fase 1B — respuesta:** el diálogo determinista responde a una pequeña batería de preguntas y conserva el contexto de la sesión sin ejecutar misiones.
+- **Fase 1C — TTS:** Kokoro devuelve audio español y el navegador lo reproduce; medir tiempo hasta primer audio, inteligibilidad, pronunciación y volumen percibido.
+- **Fase 1D — interrupciones:** hablar encima de la respuesta cancela el audio del agente y abre el turno del usuario; verificar que no quedan fragmentos antiguos reproduciéndose.
+- **Fase 1E — estabilidad:** stop, permisos denegados, desconexión, reconexión y dos sesiones consecutivas sin estado falso.
+- **Fase 1F — Android:** probar Chrome Android con HTTPS y servidor de señalización/media accesible desde red móvil y Wi-Fi.
+
+### Límites que no se deben saltar
+
+- No activar servicios de inferencia de LiveKit, Daily ni otros proveedores con cargo potencial.
+- No añadir tarjetas, trials ni recursos cloud facturables.
+- No usar datos de pacientes.
+- No integrar todavía con /api/conversa, misiones, memoria ni producción.
+- Si Whisper/Kokoro exceden memoria o latencia en CPU, medir y comparar Moonshine local u otra alternativa antes de contratar nada.
+- El pipeline determinista certifica la ruta de voz, pero **no certifica un agente conversacional con IA**.
+
+### LiveKit Build — conclusión de evaluación
+
+La documentación oficial consultada confirma que Build cuesta 0 USD/mes y que las cuotas incluidas de sesiones de agente y WebRTC son límites duros; al agotarse, las nuevas operaciones fallan. También incluye 2,50 USD de créditos de inferencia, que no se utilizarán. LiveKit Cloud podría resolver hosting/media en una fase posterior, pero exige migrar el framework del agente y no es necesario para la primera prueba local de STT/TTS. Se mantiene como alternativa de infraestructura, no como cambio de arquitectura aprobado.
+
+### Fuentes oficiales consultadas
+
+- Pipecat Whisper STT: https://docs.pipecat.ai/api-reference/server/services/stt/whisper
+- Pipecat Kokoro TTS: https://docs.pipecat.ai/api-reference/server/services/tts/kokoro
+- Pipecat speech-to-text y VAD: https://docs.pipecat.ai/learn/speech-to-text
+- LiveKit Build quotas: https://docs.livekit.io/deploy/admin/quotas-and-limits/
+- LiveKit pricing: https://livekit.com/pricing
+
+**Estado de esta fase:** diseño técnico seleccionado; implementación de pipeline conversacional, ejecución local con modelos, prueba Android y certificación de voz siguen pendientes. No se afirma que la conversación ya exista.
