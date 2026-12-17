@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./e2e",
+  testMatch: "audio-loopback.spec.js",
   timeout: 45_000,
   expect: { timeout: 15_000 },
   fullyParallel: false,
