@@ -1,4 +1,5 @@
 """Tests for the fail-closed Nexora free conversation API adapter."""
+import asyncio
 import json
 import unittest
 from unittest.mock import patch
@@ -81,7 +82,8 @@ class NexoraConversationAdapterTests(unittest.TestCase):
     def test_history_is_sent_and_kept_in_memory(self, mocked):
         mocked.return_value = FakeResponse(self.valid_payload())
         responder = FreeNexoraAPIResponder()
-        answer = __import__("asyncio").run(responder.reply("Hola"))
+        with patch.dict("os.environ", {"NEXORA_VOICE_LLM_ENABLED": "true"}):
+            answer = asyncio.run(responder.reply("Hola"))
         self.assertEqual(answer, "Hola, soy Nexora.")
         self.assertEqual(responder.messages[-1], {"role": "assistant", "content": answer})
 
