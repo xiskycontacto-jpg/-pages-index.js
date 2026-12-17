@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Nexora IA · Prueba de voz LiveKit</title>
+<style>
+:root{color-scheme:dark;--bg:#081321;--panel:#102238;--line:#29415d;--ink:#eef5ff;--muted:#a9bad0;--blue:#477cff;--green:#49d5a0;--red:#ff8585}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#17345b 0,transparent 58%),var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;padding:22px}
+main{width:min(100%,620px)}.brand{font-size:13px;font-weight:850;letter-spacing:.18em;color:#a9c5ff;text-align:center}.card{margin-top:16px;background:linear-gradient(160deg,#142b45,#0d1d30);border:1px solid var(--line);border-radius:24px;padding:clamp(22px,6vw,42px);box-shadow:0 24px 80px #0006;text-align:center}
+.orb{width:112px;height:112px;margin:12px auto 22px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#89aaff,#345fc1 50%,#1b3261);box-shadow:0 0 0 12px #477cff15,0 0 50px #477cff40}
+.orb span{font-size:42px;font-weight:800}.orb.active{animation:pulse 1.8s infinite}@keyframes pulse{50%{box-shadow:0 0 0 22px #49d5a010,0 0 60px #49d5a055}}
+h1{font-size:clamp(25px,5vw,34px);line-height:1.15;margin:0 0 10px}.sub{color:var(--muted);max-width:440px;margin:0 auto 22px}
+.status{min-height:26px;color:var(--green);font-size:14px;margin:14px 0}.status.error{color:var(--red)}
+button,a.button{display:inline-flex;justify-content:center;align-items:center;min-height:50px;border:0;border-radius:14px;padding:12px 20px;background:var(--blue);color:white;font:inherit;font-weight:750;text-decoration:none;cursor:pointer}
+button.secondary{background:#1b324c;border:1px solid #3b5674}button:disabled{opacity:.5;cursor:wait}.actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.note{border-top:1px solid var(--line);margin-top:24px;padding-top:16px;color:var(--muted);font-size:12px;text-align:left}.note strong{color:#dce9ff}
+a{color:#a9c5ff}.hidden{display:none!important}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.26.3/dist/livekit-client.umd.min.js"></script>
+</head>
+<body>
+<main>
+<div class="brand">N E X O R A &nbsp; I A</div>
+<section class="card">
+<div class="orb" id="orb"><span>N</span></div>
+<h1>Habla con Nexora</h1>
+<p class="sub">Prueba de conversación de voz en tiempo real. Habla con naturalidad; puedes interrumpir cuando Nexora esté respondiendo.</p>
+<div class="actions">
+<button id="start" type="button">Iniciar conversación</button>
+<button id="stop" class="secondary" type="button" disabled>Finalizar</button>
+</div>
+<div class="status" id="status" role="status" aria-live="polite">Comprobando acceso…</div>
+<div class="note">
+<strong>Entorno de pruebas.</strong> Esta demostración utiliza una clínica ficticia. No introduzcas nombres, teléfonos, síntomas, datos de pacientes ni información confidencial. La conversación no reserva citas ni se conecta a una agenda real. El acceso está protegido y limitado.
+</div>
+<p class="note hidden" id="login"><a href="/access.html">Inicia sesión en Nexora</a> para acceder a la prueba privada de voz.</p>
+</section>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const status = $("status");
+  const start = $("start");
+  const stop = $("stop");
+  const orb = $("orb");
+  let room = null;
+  let audioElements = [];
+
+  function say(message, error = false) {
+    status.textContent = message;
+    status.classList.toggle("error", error);
+  }
+  function cleanAudio() {
+    for (const element of audioElements) {
+      try { element.pause(); element.srcObject = null; element.remove(); } catch {}
+    }
+    audioElements = [];
+  }
+  async function checkSession() {
+    try {
+      const response = await fetch("/api/session", { credentials: "same-origin", cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok || !data.authenticated) {
+        $("login").classList.remove("hidden");
+        start.disabled = true;
+        say("Necesitas iniciar sesión para utilizar esta prueba.", true);
+        return;
+      }
+      say("Acceso privado verificado. La prueba está lista.");
+    } catch {
+      say("No se pudo comprobar la sesión. Recarga la página.", true);
+      start.disabled = true;
+    }
+  }
+  async function connect() {
+    if (!window.LivekitClient?.Room) {
+      say("No se ha podido cargar el módulo de audio. Comprueba la conexión e inténtalo de nuevo.", true);
+      return;
+    }
+    start.disabled = true;
+    say("Preparando una sala privada…");
+    try {
+      const response = await fetch("/api/livekit-token", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({})
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok) throw new Error(data.error || "No se pudo crear la conexión.");
+      room = new window.LivekitClient.Room({
+        adaptiveStream: true,
+        dynacast: true,
+        audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+      room.on(window.LivekitClient.RoomEvent.TrackSubscribed, (track) => {
+        if (track.kind === window.LivekitClient.Track.Kind.Audio) {
+          const element = track.attach();
+          element.autoplay = true;
+          element.playsInline = true;
+          document.body.appendChild(element);
+          audioElements.push(element);
+          element.play().catch(() => say("Toca la pantalla para permitir la reproducción de audio."));
+          say("Nexora está conectada. Ya puedes hablar.");
+          orb.classList.add("active");
+        }
+      });
+      room.on(window.LivekitClient.RoomEvent.TrackUnsubscribed, (track) => {
+        track.detach().forEach((element) => { element.remove(); });
+      });
+      room.on(window.LivekitClient.RoomEvent.Disconnected, () => {
+        cleanAudio();
+        orb.classList.remove("active");
+        room = null;
+        start.disabled = false;
+        stop.disabled = true;
+        say("Conversación finalizada.");
+      });
+      await room.connect(data.serverUrl, data.token);
+      await room.localParticipant.setMicrophoneEnabled(true);
+      stop.disabled = false;
+      say("Micrófono activado. Esperando la respuesta hablada de Nexora…");
+      orb.classList.add("active");
+    } catch (error) {
+      if (room) { try { await room.disconnect(); } catch {} }
+      room = null;
+      cleanAudio();
+      orb.classList.remove("active");
+      start.disabled = false;
+      stop.disabled = true;
+      say(error.message || "No se pudo iniciar la conversación.", true);
+    }
+  }
+  async function disconnect() {
+    stop.disabled = true;
+    if (room) {
+      try { await room.localParticipant.setMicrophoneEnabled(false); } catch {}
+      try { await room.disconnect(); } catch {}
+    }
+    cleanAudio();
+    orb.classList.remove("active");
+    room = null;
+    start.disabled = false;
+    say("Conversación finalizada.");
+  }
+  start.addEventListener("click", connect);
+  stop.addEventListener("click", disconnect);
+  checkSession();
+})();
+</script>
+</body>
+</html>
