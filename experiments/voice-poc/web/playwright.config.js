@@ -25,6 +25,7 @@ export default defineConfig({
       cwd: "../",
       reuseExistingServer: false,
       timeout: 30_000,
+      env: { NEXORA_VOICE_MODE: "loopback" },
     },
     {
       command: "npm run dev -- --host 127.0.0.1",
