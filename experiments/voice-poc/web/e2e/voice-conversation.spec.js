@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 
+// Uses a Kokoro-generated WAV as the fake microphone and checks the remote TTS signal.
 test("local Spanish speech is transcribed and returned as spoken audio over WebRTC", async ({ page }) => {
   await page.goto("/");
   await page.locator("#connect").click();
