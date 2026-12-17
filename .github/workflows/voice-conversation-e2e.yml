@@ -1,0 +1,58 @@
+name: Nexora local voice conversation E2E
+
+on:
+  push:
+    branches:
+      - nexora/voice-architecture-evaluation-2026-12
+    paths:
+      - "experiments/voice-poc/bot.py"
+      - "experiments/voice-poc/tests/generate_voice_fixture.py"
+      - "experiments/voice-poc/web/e2e/voice-conversation.spec.js"
+      - "experiments/voice-poc/web/playwright.voice.config.js"
+      - ".github/workflows/voice-conversation-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-conversation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout isolated branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Restore open model caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/huggingface/hub
+            ~/.cache/pipecat/kokoro-onnx
+          key: nexora-local-voice-models-py311-v1
+      - name: Install local voice dependencies
+        working-directory: experiments/voice-poc
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+      - name: Generate Spanish speech for the simulated microphone
+        working-directory: experiments/voice-poc
+        run: python tests/generate_voice_fixture.py /tmp/nexora-voice-fixture.wav
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.14"
+      - name: Install browser client dependencies
+        working-directory: experiments/voice-poc/web
+        run: npm install --no-audit --no-fund
+      - name: Install Chromium
+        working-directory: experiments/voice-poc/web
+        run: npx playwright install --with-deps chromium
+      - name: Test full local speech pipeline over WebRTC
+        working-directory: experiments/voice-poc/web
+        env:
+          NEXORA_TEST_AUDIO_FILE: /tmp/nexora-voice-fixture.wav
+        run: npx playwright test --config=playwright.voice.config.js
