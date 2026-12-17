@@ -1,6 +1,6 @@
 # Nexora voice POC — Pipecat + SmallWebRTC (audio loopback)
 
-**Status: local Spanish STT/TTS models validated in a CPU-only round trip; live browser conversation still pending.** The experimental branch contains local Spanish Whisper STT, a deterministic scripted reply stage, local Kokoro TTS, and Silero VAD turn aggregation. An isolated model smoke test generated Spanish speech with Kokoro and transcribed it with Whisper on CPU. The Chromium CI path deliberately remains in loopback mode so it does not download model weights or perform inference. A human-microphone test, TTS playback through WebRTC, physical Android test and interruption test remain outstanding. This experiment is isolated from production code. It contains no LLM, external inference API, API keys, patient data, or paid-service integration.
+**Status: local Spanish STT/TTS and full scripted WebRTC conversation validated in CI with synthetic microphone audio.** The experimental branch contains local Spanish Whisper STT, a deterministic scripted reply stage, local Kokoro TTS, and Silero VAD/Smart Turn aggregation. An isolated model smoke test validated both engines on CPU; a separate Chromium E2E test generated a Spanish audio fixture, sent it as microphone input, transcribed it, generated a reply and received non-silent TTS audio over WebRTC. The looping fixture also caused a second turn during TTS, and the logs confirm interruption and a second response. Human-microphone testing, physical Android networking and a real LLM conversation remain outstanding. This experiment is isolated from production code. It contains no LLM, external inference API, API keys, patient data, or paid-service integration.
 
 ## Purpose
 
@@ -91,8 +91,9 @@ SmallWebRTC carries the media peer-to-peer after signaling. Network/firewall/NAT
 - [x] Whisper Tiny transcribes the Kokoro sample on CPU and identifies Spanish; brand spelling is biased with a Nexora hotword/prompt.
 - [ ] Whisper transcribes real human microphone audio in the browser pipeline.
 - [ ] Browser receives and plays Kokoro output over WebRTC.
-- [ ] End-to-end speech test verifies human transcript, response and audio together.
-- [ ] Real user speech interrupts active TTS playback and starts a new turn.
+- [x] End-to-end synthetic-speech test verifies Whisper transcript, scripted response and Kokoro audio over WebRTC.
+- [x] A repeated synthetic utterance interrupts active TTS and triggers a second user turn.
+- [ ] Real human speech interrupts active TTS playback and starts a new turn.
 - [ ] Physical Android Chrome test on a reachable HTTPS page and signaling endpoint.
 - [ ] Real-device acoustic loopback and network recovery test.
 
@@ -169,3 +170,17 @@ The isolated workflow [50083304101](https://github.com/xiskycontacto-jpg/-pages-
 - No LLM, remote inference API, GPU or paid service was used.
 
 This proves both local model engines can run and exchange audio/text on a GitHub CPU runner. It does not yet prove the Pipecat live session, browser playback, human speech recognition, acoustic interruption or Android networking.
+
+
+### WebRTC conversation E2E evidence
+
+Workflow [50083780069](https://github.com/xiskycontacto-jpg/-pages-index.js/actions/runs/50083780069) passed:
+
+- Chromium sent a Kokoro-generated Spanish WAV through its simulated microphone.
+- Pipecat received the audio through SmallWebRTC; Silero VAD and Local Smart Turn detected the user turn.
+- Whisper produced `Hola soy Nexora, te escucho y puedo ayudarte.`
+- The scripted responder generated `Hola. Soy Nexora. Te escucho. ¿En qué puedo ayudarte?`
+- Kokoro synthesized the reply and the browser received the returned audio track.
+- The fixture looped while TTS was active. Pipecat logged `broadcasting interruption` and `Bot stopped speaking`, then processed the next transcript and generated another response.
+
+This is a full local-model conversation test over WebRTC with a simulated microphone, not a physical microphone or Android test. The browser test is repeatable and uses only open model weights and local CPU inference.
