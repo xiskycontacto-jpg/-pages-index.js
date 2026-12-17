@@ -1,15 +1,14 @@
 """Nexora isolated audio loopback POC. No AI services are used."""
 
-import asyncio
 import logging
 
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineWorker
+from pipecat.runner.run import main
+from pipecat.runner.types import RunnerArguments
 from pipecat.transports.base_transport import TransportParams
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
-from pipecat.runner.types import SmallWebRTCRunnerArguments
-from pipecat.runner.utils import parse_telephony_websocket
-from pipecat.runner.run import RunnerArguments, main
+from pipecat.workers.runner import WorkerRunner
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("nexora-voice-poc")
@@ -17,11 +16,12 @@ logger = logging.getLogger("nexora-voice-poc")
 
 async def bot(runner_args: RunnerArguments):
     """Create a no-AI audio pass-through session for the SmallWebRTC runner."""
-    if not isinstance(runner_args, SmallWebRTCRunnerArguments):
-        raise RuntimeError("This POC only supports the SmallWebRTC runner (-t webrtc).")
+    webrtc_connection = getattr(runner_args, "webrtc_connection", None)
+    if webrtc_connection is None:
+        raise RuntimeError("Start this POC with the SmallWebRTC runner: python bot.py -t webrtc")
 
     transport = SmallWebRTCTransport(
-        webrtc_connection=runner_args.webrtc_connection,
+        webrtc_connection=webrtc_connection,
         params=TransportParams(
             audio_in_enabled=True,
             audio_out_enabled=True,
@@ -30,9 +30,11 @@ async def bot(runner_args: RunnerArguments):
         ),
     )
 
-    # Audio frames are forwarded directly; there is no STT, LLM, TTS, or external API.
+    # Audio frames pass directly through; no STT, LLM, TTS, or external API is called.
     pipeline = Pipeline([transport.input(), transport.output()])
     worker = PipelineWorker(pipeline)
+    runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
+    await runner.add_workers(worker)
 
     @transport.event_handler("on_client_connected")
     async def on_client_connected(transport, client):
@@ -41,9 +43,9 @@ async def bot(runner_args: RunnerArguments):
     @transport.event_handler("on_client_disconnected")
     async def on_client_disconnected(transport, client):
         logger.info("WebRTC client disconnected")
-        await worker.cancel()
+        await runner.cancel()
 
-    await worker.run()
+    await runner.run()
 
 
 if __name__ == "__main__":
