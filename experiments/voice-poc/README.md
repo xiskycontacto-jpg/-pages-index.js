@@ -1,6 +1,6 @@
 # Nexora voice POC — Pipecat + SmallWebRTC (audio loopback)
 
-**Status: scaffold only; not yet executed or browser-validated.** This experiment is isolated from production code. It contains no LLM, STT, TTS, API keys, patient data, or paid-service integration.
+**Status: automated CI validated.** Pipecat dependencies install, the runner starts, the web client builds, and Chromium completes a WebRTC audio-return-track test using a simulated microphone. A physical Android test and real-device acoustic check remain outstanding. This experiment is isolated from production code. It contains no LLM, STT, TTS, API keys, patient data, or paid-service integration.
 
 ## Purpose
 
@@ -63,13 +63,13 @@ Open the local URL printed by Vite on the same computer. Grant microphone permis
 - [x] Python dependencies install cleanly in GitHub Actions.
 - [x] Pipecat runner starts and exposes its HTTP signaling endpoint in CI.
 - [x] Browser client dependencies install and Vite production build succeeds in CI.
-- [ ] Chromium browser establishes WebRTC and receives the audio return track.
-- [ ] Browser receives microphone permission.
-- [ ] WebRTC reaches connected/ready state.
-- [ ] Audio is heard as loopback without an AI service.
-- [ ] Disconnect releases mic and closes peer connection.
-- [ ] Reconnect works after disconnect.
-- [ ] Android Chrome is tested on a reachable HTTPS deployment or local network.
+- [x] Chromium browser establishes WebRTC and receives the audio return track using a simulated microphone.
+- [x] Chromium browser receives simulated microphone permission.
+- [x] WebRTC reaches connected/ready state in automated Chromium.
+- [x] Browser receives the loopback audio track without an AI service.
+- [x] Disconnect releases media and closes the session in the browser test.
+- [ ] Reconnect is tested in a separate second session.
+- [ ] Physical Android Chrome test on a reachable HTTPS deployment or local network.
 
 ## Source references
 
