@@ -9,10 +9,14 @@ import os
 import re
 
 from pipecat.audio.vad.silero import SileroVADAnalyzer
-from pipecat.audio.vad.vad_analyzer import VADParams
-from pipecat.frames.frames import Frame, TranscriptionFrame, TTSSpeakFrame
+from pipecat.frames.frames import Frame, TTSSpeakFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineWorker
+from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.aggregators.llm_response_universal import (
+    LLMContextAggregatorPair,
+    LLMUserAggregatorParams,
+)
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.runner.run import main
 from pipecat.runner.types import RunnerArguments
@@ -49,52 +53,33 @@ def build_test_reply(transcript: str) -> str:
 
 
 class ScriptedVoiceResponder(FrameProcessor):
-    """Turn final Spanish transcripts into spoken test replies."""
+    """Queue deterministic spoken replies after a user turn is finalized."""
+
+    async def speak(self, transcript: str):
+        reply = build_test_reply(transcript)
+        logger.info("USER_TRANSCRIPT=%s", transcript)
+        logger.info("SCRIPTED_REPLY=%s", reply)
+        await self.queue_frame(
+            TTSSpeakFrame(reply, append_to_context=False),
+            FrameDirection.DOWNSTREAM,
+        )
 
     async def process_frame(self, frame: Frame, direction: FrameDirection):
         await super().process_frame(frame, direction)
-        if isinstance(frame, TranscriptionFrame):
-            transcript = frame.text.strip()
-            if transcript:
-                reply = build_test_reply(transcript)
-                logger.info("USER_TRANSCRIPT=%s", transcript)
-                logger.info("SCRIPTED_REPLY=%s", reply)
-                await self.push_frame(
-                    TTSSpeakFrame(reply, append_to_context=False),
-                    FrameDirection.DOWNSTREAM,
-                )
         await self.push_frame(frame, direction)
 
 
 async def bot(runner_args: RunnerArguments):
     """Start either the AI-free transport test or the local Spanish voice lab."""
     mode = os.getenv("NEXORA_VOICE_MODE", "conversation").strip().lower()
-    if mode == "loopback":
-        transport_params = {
-            "webrtc": lambda: TransportParams(
-                audio_in_enabled=True,
-                audio_out_enabled=True,
-                video_in_enabled=False,
-                video_out_enabled=False,
-            ),
-        }
-    else:
-        transport_params = {
-            "webrtc": lambda: TransportParams(
-                audio_in_enabled=True,
-                audio_out_enabled=True,
-                video_in_enabled=False,
-                video_out_enabled=False,
-                vad_analyzer=SileroVADAnalyzer(
-                    params=VADParams(
-                        confidence=0.65,
-                        start_secs=0.2,
-                        stop_secs=0.55,
-                        min_volume=0.4,
-                    )
-                ),
-            ),
-        }
+    transport_params = {
+        "webrtc": lambda: TransportParams(
+            audio_in_enabled=True,
+            audio_out_enabled=True,
+            video_in_enabled=False,
+            video_out_enabled=False,
+        ),
+    }
     transport = await create_transport(runner_args, transport_params)
 
     if mode == "loopback":
@@ -111,7 +96,6 @@ async def bot(runner_args: RunnerArguments):
             ),
             device="cpu",
             compute_type="int8",
-            audio_passthrough=False,
         )
         # Kokoro is local TTS; ef_dora is its Spanish female voice.
         tts = KokoroTTSService(
@@ -121,14 +105,30 @@ async def bot(runner_args: RunnerArguments):
                 speed=1.0,
             )
         )
+        context = LLMContext()
+        user_aggregator, assistant_aggregator = LLMContextAggregatorPair(
+            context,
+            user_params=LLMUserAggregatorParams(
+                vad_analyzer=SileroVADAnalyzer(),
+            ),
+        )
         responder = ScriptedVoiceResponder()
+
+        @user_aggregator.event_handler("on_user_turn_stopped")
+        async def on_user_turn_stopped(aggregator, strategy, message):
+            transcript = (message.content or "").strip()
+            if transcript:
+                await responder.speak(transcript)
+
         pipeline = Pipeline(
             [
                 transport.input(),
                 stt,
+                user_aggregator,
                 responder,
                 tts,
                 transport.output(),
+                assistant_aggregator,
             ]
         )
     else:
