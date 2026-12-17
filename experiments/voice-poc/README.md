@@ -42,17 +42,19 @@ npm run dev
 
 Open the local URL printed by Vite on the same computer. Grant microphone permission, press **Connect**, then **Disconnect** to end the session. Use headphones to avoid acoustic feedback.
 
-The client derives the signaling server from the page hostname (port 7860). For a separately hosted signaling server, provide its base URL as a query parameter, for example:
-
-```text
-https://voice-test.example/?server=https%3A%2F%2Fvoice-test.example
-```
-
-The `server` parameter is a base URL; the client appends `/start`.
+On localhost, the client uses the local Pipecat server on port 7860 automatically.
 
 ## Android / other-device test
 
-The browser must be able to reach both the web page and the Pipecat signaling/media server. The page and signaling endpoint must use HTTPS on a real phone because browsers restrict microphone access to secure contexts (localhost is the desktop-development exception). A plain LAN address over HTTP is not a valid Android microphone test.
+The browser must be able to reach both the web page and the Pipecat signaling/media server. The page and signaling endpoint must use HTTPS on a real phone because browsers restrict microphone access to secure contexts (localhost is the desktop-development exception).
+
+**Important:** Vercel hosts the web page; it does not automatically host the Pipecat process on port 7860. A deployed page therefore requires an explicit server URL:
+
+```text
+https://your-nexora-demo.example/?server=https%3A%2F%2Fyour-voice-server.example
+```
+
+The `server` value is the base URL of the separately running Pipecat server. The client appends `/start`. The client now refuses to guess a remote server address or use plain HTTP from an HTTPS page, preventing a misleading connection attempt to the Vercel domain.
 
 SmallWebRTC carries the media peer-to-peer after signaling. Network/firewall/NAT conditions can still block the media path; STUN/TURN may be needed in some networks. Do not expose the development runner publicly without authentication and network controls.
 
@@ -77,8 +79,8 @@ SmallWebRTC carries the media peer-to-peer after signaling. Network/firewall/NAT
 - [x] Python dependencies install cleanly in GitHub Actions.
 - [x] Pipecat runner starts and exposes its HTTP signaling endpoint in CI.
 - [x] Browser client dependencies install and Vite production build succeeds in CI.
-- [x] Chromium browser establishes WebRTC and receives the audio return track using a simulated microphone.
-- [x] Chromium browser receives simulated microphone permission.
+- [x] Chromium establishes WebRTC and receives the audio return track using a simulated microphone.
+- [x] Chromium receives simulated microphone permission.
 - [x] WebRTC reaches connected/ready state in automated Chromium.
 - [x] Browser receives the loopback audio track without an AI service.
 - [x] Disconnect releases media and closes the session in the browser test.
