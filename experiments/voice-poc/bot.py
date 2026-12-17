@@ -69,22 +69,32 @@ class ScriptedVoiceResponder(FrameProcessor):
 async def bot(runner_args: RunnerArguments):
     """Start either the AI-free transport test or the local Spanish voice lab."""
     mode = os.getenv("NEXORA_VOICE_MODE", "conversation").strip().lower()
-    transport_params = {
-        "webrtc": lambda: TransportParams(
-            audio_in_enabled=True,
-            audio_out_enabled=True,
-            video_in_enabled=False,
-            video_out_enabled=False,
-            vad_analyzer=SileroVADAnalyzer(
-                params=VADParams(
-                    confidence=0.65,
-                    start_secs=0.2,
-                    stop_secs=0.55,
-                    min_volume=0.4,
-                )
+    if mode == "loopback":
+        transport_params = {
+            "webrtc": lambda: TransportParams(
+                audio_in_enabled=True,
+                audio_out_enabled=True,
+                video_in_enabled=False,
+                video_out_enabled=False,
             ),
-        ),
-    }
+        }
+    else:
+        transport_params = {
+            "webrtc": lambda: TransportParams(
+                audio_in_enabled=True,
+                audio_out_enabled=True,
+                video_in_enabled=False,
+                video_out_enabled=False,
+                vad_analyzer=SileroVADAnalyzer(
+                    params=VADParams(
+                        confidence=0.65,
+                        start_secs=0.2,
+                        stop_secs=0.55,
+                        min_volume=0.4,
+                    )
+                ),
+            ),
+        }
     transport = await create_transport(runner_args, transport_params)
 
     if mode == "loopback":
