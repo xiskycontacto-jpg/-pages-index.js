@@ -111,6 +111,7 @@ async def bot(runner_args: RunnerArguments):
             ),
             device="cpu",
             compute_type="int8",
+            audio_passthrough=False,
         )
         # Kokoro is local TTS; ef_dora is its Spanish female voice.
         tts = KokoroTTSService(
