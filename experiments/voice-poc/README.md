@@ -111,3 +111,21 @@ Hosting candidates checked:
 ### Latest automated validation
 
 Commit `ad98077727742a0fa856ec9c64aa230e4db12045` passed GitHub Actions run [50080076686](https://github.com/xiskycontacto-jpg/-pages-index.js/actions/runs/50080076686). The workflow passed dependency installation, Python import/compile, runner startup, npm install/build, Chromium WebRTC loopback with a simulated microphone, audio return-track receipt, disconnect and reconnect. This is CI evidence only; physical Android and real-network tests remain unchecked.
+
+
+## Next milestone — local Spanish conversation pipeline (design selected, not implemented)
+
+The next isolated implementation will add a laboratory conversation path without paid inference:
+
+- Local Whisper STT on CPU, configured for multilingual Spanish rather than its English-only default.
+- Local Silero VAD for speech boundaries and interruption tests.
+- Local Kokoro TTS in Spanish, with `ef_dora` as the first female voice candidate.
+- A deterministic scripted response stage first, so audio capture → transcription → response → speech can be tested without LLM calls.
+- Only after this route is measured will a free LLM be considered, and only after checking actual quota and zero-cost availability.
+
+This is a technical selection based on current Pipecat documentation, not a working feature. No STT/TTS models have yet been installed or run in this repository. No patient data, production APIs, paid providers, cloud resources, or production deployments are involved.
+
+Official references:
+- https://docs.pipecat.ai/api-reference/server/services/stt/whisper
+- https://docs.pipecat.ai/api-reference/server/services/tts/kokoro
+- https://docs.pipecat.ai/learn/speech-to-text
