@@ -104,7 +104,7 @@ export default async function handler(req, res) {
         results.push(await executeAgent(agent, delegated, {
           timeoutMs: 12000, maxAttempts: 1,
           maxTokens: agent === "money-growth" ? 500 : 350,
-          researchQuery: agent === "opportunity-hunter" ? delegated : undefined,
+          researchQuery: agent === "opportunity-hunter" ? (fullTeam ? "Sala Apolo Barcelona conciertos programación eventos" : delegated) : undefined,
           researchTimeoutMs: 25000
         }));
       } catch (error) {
