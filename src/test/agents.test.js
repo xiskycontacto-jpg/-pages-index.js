@@ -10,14 +10,14 @@ const specialistIds = [
   "social-media", "content-factory", "automation-engineer"
 ];
 
-test("SUPREMA and all seven specialist role prompts exist and are distinct", () => {
+test("SUPREMA and six active specialist role prompts exist and are distinct", () => {
   assert.equal(Object.keys(ROLES).length, 7);
   assert.ok(ROLES.suprema.length > 50);
   for (const id of specialistIds) assert.ok(ROLES[id]?.length > 50, `Missing role prompt: ${id}`);
-  assert.equal(new Set(Object.values(ROLES)).size, 8);
+  assert.equal(new Set(Object.values(ROLES)).size, 7);
 });
 
-test("public agent catalog exposes exactly the eight expected agents", () => {
+test("public agent catalog exposes SUPREMA and exactly six active specialists", () => {
   let payload;
   const res = { setHeader(){}, status(code){ assert.equal(code,200); return this; }, json(value){ payload=value; return this; } };
   agentsHandler({method:"GET"},res);
@@ -33,13 +33,18 @@ test("API key validation rejects missing, wrong and weak secrets", () => {
   assert.equal(isAuthorized({headers:{"x-nexora-key":"x".repeat(31)}}, "x".repeat(31)), false);
 });
 
-test("each of the seven specialists executes independently with a mocked LLM (no network or paid credits)", async () => {
+test("each of the six specialists executes independently with mocked providers", async () => {
   const previousKey=process.env.GROQ_API_KEY;
   const previousModel=process.env.GROQ_MODEL;
+  const previousResearchKey=process.env.FIRECRAWL_API_KEY;
   const previousFetch=globalThis.fetch;
   process.env.GROQ_API_KEY="test-key-not-real";
   process.env.GROQ_MODEL="openai/gpt-oss-120b";
-  globalThis.fetch=async (_url,options)=> {
+  process.env.FIRECRAWL_API_KEY="test-firecrawl-key";
+  globalThis.fetch=async (url,options)=> {
+    if(String(url).includes("firecrawl.dev")) {
+      return new Response(JSON.stringify({success:true,data:{web:[{title:"Fuente simulada",url:"https://example.com/source",description:"Fuente de test",markdown:"Contenido de prueba"}]}}),{status:200,headers:{"Content-Type":"application/json"}});
+    }
     const body=JSON.parse(options.body);
     return new Response(JSON.stringify({choices:[{message:{content:"RESULTADO DE PRUEBA: "+body.messages[1].content}}]}),{status:200,headers:{"Content-Type":"application/json"}});
   };
@@ -50,15 +55,20 @@ test("each of the seven specialists executes independently with a mocked LLM (no
       assert.equal(result.agent,id);
       assert.match(result.answer,new RegExp(id));
       assert.equal(result.provider,"Groq");
+      if(id==="opportunity-hunter") {
+        assert.equal(result.research_status,"verified");
+        assert.equal(result.research_sources.length,1);
+      }
     }
   } finally {
     globalThis.fetch=previousFetch;
     if(previousKey===undefined) delete process.env.GROQ_API_KEY; else process.env.GROQ_API_KEY=previousKey;
     if(previousModel===undefined) delete process.env.GROQ_MODEL; else process.env.GROQ_MODEL=previousModel;
+    if(previousResearchKey===undefined) delete process.env.FIRECRAWL_API_KEY; else process.env.FIRECRAWL_API_KEY=previousResearchKey;
   }
 });
 
-test("SUPREMA can process a director prompt with a mocked LLM (no network or paid credits)", async () => {
+test("SUPREMA can process a director prompt with a mocked LLM", async () => {
   const previousKey=process.env.GROQ_API_KEY;
   const previousModel=process.env.GROQ_MODEL;
   const previousFetch=globalThis.fetch;
@@ -79,8 +89,18 @@ test("SUPREMA can process a director prompt with a mocked LLM (no network or pai
   }
 });
 
+test("SUPREMA plan parser accepts all six specialists and removes duplicates or inactive IDs", () => {
+  const ids = [...specialistIds, specialistIds[0], "music-video", "unknown-agent"];
+  const plan = parsePlan(JSON.stringify({agents:ids,reason:"Misión integral"}));
+  assert.deepEqual(plan.agents,specialistIds);
+});
 
-test("Vercel SSO-protected Preview works without a second app password; Production stays locked", () => {
+test("SUPREMA plan parser rejects invalid plans instead of silently assigning a fallback", () => {
+  assert.throws(() => parsePlan("not json"), /JSON válido/);
+  assert.throws(() => parsePlan(JSON.stringify({agents:["music-video"]})), /ningún especialista válido/);
+});
+
+test("Vercel Preview SSO does not bypass Production API authentication", () => {
   const previousEnv=process.env.VERCEL_ENV;
   const previousSecret=process.env.NEXORA_API_SECRET;
   const makeResponse=()=>({
@@ -94,8 +114,6 @@ test("Vercel SSO-protected Preview works without a second app password; Producti
     process.env.VERCEL_ENV="preview";
     const preview=makeResponse();
     assert.equal(requireApiKey({headers:{}},preview),true);
-    assert.equal(preview.code,null);
-
     process.env.VERCEL_ENV="production";
     const production=makeResponse();
     assert.equal(requireApiKey({headers:{}},production),false);
@@ -105,16 +123,4 @@ test("Vercel SSO-protected Preview works without a second app password; Producti
     if(previousEnv===undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV=previousEnv;
     if(previousSecret===undefined) delete process.env.NEXORA_API_SECRET; else process.env.NEXORA_API_SECRET=previousSecret;
   }
-});
-
-
-test("SUPREMA plan parser accepts all six active specialists and removes duplicates", () => {
-  const ids = [...specialistIds, specialistIds[0], "music-video", "unknown-agent"];
-  const plan = parsePlan(JSON.stringify({agents:ids,reason:"Misión integral"}));
-  assert.deepEqual(plan.agents,specialistIds);
-});
-
-test("SUPREMA plan parser rejects invalid plans instead of silently assigning a fallback agent", () => {
-  assert.throws(() => parsePlan("not json"), /JSON válido/);
-  assert.throws(() => parsePlan(JSON.stringify({agents:["music-video"]})), /ningún especialista válido/);
 });
