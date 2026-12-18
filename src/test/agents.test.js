@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { ROLES, executeAgent, ask } from "../api/run.js";
 import agentsHandler from "../api/agents.js";
-import { isAuthorized } from "../lib/auth.js";
+import { isAuthorized, requireApiKey } from "../lib/auth.js";
 
 const specialistIds = [
   "opportunity-hunter", "money-growth", "sales-copilot",
@@ -74,5 +74,33 @@ test("SUPREMA can process a director prompt with a mocked LLM (no network or pai
     globalThis.fetch=previousFetch;
     if(previousKey===undefined) delete process.env.GROQ_API_KEY; else process.env.GROQ_API_KEY=previousKey;
     if(previousModel===undefined) delete process.env.GROQ_MODEL; else process.env.GROQ_MODEL=previousModel;
+  }
+});
+
+
+test("Vercel SSO-protected Preview works without a second app password; Production stays locked", () => {
+  const previousEnv=process.env.VERCEL_ENV;
+  const previousSecret=process.env.NEXORA_API_SECRET;
+  const makeResponse=()=>({
+    code:null,payload:null,
+    setHeader(){},
+    status(code){this.code=code;return this;},
+    json(payload){this.payload=payload;return this;}
+  });
+  try {
+    delete process.env.NEXORA_API_SECRET;
+    process.env.VERCEL_ENV="preview";
+    const preview=makeResponse();
+    assert.equal(requireApiKey({headers:{}},preview),true);
+    assert.equal(preview.code,null);
+
+    process.env.VERCEL_ENV="production";
+    const production=makeResponse();
+    assert.equal(requireApiKey({headers:{}},production),false);
+    assert.equal(production.code,503);
+    assert.match(production.payload.error,/NEXORA_API_SECRET/);
+  } finally {
+    if(previousEnv===undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV=previousEnv;
+    if(previousSecret===undefined) delete process.env.NEXORA_API_SECRET; else process.env.NEXORA_API_SECRET=previousSecret;
   }
 });
