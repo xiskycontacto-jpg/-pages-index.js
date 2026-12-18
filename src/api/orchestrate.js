@@ -48,9 +48,12 @@ export default async function handler(req,res) {
     }
     const results=[];
     // Sequential specialist calls avoid concurrent bursts against free-provider RPM/TPM quotas.
-    for(const agent of plan.agents) {
-      const delegated="MISIÓN DELEGADA POR SUPREMA. Objetivo principal: "+task+"\n\n"+evidenceContext+"\n\nTu responsabilidad: aporta análisis especializado, concreto y accionable. No repitas el trabajo de otros agentes. REGLA ESTRICTA: eres un agente de software, no un empleado humano. No inventes nombres de personas, perfiles internos, responsables, clientes, empresas, entrevistas, tickets, herramientas, endpoints, archivos, métricas, presupuestos, fuentes ni hechos locales. No simules haber asignado o contactado a nadie. Si falta un dato, escribe DESCONOCIDO o PENDIENTE DE VALIDAR. Distingue los resultados reales de las recomendaciones. Usa literalmente la evidencia operacional facilitada y no la contradigas.";
-      try { results.push(await executeAgent(agent,delegated,{timeoutMs:18000,maxAttempts:2,maxTokens:900,researchQuery:task})); }
+    const orderedAgents=SPECIALISTS.filter(id=>plan.agents.includes(id));
+    for(const agent of orderedAgents) {
+      const previousResults=results.filter(item=>item.ok).map(item=>"RESULTADO PREVIO DE "+item.agent+" (análisis generado, no hecho externo verificado):\n"+String(item.answer||"").slice(0,1400)).join("\n\n---\n\n");
+      const handoff=previousResults?"\n\nRESULTADOS DE LOS ESPECIALISTAS ANTERIORES. Úsalos como contexto de trabajo, no como hechos externos verificados; conserva sus fuentes y señala contradicciones:\n"+previousResults:"";
+      const delegated="MISIÓN DELEGADA POR SUPREMA. Objetivo principal: "+task+"\n\n"+evidenceContext+handoff+"\n\nTu responsabilidad: aporta análisis especializado, concreto y accionable. No repitas el trabajo de otros agentes. REGLA ESTRICTA: eres un agente de software, no un empleado humano. No inventes nombres de personas, perfiles internos, responsables, clientes, empresas, entrevistas, tickets, herramientas, endpoints, archivos, métricas, presupuestos, fuentes ni hechos locales. No simules haber asignado o contactado a nadie. Si falta un dato, escribe DESCONOCIDO o PENDIENTE DE VALIDAR. Distingue los resultados reales de las recomendaciones. Usa literalmente la evidencia operacional facilitada y no la contradigas.";
+      try { results.push(await executeAgent(agent,delegated,{timeoutMs:15000,maxAttempts:2,maxTokens:900,researchQuery:task})); }
       catch(error) { results.push({ok:false,agent,error:error?.message||"Error desconocido"}); }
     }
     const successful=results.filter(r=>r.ok);
