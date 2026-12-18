@@ -10,7 +10,7 @@ const specialistIds = [
   "social-media", "content-factory", "music-video", "automation-engineer"
 ];
 
-test("SUPREMA and six active specialist role prompts exist and are distinct", () => {
+test("SUPREMA and all seven active specialist role prompts exist and are distinct", () => {
   assert.equal(Object.keys(ROLES).length, 8);
   assert.ok(ROLES.suprema.length > 50);
   for (const id of specialistIds) assert.ok(ROLES[id]?.length > 50, `Missing role prompt: ${id}`);
@@ -32,7 +32,7 @@ test("API key validation rejects missing, wrong and weak secrets", () => {
   assert.equal(isAuthorized({headers:{"x-nexora-key":"x".repeat(31)}}, "x".repeat(31)), false);
 });
 
-test("each of the six specialists executes independently with mocked providers", async () => {
+test("all seven specialists execute independently with mocked providers", async () => {
   const previousKey=process.env.GROQ_API_KEY;
   const previousModel=process.env.GROQ_MODEL;
   const previousResearchKey=process.env.FIRECRAWL_API_KEY;
