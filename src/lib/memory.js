@@ -1,6 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 
 let client;
+let memoryReady;
 function sql() {
   const url = process.env.POSTGRES_URL || process.env.DATABASE_URL || process.env.POSTGRES_URL_NON_POOLING;
   if (!url) throw new Error("Falta POSTGRES_URL o DATABASE_URL");
@@ -8,27 +9,34 @@ function sql() {
 }
 export async function ensureMemory() {
   const db = sql();
-  await db`CREATE TABLE IF NOT EXISTS nexora_memory (
-    id BIGSERIAL PRIMARY KEY, scope TEXT NOT NULL DEFAULT 'agency',
-    agent TEXT NOT NULL, kind TEXT NOT NULL, content TEXT NOT NULL,
-    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-  )`;
-  await db`CREATE INDEX IF NOT EXISTS nexora_memory_created_idx ON nexora_memory(created_at DESC)`;
-  await db`CREATE TABLE IF NOT EXISTS nexora_task_runs (
-    id BIGSERIAL PRIMARY KEY,
-    task TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'running',
-    agents JSONB NOT NULL DEFAULT '[]'::jsonb,
-    answer TEXT,
-    error TEXT,
-    provider TEXT,
-    model TEXT,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-  )`;
-  await db`CREATE INDEX IF NOT EXISTS nexora_task_runs_created_idx ON nexora_task_runs(created_at DESC)`;
-  return db;
+  if (memoryReady) {
+    try { await memoryReady; return db; }
+    catch (error) { memoryReady = null; throw error; }
+  }
+  memoryReady = (async () => {
+    await db`CREATE TABLE IF NOT EXISTS nexora_memory (
+      id BIGSERIAL PRIMARY KEY, scope TEXT NOT NULL DEFAULT 'agency',
+      agent TEXT NOT NULL, kind TEXT NOT NULL, content TEXT NOT NULL,
+      metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+    await db`CREATE INDEX IF NOT EXISTS nexora_memory_created_idx ON nexora_memory(created_at DESC)`;
+    await db`CREATE TABLE IF NOT EXISTS nexora_task_runs (
+      id BIGSERIAL PRIMARY KEY,
+      task TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'running',
+      agents JSONB NOT NULL DEFAULT '[]'::jsonb,
+      answer TEXT,
+      error TEXT,
+      provider TEXT,
+      model TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+    await db`CREATE INDEX IF NOT EXISTS nexora_task_runs_created_idx ON nexora_task_runs(created_at DESC)`;
+  })();
+  try { await memoryReady; return db; }
+  catch (error) { memoryReady = null; throw error; }
 }
 export async function readMemory(agent, limit = 8) {
   const db = await ensureMemory();
