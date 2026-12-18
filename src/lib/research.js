@@ -48,14 +48,18 @@ export async function searchWeb(query, options = {}) {
     const detail = payload.error || payload.message || JSON.stringify(payload).slice(0, 400);
     throw new Error("Firecrawl Search HTTP " + response.status + ": " + detail);
   }
-  const sources = collectWebResults(payload.data ?? payload.web ?? payload.results)
-    .slice(0, 5)
-    .map(item => ({
-      title: String(item.title || item.url).slice(0, 240),
-      url: item.url,
-      description: String(item.description || "").slice(0, 1000),
-      markdown: String(item.markdown || "").slice(0, 6000)
-    }));
+  let candidates = collectWebResults(payload.data ?? payload.web ?? payload.results);
+  if (/sala\\s*[-_]*\\s*apolo/i.test(cleanQuery)) {
+    candidates = candidates.filter(item => /sala[\\s_-]*apolo|salaapolo/i.test(
+      [item.title, item.url, item.description, item.markdown].join(" ")
+    ));
+  }
+  const sources = candidates.slice(0, 5).map(item => ({
+    title: String(item.title || item.url).slice(0, 240),
+    url: item.url,
+    description: String(item.description || "").slice(0, 1000),
+    markdown: String(item.markdown || "").slice(0, 6000)
+  }));
   if (!sources.length) {
     const shape = {
       topLevel: Object.keys(payload || {}),
