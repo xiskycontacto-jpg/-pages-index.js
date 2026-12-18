@@ -1,4 +1,5 @@
 import { readMemory, writeMemory } from "../lib/memory.js";
+import { requireApiKey } from "../lib/auth.js";
 export const config = { maxDuration: 300 };
 export const ROLES = {
   suprema: "Eres SUPREMA, directora y arquitecta de Nexora IA. Coordina especialistas, prioriza rentabilidad, evidencia y riesgo. Distingue hechos, inferencias e hipótesis. Da un plan ejecutable.",
@@ -54,6 +55,7 @@ export async function executeAgent(agent, task) {
 }
 export default async function handler(req,res) {
   if(req.method!=="POST") return res.status(405).json({error:"Método no permitido"});
+  if(!requireApiKey(req,res)) return;
   const body=req.body||{}, task=String(body.task||"").trim(), agent=String(body.agent||"suprema");
   if(!task) return res.status(400).json({error:"Escribe una tarea para el agente."});
   if(task.length>12000) return res.status(413).json({error:"La tarea supera el límite de 12.000 caracteres."});
