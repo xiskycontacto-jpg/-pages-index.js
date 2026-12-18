@@ -14,8 +14,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: src/package-lock.json
       - name: Install runtime dependencies
         working-directory: src
         run: npm install --ignore-scripts --no-audit --no-fund
