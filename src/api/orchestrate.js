@@ -119,12 +119,22 @@ export default async function handler(req,res) {
     const allowedUrls=new Set((researchAgent?.research_sources||[]).map(s=>s.url.replace(/[.,;)]$/g,"")));
     const answerUrls=(final.answer.match(/https?:\/\/[^\s)>]+/g)||[]).map(u=>u.replace(/[.,;)]$/g,""));
     const unsupportedUrls=answerUrls.filter(u=>!allowedUrls.has(u));
-    if(fullTeam&&unsupportedUrls.length) throw new Error("Control de veracidad bloqueó la síntesis: contiene URLs que no aparecen en los resultados Firecrawl: "+unsupportedUrls.slice(0,3).join(", "));
+    const qaBlocked=fullTeam&&unsupportedUrls.length>0;
+    const acceptedAnswer=qaBlocked
+      ? "SÍNTESIS BLOQUEADA POR CONTROL DE VERACIDAD. La respuesta generada incluyó enlaces que no proceden de las fuentes Firecrawl verificadas. No se publica como expediente válido. Enlaces no admitidos: "+unsupportedUrls.slice(0,3).join(", ")+". Los resultados de los especialistas quedan guardados para revisión."
+      : final.answer;
     let memorySaved=false;
     try {
-      await writeMemory("suprema","orchestration","Misión: "+task.slice(0,700)+"\nAgentes: "+plan.agents.join(", ")+"\nSíntesis: "+final.answer.slice(0,1200),{delegated:plan.agents,provider:final.provider});
+      await writeMemory("suprema","orchestration","Misión: "+task.slice(0,700)+"\\nAgentes: "+plan.agents.join(", ")+"\\nSíntesis: "+acceptedAnswer.slice(0,1200),{delegated:plan.agents,provider:final.provider,qa_blocked:qaBlocked});
       memorySaved=true;
     } catch(e) {}
+    const status=(failures||qaBlocked)?"partial":"completed";
+    const savedAgents=saveShape(results);
+    await finishTaskRun(taskRunId,{status,agents:savedAgents,answer:acceptedAnswer,provider:final.provider,model:final.model});
+    return res.status(200).json({ok:true,status,task_run_id:taskRunId,agent:"suprema",answer:acceptedAnswer,provider:final.provider,model:final.model,
+      delegation:{reason:plan.reason,expected_agents:SPECIALISTS,agents:savedAgents},
+      memory_read:memoryRead,memory_saved:memorySaved});
+  } catch(e) {}
     const status=failures?"partial":"completed";
     const savedAgents=saveShape(results);
     await finishTaskRun(taskRunId,{status,agents:savedAgents,answer:final.answer,provider:final.provider,model:final.model});
