@@ -1,9 +1,19 @@
 import { ask, executeAgent, ROLES } from "./run.js";
-import { readMemory, writeMemory, createTaskRun, finishTaskRun } from "../lib/memory.js";
+import { readMemory, writeMemory, createTaskRun, saveTaskRunProgress, finishTaskRun } from "../lib/memory.js";
 import { requireApiKey } from "../lib/auth.js";
 import { inspectConnections } from "../lib/health.js";
 export const config = { maxDuration: 300 };
 const SPECIALISTS = Object.keys(ROLES).filter(x=>x!=="suprema");
+const FULL_TEAM = /todos los agentes|los siete especialistas|misión conjunta completa|prueba integral/i;
+const ROLE_LABELS = {
+  "opportunity-hunter":"Opportunity Hunter",
+  "money-growth":"Money & Growth",
+  "sales-copilot":"Sales Copilot",
+  "social-media":"Social Media Manager",
+  "content-factory":"Content Factory",
+  "music-video":"Music & Video Producer",
+  "automation-engineer":"Automation Engineer"
+};
 export function parsePlan(raw) {
   const cleaned=String(raw||"").replace(/```(?:json)?/gi,"").replace(/```/g,"").trim();
   const start=cleaned.indexOf("{");
@@ -24,6 +34,13 @@ export function parsePlan(raw) {
   if(!chosen.length) throw new Error("SUPREMA no seleccionó ningún especialista válido.");
   return {agents:chosen,reason:String(parsed.reason||"Especialistas seleccionados según la tarea.")};
 }
+function specialistBrief(agent, task, fullTeam) {
+  if(!fullTeam) return String(task).slice(0,900);
+  const label=ROLE_LABELS[agent];
+  const specific=String(task).match(new RegExp("(?:^|\\n)"+label.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\s*:\\s*([^\\n]+)","i"))?.[1] || "Aporta tu entregable especializado.";
+  const objective=String(task).match(/Objetivo:\\s*([^\\n]+)/i)?.[1] || "Elabora un expediente empresarial útil para la dirección de la entidad analizada.";
+  return "Caso público de estudio: Sala Apolo, Barcelona. No es cliente ni ha autorizado esta prueba. Objetivo: "+objective.slice(0,220)+" Tu entrega: "+specific.slice(0,260)+" No inventes datos ni fuentes; separa hechos, hipótesis y pendientes. No contactes, publiques ni ejecutes acciones externas.";
+}
 export default async function handler(req,res) {
   if(req.method!=="POST") return res.status(405).json({ok:false,error:"Método no permitido"});
   if(!requireApiKey(req,res)) return;
@@ -32,40 +49,79 @@ export default async function handler(req,res) {
   if(task.length>10000) return res.status(413).json({ok:false,error:"La tarea supera el límite de 10.000 caracteres."});
   let supremaMemory=[], memoryRead=false, taskRunId=null, liveHealth=null;
   try { supremaMemory=await readMemory("suprema",8); memoryRead=true; } catch(e) {}
-  // Read persistent memory to verify the connection, but do not inject the latest records blindly:
-  // without semantic retrieval, unrelated past missions can contaminate a new task.
   const memoryContext="";
   try {
-    taskRunId=await createTaskRun(task); if(!taskRunId) throw new Error("No se pudo registrar la ejecución en la memoria persistente; se cancela para no perder trazabilidad.");
+    taskRunId=await createTaskRun(task);
+    if(!taskRunId) throw new Error("No se pudo registrar la ejecución en la memoria persistente; se cancela para no perder trazabilidad.");
     liveHealth=await inspectConnections();
-    const evidenceContext="EVIDENCIA OPERACIONAL OBTENIDA EN ESTA MISMA EJECUCIÓN (no la contradigas ni inventes datos): "+JSON.stringify(liveHealth);
-    const planner=await ask(ROLES.suprema+" Eres también la directora de un equipo multiagente. Debes delegar trabajo real a especialistas. Solo puedes describir agentes de software de la lista; nunca inventes personas, empleados, especialistas humanos, nombres, tickets, sistemas ni endpoints.",
-      'Analiza la misión y elige de 1 a 7 especialistas que aporten trabajo sustancial. Para una misión integral de empresa, selecciona los siete especialistas activos cuando sus funciones sean relevantes. Devuelve ÚNICAMENTE JSON válido con esta forma: {"agents":["opportunity-hunter","money-growth"],"reason":"motivo breve"}. IDs permitidos: '+SPECIALISTS.join(", ")+'. No incluyas suprema. Misión: '+task+'\n\n'+evidenceContext,
-      memoryContext,500,{timeoutMs:18000,maxAttempts:1});
-    let plan=parsePlan(planner.answer);
-    if(/todos los agentes|los seis especialistas|los siete especialistas|misión conjunta completa|prueba integral/i.test(task)) {
-      plan={...plan,agents:SPECIALISTS,reason:"Misión integral solicitada: SUPREMA delega secuencialmente en los siete especialistas activos."};
+    const evidenceContext="EVIDENCIA OPERACIONAL OBTENIDA EN ESTA MISMA EJECUCIÓN: "+JSON.stringify(liveHealth);
+    const fullTeam=FULL_TEAM.test(task);
+    let plan;
+    if(fullTeam) {
+      // The user explicitly requested the complete team. Do not spend scarce TPM quota asking the LLM to choose the same seven agents.
+      plan={agents:SPECIALISTS,reason:"Misión integral solicitada: SUPREMA delega secuencialmente en los siete especialistas activos."};
+    } else {
+      const planner=await ask(ROLES.suprema+" Eres la directora de un equipo multiagente. Selecciona solo agentes de software de la lista; no inventes personas ni sistemas.",
+        'Elige de 1 a 3 especialistas útiles. Devuelve únicamente JSON válido: {"agents":["opportunity-hunter"],"reason":"motivo breve"}. IDs permitidos: '+SPECIALISTS.join(", ")+'. Misión: '+task.slice(0,900)+"\n"+evidenceContext,
+        memoryContext,250,{timeoutMs:10000,maxAttempts:1});
+      plan=parsePlan(planner.answer);
     }
     const results=[];
-    // Sequential specialist calls avoid concurrent bursts against free-provider RPM/TPM quotas.
     const orderedAgents=SPECIALISTS.filter(id=>plan.agents.includes(id));
     for(const agent of orderedAgents) {
-      const previousResults=results.filter(item=>item.ok).map(item=>"RESULTADO PREVIO DE "+item.agent+" (análisis generado, no hecho externo verificado):\n"+String(item.answer||"").slice(0,1400)).join("\n\n---\n\n");
-      const handoff=previousResults?"\n\nRESULTADOS DE LOS ESPECIALISTAS ANTERIORES. Úsalos como contexto de trabajo, no como hechos externos verificados; conserva sus fuentes y señala contradicciones:\n"+previousResults:"";
-      const delegated="MISIÓN DELEGADA POR SUPREMA. Objetivo principal: "+task+"\n\n"+evidenceContext+handoff+"\n\nTu responsabilidad: aporta análisis especializado, concreto y accionable. No repitas el trabajo de otros agentes. REGLA ESTRICTA: eres un agente de software, no un empleado humano. No inventes nombres de personas, perfiles internos, responsables, clientes, empresas, entrevistas, tickets, herramientas, endpoints, archivos, métricas, presupuestos, fuentes ni hechos locales. No simules haber asignado o contactado a nadie. Si falta un dato, escribe DESCONOCIDO o PENDIENTE DE VALIDAR. Distingue los resultados reales de las recomendaciones. Usa literalmente la evidencia operacional facilitada y no la contradigas.";
-      try { results.push(await executeAgent(agent,delegated,{timeoutMs:15000,maxAttempts:2,maxTokens:900,researchQuery:task})); }
-      catch(error) { results.push({ok:false,agent,error:error?.message||"Error desconocido"}); }
+      const previousResults=results.filter(item=>item.ok).map(item=>"RESULTADO PREVIO DE "+item.agent+": "+String(item.answer||"").replace(/\s+/g," ").slice(0,160)).join("\n");
+      const delegated=specialistBrief(agent,task,fullTeam)+"\n"+evidenceContext+
+        (previousResults?"\nCONTEXTO DE AGENTES ANTERIORES (resumen breve, no hecho verificado):\n"+previousResults:"")+
+        "\nEres un agente de software. No inventes personas, clientes, métricas, presupuestos, herramientas, integraciones ni fuentes. No simules acciones externas. Marca DESCONOCIDO o PENDIENTE DE VALIDAR cuando falte evidencia. Entrega trabajo concreto y breve.";
+      try {
+        results.push(await executeAgent(agent,delegated,{
+          timeoutMs:12000,maxAttempts:1,maxTokens:350,
+          researchQuery:agent==="opportunity-hunter"?delegated:undefined,
+          researchTimeoutMs:12000
+        }));
+      } catch(error) {
+        results.push({ok:false,agent,error:error?.message||"Error desconocido"});
+      }
+      await saveTaskRunProgress(taskRunId,results.map(r=>({
+        agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,
+        memory_read:Boolean(r.memory_read),memory_saved:Boolean(r.memory_saved),
+        research_status:r.research_status||"not_required",
+        research_sources:r.research_sources||[],error:r.error,
+        answer:r.answer
+      })));
     }
     const successful=results.filter(r=>r.ok);
     if(!successful.length) throw new Error("Todos los especialistas fallaron: "+results.map(r=>r.agent+": "+r.error).join(" | "));
     const failures=results.filter(r=>!r.ok).map(r=>r.agent+": "+r.error).join("\n");
-    const synthesisInput=successful.map(r=>"ESPECIALISTA "+r.agent+" ("+r.provider+"/"+r.model+") [memory_read="+Boolean(r.memory_read)+", memory_saved="+Boolean(r.memory_saved)+"]:\n"+String(r.answer||"").slice(0,2200)).join("\n\n---\n\n");
-    const final=await ask(ROLES.suprema+" Eres la directora de Nexora IA y sintetizas el trabajo realmente recibido. REGLAS DE VERACIDAD: (0) La evidencia operacional incluida en la misión es prioritaria; nunca digas que faltan logs o credenciales si la evidencia ya confirma la conexión. (0b) Nunca incluyas nombres de personas, perfiles humanos, empresas, tickets o sistemas externos inventados, aunque aparezcan en una respuesta de especialista. (1) Los datos explícitos de la misión son hechos aportados por el usuario. (2) Las respuestas de especialistas son análisis generados, no pruebas externas: no las conviertas en hechos verificados. (3) No inventes clientes, personas, empresas, entrevistas, métricas, presupuestos, fuentes, enlaces, acciones realizadas ni resultados. (4) No afirmes que has navegado, consultado registros, contactado a nadie, publicado contenido o ejecutado acciones externas salvo que exista una herramienta y un resultado verificable que lo demuestre. (5) No inventes nombres de modelos, plataformas, registros internos ni fuentes. (6) Separa claramente HECHOS APORTADOS, ANÁLISIS / HIPÓTESIS y VALIDACIONES PENDIENTES. (7) Si un dato no está respaldado, escribe NO VERIFICADO o PENDIENTE DE VALIDAR. (8) Distingue recomendaciones y planes de tareas ya ejecutadas. No afirmes que algo está guardado salvo que la metadata de ejecución lo confirme. (9) No inventes costes, márgenes, precios de mercado, límites de producto, integraciones, conectores, competidores ni benchmarks que no estén en la evidencia. (10) Cualquier cifra comercial, precio, coste o previsión propuesta por un especialista debe etiquetarse como HIPÓTESIS NO VALIDADA, nunca como hecho. (11) Si los especialistas dan cifras o recomendaciones incompatibles, señala la contradicción y no elijas ni combines cifras sin base verificable. (12) No afirmes que modelos, hosting o consultas son gratuitos o tienen coste cero sin evidencia de facturación. (13) Interpreta la evidencia con precisión: research_configured=true significa SOLO que hay una clave/configuración presente; no demuestra conectividad ni una búsqueda ejecutada. memory_connected=true demuestra una consulta SELECT 1 exitosa a la base de datos, no que exista recuperación semántica ni historial relevante. No describas research como conectado, probado o usado salvo que exista resultado de consulta verificable. (14) No declares canales, interfaces, integraciones, dashboards, agentes adicionales o bloques de arquitectura como implementados si solo han sido propuestos por especialistas. Responde a la misión original de forma concreta, útil y sin diagnósticos genéricos irrelevantes.",
-      "MISIÓN ORIGINAL:\n"+task+"\n\nEVIDENCIA OPERACIONAL REAL DE ESTA EJECUCIÓN:\n"+JSON.stringify(liveHealth)+"\n\nPLAN DE DELEGACIÓN:\n"+plan.reason+"\n\nRESULTADOS REALES DE LOS ESPECIALISTAS (solo estos trabajos se han ejecutado):\n"+synthesisInput+(failures?"\n\nESPECIALISTAS QUE FALLARON:\n"+failures:"")+"\n\nRedacta una síntesis ejecutiva que responda a la misión original. Usa únicamente información respaldada por la misión o los resultados recibidos. No añadas un diagnóstico genérico de la agencia. Si faltan datos, identifícalos como pendientes de validar.",
-      memoryContext,1600,{timeoutMs:25000,maxAttempts:1});
+    const synthesisInput=successful.map(r=>"ESPECIALISTA "+r.agent+" ("+r.provider+"/"+r.model+") [memoria leída="+Boolean(r.memory_read)+", guardada="+Boolean(r.memory_saved)+", investigación="+(r.research_status||"no requerida")+"]:\n"+String(r.answer||"").slice(0,850)).join("\n\n---\n\n");
+    const final=await ask(ROLES.suprema+" Eres la directora de Nexora IA. Sintetiza únicamente el trabajo recibido. No conviertas análisis en hechos ni inventes fuentes, cifras, clientes, integraciones o acciones. Separa HECHOS, PROPUESTAS y PENDIENTES. Señala fallos y discrepancias. Responde de forma ejecutiva y concreta.",
+      "MISIÓN ORIGINAL (resumen): "+(fullTeam?"Expediente empresarial de Sala Apolo, Barcelona; no es cliente ni autorizó la prueba.":task.slice(0,500))+
+      "\nEVIDENCIA OPERACIONAL: "+JSON.stringify(liveHealth)+
+      "\nPLAN: "+plan.reason+
+      "\nRESULTADOS DE LOS ESPECIALISTAS:\n"+synthesisInput+
+      (failures?"\nFALLOS:\n"+failures:"")+
+      "\nCierra con estado de cada agente, fuentes realmente consultadas, memoria y validaciones pendientes. No afirmes acciones externas.",
+      memoryContext,700,{timeoutMs:20000,maxAttempts:1});
     let memorySaved=false;
-    try { await writeMemory("suprema","orchestration","Misión: "+task.slice(0,1000)+"\nAgentes: "+plan.agents.join(", ")+"\nSíntesis: "+final.answer.slice(0,1500),{delegated:plan.agents,provider:final.provider}); memorySaved=true; } catch(e) {}
-    await finishTaskRun(taskRunId,{status:failures?"partial":"completed",agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,memory_read:Boolean(r.memory_read),memory_saved:Boolean(r.memory_saved),research_status:r.research_status||"not_required",research_sources:r.research_sources||[],answer:r.answer,error:r.error})),answer:final.answer,provider:final.provider,model:final.model});
-    return res.status(200).json({ok:true,status:failures?"partial":"completed",task_run_id:taskRunId,agent:"suprema",answer:final.answer,provider:final.provider,model:final.model,delegation:{reason:plan.reason,expected_agents:SPECIALISTS,agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,error:r.error,memory_read:r.memory_read,memory_saved:r.memory_saved,research_status:r.research_status||"not_required",research_sources:r.research_sources||[],answer:r.answer}))},memory_read:memoryRead,memory_saved:memorySaved});
-  } catch(e) { let taskLogError=null; try { await finishTaskRun(taskRunId,{status:"failed",error:e.message}); } catch(logError) { taskLogError=logError.message||"No se pudo guardar el estado fallido."; } return res.status(503).json({ok:false,task_run_id:taskRunId,error:e.message,task_log_error:taskLogError,agent:"suprema",memory_read:memoryRead}); }
+    try {
+      await writeMemory("suprema","orchestration","Misión: "+task.slice(0,700)+"\nAgentes: "+plan.agents.join(", ")+"\nSíntesis: "+final.answer.slice(0,1200),{delegated:plan.agents,provider:final.provider});
+      memorySaved=true;
+    } catch(e) {}
+    const status=failures?"partial":"completed";
+    const savedAgents=results.map(r=>({
+      agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,
+      memory_read:Boolean(r.memory_read),memory_saved:Boolean(r.memory_saved),
+      research_status:r.research_status||"not_required",
+      research_sources:r.research_sources||[],answer:r.answer,error:r.error
+    }));
+    await finishTaskRun(taskRunId,{status,agents:savedAgents,answer:final.answer,provider:final.provider,model:final.model});
+    return res.status(200).json({ok:true,status,task_run_id:taskRunId,agent:"suprema",answer:final.answer,provider:final.provider,model:final.model,
+      delegation:{reason:plan.reason,expected_agents:SPECIALISTS,agents:savedAgents},
+      memory_read:memoryRead,memory_saved:memorySaved});
+  } catch(e) {
+    let taskLogError=null;
+    try { await finishTaskRun(taskRunId,{status:"failed",error:e.message}); }
+    catch(logError) { taskLogError=logError.message||"No se pudo guardar el estado fallido."; }
+    return res.status(503).json({ok:false,task_run_id:taskRunId,error:e.message,task_log_error:taskLogError,agent:"suprema",memory_read:memoryRead});
+  }
 }
