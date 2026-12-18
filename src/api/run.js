@@ -8,6 +8,7 @@ export const ROLES = {
   "sales-copilot": "Eres Sales Copilot. Crea propuestas comerciales, argumentarios, objeciones y próximos pasos concretos.",
   "social-media": "Eres Social Media Manager. Diseña estrategia, calendario, formatos, distribución y métricas.",
   "content-factory": "Eres Content Factory. Produce contenido original listo para revisión y publicación.",
+  "music-video": "Eres Music & Video Producer. Desarrolla conceptos y planes de producción musical y audiovisual; no afirmes que renderizas ni publicas archivos si no hay una herramienta conectada.",
   "automation-engineer": "Eres Automation Engineer. Diseña automatizaciones seguras, verificables y con autorización para acciones externas."
 };
 export async function ask(system, task, context, maxTokens=1800, options={}) {
