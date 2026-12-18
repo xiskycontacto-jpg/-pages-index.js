@@ -41,14 +41,22 @@ function specialistBrief(agent, task, fullTeam) {
   const objective=String(task).match(/Objetivo:\\s*([^\\n]+)/i)?.[1] || "Elabora un expediente empresarial útil para la dirección de la entidad analizada.";
   return "Caso público de estudio: Sala Apolo, Barcelona. No es cliente ni ha autorizado esta prueba. Objetivo: "+objective.slice(0,220)+" Tu entrega: "+specific.slice(0,260)+" No inventes datos ni fuentes; separa hechos, hipótesis y pendientes. No contactes, publiques ni ejecutes acciones externas.";
 }
+function saveShape(results) {
+  return results.map(r=>({
+    agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,
+    memory_read:Boolean(r.memory_read),memory_saved:Boolean(r.memory_saved),
+    research_status:r.research_status||"not_required",
+    research_sources:r.research_sources||[],answer:r.answer,error:r.error
+  }));
+}
 export default async function handler(req,res) {
   if(req.method!=="POST") return res.status(405).json({ok:false,error:"Método no permitido"});
   if(!requireApiKey(req,res)) return;
   const task=String(req.body?.task||"").trim();
   if(!task) return res.status(400).json({ok:false,error:"Escribe una tarea para SUPREMA."});
   if(task.length>10000) return res.status(413).json({ok:false,error:"La tarea supera el límite de 10.000 caracteres."});
-  let supremaMemory=[], memoryRead=false, taskRunId=null, liveHealth=null;
-  try { supremaMemory=await readMemory("suprema",8); memoryRead=true; } catch(e) {}
+  let memoryRead=false, taskRunId=null, liveHealth=null;
+  try { await readMemory("suprema",8); memoryRead=true; } catch(e) {}
   const memoryContext="";
   try {
     taskRunId=await createTaskRun(task);
@@ -58,7 +66,6 @@ export default async function handler(req,res) {
     const fullTeam=FULL_TEAM.test(task);
     let plan;
     if(fullTeam) {
-      // The user explicitly requested the complete team. Do not spend scarce TPM quota asking the LLM to choose the same seven agents.
       plan={agents:SPECIALISTS,reason:"Misión integral solicitada: SUPREMA delega secuencialmente en los siete especialistas activos."};
     } else {
       const planner=await ask(ROLES.suprema+" Eres la directora de un equipo multiagente. Selecciona solo agentes de software de la lista; no inventes personas ni sistemas.",
@@ -75,45 +82,51 @@ export default async function handler(req,res) {
         "\nEres un agente de software. No inventes personas, clientes, métricas, presupuestos, herramientas, integraciones ni fuentes. No simules acciones externas. Marca DESCONOCIDO o PENDIENTE DE VALIDAR cuando falte evidencia. Entrega trabajo concreto y breve.";
       try {
         results.push(await executeAgent(agent,delegated,{
-          timeoutMs:12000,maxAttempts:1,maxTokens:350,
+          timeoutMs:12000,maxAttempts:1,maxTokens:agent==="money-growth"?500:350,
           researchQuery:agent==="opportunity-hunter"?delegated:undefined,
           researchTimeoutMs:12000
         }));
       } catch(error) {
         results.push({ok:false,agent,error:error?.message||"Error desconocido"});
       }
-      await saveTaskRunProgress(taskRunId,results.map(r=>({
-        agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,
-        memory_read:Boolean(r.memory_read),memory_saved:Boolean(r.memory_saved),
-        research_status:r.research_status||"not_required",
-        research_sources:r.research_sources||[],error:r.error,
-        answer:r.answer
-      })));
+      await saveTaskRunProgress(taskRunId,saveShape(results));
     }
     const successful=results.filter(r=>r.ok);
     if(!successful.length) throw new Error("Todos los especialistas fallaron: "+results.map(r=>r.agent+": "+r.error).join(" | "));
     const failures=results.filter(r=>!r.ok).map(r=>r.agent+": "+r.error).join("\n");
+    const researchAgent=results.find(r=>r.agent==="opportunity-hunter");
+    const researchVerified=Boolean(researchAgent?.ok&&researchAgent.research_status==="verified"&&(researchAgent.research_sources||[]).length>0);
+    if(fullTeam&&!researchVerified) {
+      const answer="PRUEBA INTEGRAL PARCIAL — NO CERTIFICADA.\n\nOpportunity Hunter no ha aportado fuentes web verificables en esta ejecución. Por tanto, Nexora no presenta como hechos ningún dato externo sobre Sala Apolo ni permite que las propuestas de los demás agentes se interpreten como investigación contrastada.\n\nResultados: "+results.map(r=>r.agent+": "+(r.ok?"ejecutado; análisis generado, no verificación externa":("fallido: "+r.error))).join("\n")+"\n\nPendiente obligatorio: corregir y verificar la búsqueda Firecrawl antes de certificar la misión integral.";
+      const savedAgents=saveShape(results);
+      let memorySaved=false;
+      try { await writeMemory("suprema","orchestration","Misión integral parcial. Investigación no verificada. Agentes: "+savedAgents.map(a=>a.agent+":"+a.ok).join(", "),{delegated:plan.agents,partial:true}); memorySaved=true; } catch(e) {}
+      await finishTaskRun(taskRunId,{status:"partial",agents:savedAgents,answer,provider:successful[0]?.provider,model:successful[0]?.model});
+      return res.status(200).json({ok:true,status:"partial",task_run_id:taskRunId,agent:"suprema",answer,
+        delegation:{reason:plan.reason,expected_agents:SPECIALISTS,agents:savedAgents},
+        memory_read:memoryRead,memory_saved:memorySaved});
+    }
     const synthesisInput=successful.map(r=>"ESPECIALISTA "+r.agent+" ("+r.provider+"/"+r.model+") [memoria leída="+Boolean(r.memory_read)+", guardada="+Boolean(r.memory_saved)+", investigación="+(r.research_status||"no requerida")+"]:\n"+String(r.answer||"").slice(0,850)).join("\n\n---\n\n");
-    const final=await ask(ROLES.suprema+" Eres la directora de Nexora IA. Sintetiza únicamente el trabajo recibido. No conviertas análisis en hechos ni inventes fuentes, cifras, clientes, integraciones o acciones. Separa HECHOS, PROPUESTAS y PENDIENTES. Señala fallos y discrepancias. Responde de forma ejecutiva y concreta.",
+    const final=await ask(ROLES.suprema+" Eres la directora de Nexora IA. Sintetiza únicamente el trabajo recibido. No conviertas análisis en hechos ni inventes fuentes, cifras, clientes, integraciones o acciones. Para cualquier hecho sobre Sala Apolo, cita literalmente una URL incluida en las fuentes Firecrawl y asegúrate de que el contenido proporcionado la respalda. Si no está respaldado, escribe NO VERIFICADO. Separa HECHOS, PROPUESTAS y PENDIENTES. Señala fallos y discrepancias. Responde de forma ejecutiva y concreta.",
       "MISIÓN ORIGINAL (resumen): "+(fullTeam?"Expediente empresarial de Sala Apolo, Barcelona; no es cliente ni autorizó la prueba.":task.slice(0,500))+
       "\nEVIDENCIA OPERACIONAL: "+JSON.stringify(liveHealth)+
       "\nPLAN: "+plan.reason+
+      "\nFUENTES WEB VERIFICADAS (única base admisible para hechos externos):\n"+(researchAgent?.research_sources||[]).map(s=>s.title+" — "+s.url+" — "+s.description+" — "+String(s.markdown||"").slice(0,500)).join("\n")+
       "\nRESULTADOS DE LOS ESPECIALISTAS:\n"+synthesisInput+
       (failures?"\nFALLOS:\n"+failures:"")+
       "\nCierra con estado de cada agente, fuentes realmente consultadas, memoria y validaciones pendientes. No afirmes acciones externas.",
       memoryContext,700,{timeoutMs:20000,maxAttempts:1});
+    const allowedUrls=new Set((researchAgent?.research_sources||[]).map(s=>s.url.replace(/[.,;)]$/g,"")));
+    const answerUrls=(final.answer.match(/https?:\/\/[^\s)>]+/g)||[]).map(u=>u.replace(/[.,;)]$/g,""));
+    const unsupportedUrls=answerUrls.filter(u=>!allowedUrls.has(u));
+    if(fullTeam&&unsupportedUrls.length) throw new Error("Control de veracidad bloqueó la síntesis: contiene URLs que no aparecen en los resultados Firecrawl: "+unsupportedUrls.slice(0,3).join(", "));
     let memorySaved=false;
     try {
       await writeMemory("suprema","orchestration","Misión: "+task.slice(0,700)+"\nAgentes: "+plan.agents.join(", ")+"\nSíntesis: "+final.answer.slice(0,1200),{delegated:plan.agents,provider:final.provider});
       memorySaved=true;
     } catch(e) {}
     const status=failures?"partial":"completed";
-    const savedAgents=results.map(r=>({
-      agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,
-      memory_read:Boolean(r.memory_read),memory_saved:Boolean(r.memory_saved),
-      research_status:r.research_status||"not_required",
-      research_sources:r.research_sources||[],answer:r.answer,error:r.error
-    }));
+    const savedAgents=saveShape(results);
     await finishTaskRun(taskRunId,{status,agents:savedAgents,answer:final.answer,provider:final.provider,model:final.model});
     return res.status(200).json({ok:true,status,task_run_id:taskRunId,agent:"suprema",answer:final.answer,provider:final.provider,model:final.model,
       delegation:{reason:plan.reason,expected_agents:SPECIALISTS,agents:savedAgents},
