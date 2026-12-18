@@ -1,6 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 
 let client;
+let memoryReady;
 function sql() {
   const url = process.env.POSTGRES_URL || process.env.DATABASE_URL || process.env.POSTGRES_URL_NON_POOLING;
   if (!url) throw new Error("Falta POSTGRES_URL o DATABASE_URL");
@@ -8,27 +9,34 @@ function sql() {
 }
 export async function ensureMemory() {
   const db = sql();
-  await db`CREATE TABLE IF NOT EXISTS nexora_memory (
-    id BIGSERIAL PRIMARY KEY, scope TEXT NOT NULL DEFAULT 'agency',
-    agent TEXT NOT NULL, kind TEXT NOT NULL, content TEXT NOT NULL,
-    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-  )`;
-  await db`CREATE INDEX IF NOT EXISTS nexora_memory_created_idx ON nexora_memory(created_at DESC)`;
-  await db`CREATE TABLE IF NOT EXISTS nexora_task_runs (
-    id BIGSERIAL PRIMARY KEY,
-    task TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'running',
-    agents JSONB NOT NULL DEFAULT '[]'::jsonb,
-    answer TEXT,
-    error TEXT,
-    provider TEXT,
-    model TEXT,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-  )`;
-  await db`CREATE INDEX IF NOT EXISTS nexora_task_runs_created_idx ON nexora_task_runs(created_at DESC)`;
-  return db;
+  if (memoryReady) {
+    try { await memoryReady; return db; }
+    catch (error) { memoryReady = null; throw error; }
+  }
+  memoryReady = (async () => {
+    await db`CREATE TABLE IF NOT EXISTS nexora_memory (
+      id BIGSERIAL PRIMARY KEY, scope TEXT NOT NULL DEFAULT 'agency',
+      agent TEXT NOT NULL, kind TEXT NOT NULL, content TEXT NOT NULL,
+      metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+    await db`CREATE INDEX IF NOT EXISTS nexora_memory_created_idx ON nexora_memory(created_at DESC)`;
+    await db`CREATE TABLE IF NOT EXISTS nexora_task_runs (
+      id BIGSERIAL PRIMARY KEY,
+      task TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'running',
+      agents JSONB NOT NULL DEFAULT '[]'::jsonb,
+      answer TEXT,
+      error TEXT,
+      provider TEXT,
+      model TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`;
+    await db`CREATE INDEX IF NOT EXISTS nexora_task_runs_created_idx ON nexora_task_runs(created_at DESC)`;
+  })();
+  try { await memoryReady; return db; }
+  catch (error) { memoryReady = null; throw error; }
 }
 export async function readMemory(agent, limit = 8) {
   const db = await ensureMemory();
@@ -48,13 +56,26 @@ export async function createTaskRun(task) {
   const rows = await db`INSERT INTO nexora_task_runs(task,status) VALUES(${task},'running') RETURNING id`;
   return rows[0]?.id ?? null;
 }
+export async function saveTaskRunProgress(id, agents = []) {
+  if (!id) return false;
+  const db = await ensureMemory();
+  await db`UPDATE nexora_task_runs SET agents=${JSON.stringify(agents)}::jsonb, updated_at=NOW() WHERE id=${id}`;
+  return true;
+}
 export async function finishTaskRun(id, values = {}) {
   if (!id) return false;
   const db = await ensureMemory();
+  const agentsJson = values.agents === undefined ? null : JSON.stringify(values.agents);
+  const answer = values.answer === undefined ? null : (values.answer || null);
+  const error = values.error === undefined ? null : (values.error || null);
+  const provider = values.provider === undefined ? null : (values.provider || null);
+  const model = values.model === undefined ? null : (values.model || null);
   await db`UPDATE nexora_task_runs SET status=${values.status || "completed"},
-    agents=${JSON.stringify(values.agents || [])}::jsonb,
-    answer=${values.answer || null}, error=${values.error || null},
-    provider=${values.provider || null}, model=${values.model || null},
+    agents=COALESCE(${agentsJson}::jsonb,agents),
+    answer=CASE WHEN ${values.answer !== undefined} THEN ${answer} ELSE answer END,
+    error=CASE WHEN ${values.error !== undefined} THEN ${error} ELSE error END,
+    provider=CASE WHEN ${values.provider !== undefined} THEN ${provider} ELSE provider END,
+    model=CASE WHEN ${values.model !== undefined} THEN ${model} ELSE model END,
     updated_at=NOW() WHERE id=${id}`;
   return true;
 }
