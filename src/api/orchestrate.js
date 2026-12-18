@@ -164,7 +164,7 @@ export default async function handler(req, res) {
         verifiedSources.map(s => s.title + " — " + s.url + " — " + s.description + " — " + String(s.markdown || "").slice(0, 250)).join("\\n") +
         "\\nRESULTADOS DE LOS ESPECIALISTAS:\\n" + synthesisInput +
         "\\nCierra con estado de cada agente, fuentes consultadas, memoria y validaciones pendientes. No afirmes acciones externas.",
-        memoryContext, 400, { timeoutMs: 20000, maxAttempts: 3 }
+        memoryContext, 800, { timeoutMs: 25000, maxAttempts: 3 }
       );
     } catch (synthesisError) {
       if (!fullTeam) throw synthesisError;
