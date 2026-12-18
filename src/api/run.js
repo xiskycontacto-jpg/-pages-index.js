@@ -31,9 +31,11 @@ export async function ask(system, task, context, maxTokens=1800, options={}) {
         const retryHeader=Number(response.headers.get("retry-after"));
         const retryMatch=String(data.error?.message||"").match(/try again in\s+([0-9.]+)\s*s/i);
         const retrySeconds=retryMatch?Number(retryMatch[1]):0;
-        const delay=Number.isFinite(retryHeader)&&retryHeader>0
-          ? Math.min(retryHeader*1000,12000)
-          : (retrySeconds>0?Math.min(Math.ceil(retrySeconds*1000)+250,12000):1500);
+        const retryMs=Math.max(
+          Number.isFinite(retryHeader)&&retryHeader>0?retryHeader*1000:0,
+          retrySeconds>0?retrySeconds*1000:0
+        );
+        const delay=retryMs>0?Math.min(Math.ceil(retryMs)+250,12000):1500;
         await new Promise(resolve=>setTimeout(resolve,delay));
       }
       if(!response?.ok) { failures.push(last); continue; }
