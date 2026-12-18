@@ -103,7 +103,7 @@ export default async function handler(req, res) {
       try {
         results.push(await executeAgent(agent, delegated, {
           timeoutMs: 12000, maxAttempts: 2,
-          maxTokens: 500,
+          maxTokens: agent === "money-growth" ? 700 : 500,
           researchQuery: agent === "opportunity-hunter" ? (fullTeam ? "Sala Apolo Barcelona conciertos programación eventos" : delegated) : undefined,
           researchTimeoutMs: 25000
         }));
@@ -122,15 +122,21 @@ export default async function handler(req, res) {
     const failures = results.filter(r => !r.ok).map(r => r.agent + ": " + r.error).join("\\n");
     const researchAgent = results.find(r => r.agent === "opportunity-hunter");
     const researchVerified = Boolean(researchAgent?.ok && researchAgent.research_status === "verified" && (researchAgent.research_sources || []).length > 0);
+    const savedAgents = saveShape(results);
 
-    if (fullTeam && !researchVerified) {
-      const answer = "PRUEBA INTEGRAL PARCIAL — NO CERTIFICADA.\\n\\nOpportunity Hunter no ha aportado fuentes web verificables en esta ejecución. Por tanto, Nexora no presenta como hechos ningún dato externo sobre Sala Apolo ni permite que las propuestas de los demás agentes se interpreten como investigación contrastada.\\n\\nResultados: " +
-        results.map(r => r.agent + ": " + (r.ok ? "ejecutado; análisis generado, no verificación externa" : "fallido: " + r.error)).join("\\n") +
-        "\\n\\nPendiente obligatorio: corregir y verificar la búsqueda Firecrawl antes de certificar la misión integral.";
-      const savedAgents = saveShape(results);
+    if (fullTeam && (failures || !researchVerified)) {
+      const reasons = [];
+      if (failures) reasons.push("Especialistas con fallo: " + failures);
+      if (!researchVerified) reasons.push("Opportunity Hunter no aportó fuentes web verificadas.");
+      const answer = "PRUEBA INTEGRAL PARCIAL — NO CERTIFICADA.\\n\\n" +
+        (researchVerified ? "La investigación externa sí devolvió fuentes relacionadas con Sala Apolo.\\n" : "No se puede presentar información externa sobre Sala Apolo como verificada.\\n") +
+        "Resultados de los siete especialistas:\\n" +
+        results.map(r => r.agent + ": " + (r.ok ? "ejecutado; resultado guardado" : "fallido: " + r.error)).join("\\n") +
+        "\\n\\n" + reasons.join("\\n") +
+        "\\n\\nNo se ha emitido una síntesis ejecutiva final porque falta al menos una condición de certificación. Los resultados individuales quedan guardados.";
       let memorySaved = false;
       try {
-        await writeMemory("suprema", "orchestration", "Misión integral parcial. Investigación no verificada. Agentes: " + savedAgents.map(a => a.agent + ":" + a.ok).join(", "), { delegated: plan.agents, partial: true });
+        await writeMemory("suprema", "orchestration", "Misión integral parcial. " + reasons.join(" | ") + " Agentes: " + savedAgents.map(a => a.agent + ":" + a.ok).join(", "), { delegated: plan.agents, partial: true });
         memorySaved = true;
       } catch (e) {}
       await finishTaskRun(taskRunId, { status: "partial", agents: savedAgents, answer, provider: successful[0]?.provider, model: successful[0]?.model });
@@ -144,21 +150,34 @@ export default async function handler(req, res) {
     const synthesisInput = successful.map(r =>
       "ESPECIALISTA " + r.agent + " (" + r.provider + "/" + r.model + ") [memoria leída=" + Boolean(r.memory_read) +
       ", guardada=" + Boolean(r.memory_saved) + ", investigación=" + (r.research_status || "no requerida") + "]:\\n" +
-      String(r.answer || "").slice(0, 850)
+      String(r.answer || "").slice(0, 450)
     ).join("\\n\\n---\\n\\n");
     const verifiedSources = researchAgent?.research_sources || [];
-    const final = await ask(
-      ROLES.suprema + " Eres la directora de Nexora IA. Sintetiza únicamente el trabajo recibido. No conviertas análisis en hechos ni inventes fuentes, cifras, clientes, integraciones o acciones. Para cualquier hecho sobre Sala Apolo, cita literalmente una URL incluida en las fuentes Firecrawl y asegúrate de que el contenido proporcionado la respalda. Si no está respaldado, escribe NO VERIFICADO. Separa HECHOS, PROPUESTAS y PENDIENTES. Señala fallos y discrepancias. Responde de forma ejecutiva y concreta.",
-      "MISIÓN ORIGINAL (resumen): " + (fullTeam ? "Expediente empresarial de Sala Apolo, Barcelona; no es cliente ni autorizó la prueba." : task.slice(0, 500)) +
-      "\\nEVIDENCIA OPERACIONAL: " + JSON.stringify(liveHealth) +
-      "\\nPLAN: " + plan.reason +
-      "\\nFUENTES WEB VERIFICADAS (única base admisible para hechos externos):\\n" +
-      verifiedSources.map(s => s.title + " — " + s.url + " — " + s.description + " — " + String(s.markdown || "").slice(0, 500)).join("\\n") +
-      "\\nRESULTADOS DE LOS ESPECIALISTAS:\\n" + synthesisInput +
-      (failures ? "\\nFALLOS:\\n" + failures : "") +
-      "\\nCierra con estado de cada agente, fuentes realmente consultadas, memoria y validaciones pendientes. No afirmes acciones externas.",
-      memoryContext, 500, { timeoutMs: 20000, maxAttempts: 2 }
-    );
+    let final;
+    try {
+      final = await ask(
+        ROLES.suprema + " Eres la directora de Nexora IA. Sintetiza únicamente el trabajo recibido. No conviertas análisis en hechos ni inventes fuentes, cifras, clientes, integraciones o acciones. Para cualquier hecho sobre Sala Apolo, cita literalmente una URL incluida en las fuentes Firecrawl y asegúrate de que el contenido proporcionado la respalda. Si no está respaldado, escribe NO VERIFICADO. Separa HECHOS, PROPUESTAS y PENDIENTES. Señala discrepancias. Responde de forma ejecutiva y concreta.",
+        "MISIÓN ORIGINAL (resumen): " + (fullTeam ? "Expediente empresarial de Sala Apolo, Barcelona; no es cliente ni autorizó la prueba." : task.slice(0, 400)) +
+        "\\nEVIDENCIA OPERACIONAL: " + JSON.stringify(liveHealth) +
+        "\\nPLAN: " + plan.reason +
+        "\\nFUENTES WEB VERIFICADAS:\\n" +
+        verifiedSources.map(s => s.title + " — " + s.url + " — " + s.description + " — " + String(s.markdown || "").slice(0, 250)).join("\\n") +
+        "\\nRESULTADOS DE LOS ESPECIALISTAS:\\n" + synthesisInput +
+        "\\nCierra con estado de cada agente, fuentes consultadas, memoria y validaciones pendientes. No afirmes acciones externas.",
+        memoryContext, 400, { timeoutMs: 20000, maxAttempts: 3 }
+      );
+    } catch (synthesisError) {
+      if (!fullTeam) throw synthesisError;
+      const answer = "PRUEBA INTEGRAL PARCIAL — LOS SIETE ESPECIALISTAS HAN TERMINADO, PERO SUPREMA NO PUDO CERRAR LA SÍNTESIS.\\n\\nLos resultados individuales y las fuentes de investigación se han guardado. La síntesis se detuvo por: " + (synthesisError?.message || "límite temporal del proveedor") + ". No se declara éxito hasta generar y verificar la síntesis.";
+      let memorySaved = false;
+      try { await writeMemory("suprema", "orchestration", answer, { delegated: plan.agents, partial: true, synthesis_error: true }); memorySaved = true; } catch (e) {}
+      await finishTaskRun(taskRunId, { status: "partial", agents: savedAgents, answer, provider: successful[0]?.provider, model: successful[0]?.model });
+      return res.status(200).json({
+        ok: true, status: "partial", task_run_id: taskRunId, agent: "suprema", answer,
+        delegation: { reason: plan.reason, expected_agents: SPECIALISTS, agents: savedAgents },
+        memory_read: memoryRead, memory_saved: memorySaved
+      });
+    }
 
     const allowedUrls = new Set(verifiedSources.map(s => s.url.replace(/[.,;)]$/g, "")));
     const answerUrls = String(final.answer).split(String.fromCharCode(10)).join(" ").split(" ").filter(u => u.startsWith("http://") || u.startsWith("https://")).map(u => u.replace(/[.,;)]$/g, ""));
