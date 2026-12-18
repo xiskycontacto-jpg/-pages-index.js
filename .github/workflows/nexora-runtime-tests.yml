@@ -1,0 +1,30 @@
+name: Nexora runtime tests
+
+on:
+  push:
+    branches:
+      - nexora/six-agent-reliable-orchestration
+  pull_request:
+    branches:
+      - main
+      - nexora/audit-and-free-launch
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        working-directory: src
+        run: npm install
+      - name: Run runtime certification tests
+        working-directory: src
+        run: npm test
