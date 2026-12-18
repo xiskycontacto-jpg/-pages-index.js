@@ -132,6 +132,8 @@ test("SUPREMA can process a director prompt with a mocked LLM", async () => {
   globalThis.fetch=async (_url,options)=> {
     const body=JSON.parse(options.body);
     assert.match(body.messages[0].content,/directora/i);
+    assert.equal(body.reasoning_effort,"low");
+    assert.equal(body.include_reasoning,false);
     return new Response(JSON.stringify({choices:[{message:{content:"SUPREMA_TEST_OK"}}]}),{status:200,headers:{"Content-Type":"application/json"}});
   };
   try {
