@@ -4,7 +4,7 @@ import { requireApiKey } from "../lib/auth.js";
 import { inspectConnections } from "../lib/health.js";
 export const config = { maxDuration: 300 };
 const SPECIALISTS = Object.keys(ROLES).filter(x=>x!=="suprema");
-function parsePlan(raw) {
+export function parsePlan(raw) {
   const cleaned=String(raw||"").replace(/```(?:json)?/gi,"").replace(/```/g,"").trim();
   const start=cleaned.indexOf("{");
   if(start<0) throw new Error("SUPREMA no devolvió un plan JSON válido.");
