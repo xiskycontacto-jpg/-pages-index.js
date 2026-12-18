@@ -35,7 +35,7 @@ export async function ask(system, task, context, maxTokens=1800, options={}) {
           Number.isFinite(retryHeader)&&retryHeader>0?retryHeader*1000:0,
           retrySeconds>0?retrySeconds*1000:0
         );
-        const delay=retryMs>0?Math.min(Math.ceil(retryMs)+250,12000):1500;
+        const delay=retryMs>0?Math.min(Math.ceil(retryMs)+2000,15000):2500;
         await new Promise(resolve=>setTimeout(resolve,delay));
       }
       if(!response?.ok) { failures.push(last); continue; }
