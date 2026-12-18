@@ -49,8 +49,8 @@ export async function searchWeb(query, options = {}) {
     throw new Error("Firecrawl Search HTTP " + response.status + ": " + detail);
   }
   let candidates = collectWebResults(payload.data ?? payload.web ?? payload.results);
-  if (/sala\\s*[-_]*\\s*apolo/i.test(cleanQuery)) {
-    candidates = candidates.filter(item => /sala[\\s_-]*apolo|salaapolo/i.test(
+  if (/sala\s*[-_]*\s*apolo/i.test(cleanQuery)) {
+    candidates = candidates.filter(item => /sala[\s_-]*apolo|salaapolo/i.test(
       [item.title, item.url, item.description, item.markdown].join(" ")
     ));
   }
