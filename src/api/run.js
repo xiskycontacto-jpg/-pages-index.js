@@ -29,7 +29,11 @@ export async function ask(system, task, context, maxTokens=1800, options={}) {
         last=p.name+" HTTP "+response.status+": "+(data.error?.message||JSON.stringify(data).slice(0,500));
         if(response.status!==429 || attempt===maxAttempts-1) break;
         const retryHeader=Number(response.headers.get("retry-after"));
-        const delay=Number.isFinite(retryHeader)&&retryHeader>0?Math.min(retryHeader*1000,1500):1000;
+        const retryMatch=String(data.error?.message||"").match(/try again in\\s+([0-9.]+)\\s*s/i);
+        const retrySeconds=retryMatch?Number(retryMatch[1]):0;
+        const delay=Number.isFinite(retryHeader)&&retryHeader>0
+          ? Math.min(retryHeader*1000,12000)
+          : (retrySeconds>0?Math.min(Math.ceil(retrySeconds*1000)+250,12000):1500);
         await new Promise(resolve=>setTimeout(resolve,delay));
       }
       if(!response?.ok) { failures.push(last); continue; }
