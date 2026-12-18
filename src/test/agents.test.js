@@ -7,23 +7,22 @@ import { isAuthorized, requireApiKey } from "../lib/auth.js";
 
 const specialistIds = [
   "opportunity-hunter", "money-growth", "sales-copilot",
-  "social-media", "content-factory", "automation-engineer"
+  "social-media", "content-factory", "music-video", "automation-engineer"
 ];
 
 test("SUPREMA and six active specialist role prompts exist and are distinct", () => {
-  assert.equal(Object.keys(ROLES).length, 7);
+  assert.equal(Object.keys(ROLES).length, 8);
   assert.ok(ROLES.suprema.length > 50);
   for (const id of specialistIds) assert.ok(ROLES[id]?.length > 50, `Missing role prompt: ${id}`);
-  assert.equal(new Set(Object.values(ROLES)).size, 7);
+  assert.equal(new Set(Object.values(ROLES)).size, 8);
 });
 
-test("public agent catalog exposes SUPREMA and exactly six active specialists", () => {
+test("public agent catalog exposes SUPREMA and exactly seven active specialists", () => {
   let payload;
   const res = { setHeader(){}, status(code){ assert.equal(code,200); return this; }, json(value){ payload=value; return this; } };
   agentsHandler({method:"GET"},res);
-  assert.equal(payload.agents.length,7);
+  assert.equal(payload.agents.length,8);
   assert.deepEqual(payload.agents.map(a=>a.id),["suprema",...specialistIds]);
-  assert.ok(!payload.agents.some(a=>a.id==="music-video"));
 });
 
 test("API key validation rejects missing, wrong and weak secrets", () => {
@@ -89,15 +88,15 @@ test("SUPREMA can process a director prompt with a mocked LLM", async () => {
   }
 });
 
-test("SUPREMA plan parser accepts all six specialists and removes duplicates or inactive IDs", () => {
-  const ids = [...specialistIds, specialistIds[0], "music-video", "unknown-agent"];
+test("SUPREMA plan parser accepts all seven specialists and removes duplicates or unknown IDs", () => {
+  const ids = [...specialistIds, specialistIds[0], "unknown-agent"];
   const plan = parsePlan(JSON.stringify({agents:ids,reason:"Misión integral"}));
   assert.deepEqual(plan.agents,specialistIds);
 });
 
 test("SUPREMA plan parser rejects invalid plans instead of silently assigning a fallback", () => {
   assert.throws(() => parsePlan("not json"), /JSON válido/);
-  assert.throws(() => parsePlan(JSON.stringify({agents:["music-video"]})), /ningún especialista válido/);
+  assert.throws(() => parsePlan(JSON.stringify({agents:["unknown-agent"]})), /ningún especialista válido/);
 });
 
 test("Vercel Preview SSO does not bypass Production API authentication", () => {
