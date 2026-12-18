@@ -50,7 +50,7 @@ export async function executeAgent(agent, task, options={}) {
   let research=null;
   if(agent==="opportunity-hunter") {
     const { searchWeb } = await import("../lib/research.js");
-    research=await searchWeb(String(options.researchQuery||task).slice(0,1200),{limit:3,timeoutMs:options.researchTimeoutMs||18000});
+    research=await searchWeb(String(options.researchQuery||task).slice(0,1200),{limit:3,timeoutMs:options.researchTimeoutMs||25000});
     const sources=research.sources.map((s,i)=>`[${i+1}] ${s.title}\nURL: ${s.url}\nDescripción: ${s.description||""}\nContenido: ${(s.markdown||"").slice(0,1000)}`).join("\n\n");
     task += "\n\nFUENTES WEB RECUPERADAS EN ESTA EJECUCIÓN (Firecrawl). Basa los hechos externos solo en estas fuentes y cita sus URLs. Si una fuente no respalda una afirmación, no la uses.\n"+sources;
   }
