@@ -193,7 +193,7 @@ export default async function handler(req, res) {
       memorySaved = true;
     } catch (e) {}
     const status = (failures || qaBlocked) ? "partial" : "completed";
-    const savedAgents = saveShape(results);
+
     await finishTaskRun(taskRunId, { status, agents: savedAgents, answer: acceptedAnswer, provider: final.provider, model: final.model });
     return res.status(200).json({
       ok: true, status, task_run_id: taskRunId, agent: "suprema", answer: acceptedAnswer, provider: final.provider, model: final.model,
