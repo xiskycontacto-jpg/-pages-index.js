@@ -102,7 +102,7 @@ export default async function handler(req, res) {
         "\\nEres un agente de software. No inventes personas, clientes, métricas, presupuestos, herramientas, integraciones ni fuentes. No simules acciones externas. Marca DESCONOCIDO o PENDIENTE DE VALIDAR cuando falte evidencia. Entrega trabajo concreto y breve.";
       try {
         results.push(await executeAgent(agent, delegated, {
-          timeoutMs: 12000, maxAttempts: 1,
+          timeoutMs: 12000, maxAttempts: 2,
           maxTokens: agent === "money-growth" ? 500 : 350,
           researchQuery: agent === "opportunity-hunter" ? (fullTeam ? "Sala Apolo Barcelona conciertos programación eventos" : delegated) : undefined,
           researchTimeoutMs: 25000
@@ -157,7 +157,7 @@ export default async function handler(req, res) {
       "\\nRESULTADOS DE LOS ESPECIALISTAS:\\n" + synthesisInput +
       (failures ? "\\nFALLOS:\\n" + failures : "") +
       "\\nCierra con estado de cada agente, fuentes realmente consultadas, memoria y validaciones pendientes. No afirmes acciones externas.",
-      memoryContext, 700, { timeoutMs: 20000, maxAttempts: 1 }
+      memoryContext, 500, { timeoutMs: 20000, maxAttempts: 2 }
     );
 
     const allowedUrls = new Set(verifiedSources.map(s => s.url.replace(/[.,;)]$/g, "")));
