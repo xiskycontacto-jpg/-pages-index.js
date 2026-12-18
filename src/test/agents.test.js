@@ -89,6 +89,27 @@ test("Firecrawl normalizes nested grouped v2 web search results", async () => {
   }
 });
 
+test("Firecrawl drops unrelated results when researching a named venue", async () => {
+  const previousKey=process.env.FIRECRAWL_API_KEY;
+  const previousFetch=globalThis.fetch;
+  process.env.FIRECRAWL_API_KEY="test-firecrawl-key";
+  globalThis.fetch=async()=>new Response(JSON.stringify({
+    success:true,
+    data:{web:[
+      {title:"Sala Apolo - Home",url:"https://m.facebook.com/pages/Sala-Apolo/453740061375583",description:"Sala Apolo, Barcelona, Spain"},
+      {title:"Weather report",url:"https://example.com/weather",description:"Barcelona weather"}
+    ]}
+  }),{status:200,headers:{"Content-Type":"application/json"}});
+  try {
+    const result=await searchWeb("Sala Apolo Barcelona conciertos",{limit:3});
+    assert.equal(result.sources.length,1);
+    assert.match(result.sources[0].title,/Sala Apolo/i);
+  } finally {
+    globalThis.fetch=previousFetch;
+    if(previousKey===undefined) delete process.env.FIRECRAWL_API_KEY; else process.env.FIRECRAWL_API_KEY=previousKey;
+  }
+});
+
 test("Firecrawl refuses successful responses without usable web URLs", async () => {
   const previousKey=process.env.FIRECRAWL_API_KEY;
   const previousFetch=globalThis.fetch;
