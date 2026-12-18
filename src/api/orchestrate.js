@@ -103,7 +103,7 @@ export default async function handler(req, res) {
       try {
         results.push(await executeAgent(agent, delegated, {
           timeoutMs: 12000, maxAttempts: 2,
-          maxTokens: agent === "money-growth" ? 500 : 350,
+          maxTokens: 500,
           researchQuery: agent === "opportunity-hunter" ? (fullTeam ? "Sala Apolo Barcelona conciertos programación eventos" : delegated) : undefined,
           researchTimeoutMs: 25000
         }));
