@@ -1,4 +1,5 @@
 import { readMemory, writeMemory } from "../lib/memory.js";
+import { requireApiKey } from "../lib/auth.js";
 export const config = { maxDuration: 300 };
 export const ROLES = {
   suprema: "Eres SUPREMA, directora y arquitecta de Nexora IA. Coordina especialistas, prioriza rentabilidad, evidencia y riesgo. Distingue hechos, inferencias e hipótesis. Da un plan ejecutable.",
@@ -44,9 +45,9 @@ export async function executeAgent(agent, task) {
   try { memories=await readMemory(agent,8); memoryRead=true; } catch(e) {}
   // Prior interaction transcripts are execution history, not trusted context for a new mission.
   // Injecting them caused specialists to recycle unrelated missions and contradict live checks.
-  const durableMemories=memories.filter(m=>m.kind!=="interaction");
-  const context=durableMemories.map(m=>"["+m.agent+"/"+m.kind+"] "+m.content).join("\n").slice(0,3000);
-  const specialistSystem=role+"\n\nREGLAS DE EJECUCIÓN DE ESTA DELEGACIÓN:\n- Atiende exclusivamente la misión incluida en el mensaje actual.\n- No reutilices ni inventes conversaciones, misiones, entregables, archivos, métricas o datos anteriores.\n- No afirmes que has navegado, llamado APIs, consultado archivos o accedido a sistemas externos si esta ejecución no te proporciona una herramienta y una prueba.\n- No digas que has leído o escrito en bases de datos; la persistencia la gestiona el orquestador.\n- Si faltan datos, marca DESCONOCIDO o PENDIENTE DE VALIDAR.\n- Entrega trabajo concreto para la misión actual, no una auditoría genérica de Nexora.";
+  // Read memory to verify persistence, but avoid injecting unrelated missions without semantic retrieval.
+  const context="";
+  const specialistSystem=role+"\n\nREGLAS ESTRICTAS DE EJECUCIÓN:\n- Atiende exclusivamente la misión y la evidencia incluida en el mensaje actual.\n- Eres un agente de software, no una persona ni un empleado humano. Nunca inventes nombres de personas, perfiles internos, responsables, clientes, empresas, entrevistas, tickets, sistemas, endpoints, archivos, métricas, presupuestos ni fuentes.\n- No simules haber asignado, contactado o notificado a nadie. Delegar significa ejecutar el agente de software identificado por su ID.\n- No reutilices ni inventes conversaciones, misiones, entregables, archivos, métricas o datos anteriores.\n- No afirmes que has navegado, llamado APIs, consultado archivos o accedido a sistemas externos si esta ejecución no te proporciona una herramienta y una prueba.\n- No digas que has leído o escrito en bases de datos; la persistencia la gestiona el orquestador.\n- Si faltan datos, marca DESCONOCIDO o PENDIENTE DE VALIDAR.\n- Si el mensaje contiene resultados de comprobaciones en vivo, trátalos como evidencia y no los contradigas.\n- Entrega trabajo concreto para la misión actual, no una auditoría genérica de Nexora.";
   const result=await ask(specialistSystem,task,context);
   let memorySaved=false;
   try { await writeMemory(agent,"interaction","Tarea: "+task.slice(0,1200)+"\nRespuesta: "+result.answer.slice(0,1800),{provider:result.provider,model:result.model}); memorySaved=true; } catch(e) {}
@@ -54,6 +55,7 @@ export async function executeAgent(agent, task) {
 }
 export default async function handler(req,res) {
   if(req.method!=="POST") return res.status(405).json({error:"Método no permitido"});
+  if(!requireApiKey(req,res)) return;
   const body=req.body||{}, task=String(body.task||"").trim(), agent=String(body.agent||"suprema");
   if(!task) return res.status(400).json({error:"Escribe una tarea para el agente."});
   if(task.length>12000) return res.status(413).json({error:"La tarea supera el límite de 12.000 caracteres."});

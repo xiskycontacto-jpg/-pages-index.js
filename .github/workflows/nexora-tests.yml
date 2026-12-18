@@ -1,0 +1,22 @@
+name: Nexora offline tests
+on:
+  push:
+    branches:
+      - nexora/audit-and-free-launch
+  pull_request:
+    branches:
+      - main
+jobs:
+  node-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install runtime dependencies
+        working-directory: src
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Run offline tests
+        working-directory: src
+        run: npm test
