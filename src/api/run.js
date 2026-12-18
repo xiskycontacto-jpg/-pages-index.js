@@ -23,7 +23,7 @@ export async function ask(system, task, context, maxTokens=1800, options={}) {
       const maxAttempts=Math.max(1,Math.min(3,Number(options.maxAttempts)||3));
       const timeoutMs=Math.max(5000,Math.min(120000,Number(options.timeoutMs)||120000));
       for(let attempt=0;attempt<maxAttempts;attempt++) {
-        response=await fetch(p.url,{method:"POST",headers:{Authorization:"Bearer "+p.key,"Content-Type":"application/json","HTTP-Referer":"https://agencia-ia-agent-0.vercel.app","X-Title":"Nexora IA"},body:JSON.stringify({model:p.model,messages:[{role:"system",content:system+(context?"\n\nMEMORIA RECIENTE:\n"+context:"")},{role:"user",content:task}],temperature:0.45,max_completion_tokens:maxTokens}),signal:AbortSignal.timeout(timeoutMs)});
+        response=await fetch(p.url,{method:"POST",headers:{Authorization:"Bearer "+p.key,"Content-Type":"application/json","HTTP-Referer":"https://agencia-ia-agent-0.vercel.app","X-Title":"Nexora IA"},body:JSON.stringify({model:p.model,messages:[{role:"system",content:system+(context?"\n\nMEMORIA RECIENTE:\n"+context:"")},{role:"user",content:task}],temperature:0.45,max_completion_tokens:maxTokens,...(p.name==="Groq"?{reasoning_effort:"low",include_reasoning:false}:{})}),signal:AbortSignal.timeout(timeoutMs)});
         data=await response.json().catch(()=>({}));
         if(response.ok) break;
         last=p.name+" HTTP "+response.status+": "+(data.error?.message||JSON.stringify(data).slice(0,500));
