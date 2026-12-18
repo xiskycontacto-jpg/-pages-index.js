@@ -65,10 +65,17 @@ export async function saveTaskRunProgress(id, agents = []) {
 export async function finishTaskRun(id, values = {}) {
   if (!id) return false;
   const db = await ensureMemory();
+  const agentsJson = values.agents === undefined ? null : JSON.stringify(values.agents);
+  const answer = values.answer === undefined ? null : (values.answer || null);
+  const error = values.error === undefined ? null : (values.error || null);
+  const provider = values.provider === undefined ? null : (values.provider || null);
+  const model = values.model === undefined ? null : (values.model || null);
   await db`UPDATE nexora_task_runs SET status=${values.status || "completed"},
-    agents=${JSON.stringify(values.agents || [])}::jsonb,
-    answer=${values.answer || null}, error=${values.error || null},
-    provider=${values.provider || null}, model=${values.model || null},
+    agents=COALESCE(${agentsJson}::jsonb,agents),
+    answer=CASE WHEN ${values.answer !== undefined} THEN ${answer} ELSE answer END,
+    error=CASE WHEN ${values.error !== undefined} THEN ${error} ELSE error END,
+    provider=CASE WHEN ${values.provider !== undefined} THEN ${provider} ELSE provider END,
+    model=CASE WHEN ${values.model !== undefined} THEN ${model} ELSE model END,
     updated_at=NOW() WHERE id=${id}`;
   return true;
 }
