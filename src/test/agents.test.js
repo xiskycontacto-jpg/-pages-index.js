@@ -4,6 +4,7 @@ import { ROLES, executeAgent, ask } from "../api/run.js";
 import { parsePlan } from "../api/orchestrate.js";
 import agentsHandler from "../api/agents.js";
 import { isAuthorized, requireApiKey } from "../lib/auth.js";
+import { searchWeb } from "../lib/research.js";
 
 const specialistIds = [
   "opportunity-hunter", "money-growth", "sales-copilot",
@@ -64,6 +65,40 @@ test("all seven specialists execute independently with mocked providers", async 
     if(previousKey===undefined) delete process.env.GROQ_API_KEY; else process.env.GROQ_API_KEY=previousKey;
     if(previousModel===undefined) delete process.env.GROQ_MODEL; else process.env.GROQ_MODEL=previousModel;
     if(previousResearchKey===undefined) delete process.env.FIRECRAWL_API_KEY; else process.env.FIRECRAWL_API_KEY=previousResearchKey;
+  }
+});
+
+
+test("Firecrawl normalizes nested grouped v2 web search results", async () => {
+  const previousKey=process.env.FIRECRAWL_API_KEY;
+  const previousFetch=globalThis.fetch;
+  process.env.FIRECRAWL_API_KEY="test-firecrawl-key";
+  globalThis.fetch=async()=>new Response(JSON.stringify({
+    success:true,
+    data:{web:{results:[{metadata:{sourceURL:"https://example.com/verified",title:"Verified source"},description:"Public description",markdown:"# Source content"}]}}
+  }),{status:200,headers:{"Content-Type":"application/json"}});
+  try {
+    const result=await searchWeb("test query",{limit:1});
+    assert.equal(result.sources.length,1);
+    assert.equal(result.sources[0].url,"https://example.com/verified");
+    assert.equal(result.sources[0].title,"Verified source");
+    assert.match(result.sources[0].markdown,/Source content/);
+  } finally {
+    globalThis.fetch=previousFetch;
+    if(previousKey===undefined) delete process.env.FIRECRAWL_API_KEY; else process.env.FIRECRAWL_API_KEY=previousKey;
+  }
+});
+
+test("Firecrawl refuses successful responses without usable web URLs", async () => {
+  const previousKey=process.env.FIRECRAWL_API_KEY;
+  const previousFetch=globalThis.fetch;
+  process.env.FIRECRAWL_API_KEY="test-firecrawl-key";
+  globalThis.fetch=async()=>new Response(JSON.stringify({success:true,data:{web:[]}}),{status:200});
+  try {
+    await assert.rejects(()=>searchWeb("test query"),/sin resultados web utilizables/);
+  } finally {
+    globalThis.fetch=previousFetch;
+    if(previousKey===undefined) delete process.env.FIRECRAWL_API_KEY; else process.env.FIRECRAWL_API_KEY=previousKey;
   }
 });
 
