@@ -161,7 +161,7 @@ export default async function handler(req, res) {
     );
 
     const allowedUrls = new Set(verifiedSources.map(s => s.url.replace(/[.,;)]$/g, "")));
-    const answerUrls = (final.answer.match(/https?:\\/\\/[^\\s)>]+/g) || []).map(u => u.replace(/[.,;)]$/g, ""));
+    const answerUrls = String(final.answer).split(String.fromCharCode(10)).join(" ").split(" ").filter(u => u.startsWith("http://") || u.startsWith("https://")).map(u => u.replace(/[.,;)]$/g, ""));
     const unsupportedUrls = answerUrls.filter(u => !allowedUrls.has(u));
     const qaBlocked = fullTeam && unsupportedUrls.length > 0;
     const acceptedAnswer = qaBlocked
