@@ -1,6 +1,8 @@
+import { requireApiKey } from "../lib/auth.js";
 export const config = { maxDuration: 180 };
 export default async function handler(req,res) {
   if(req.method!=="POST") return res.status(405).json({error:"Método no permitido"});
+  if(!requireApiKey(req,res)) return;
   const prompt=String(req.body?.prompt||"").trim();
   if(!prompt) return res.status(400).json({error:"Escribe una descripción de imagen."});
   if(prompt.length>1800) return res.status(413).json({error:"El prompt supera 1.800 caracteres."});
