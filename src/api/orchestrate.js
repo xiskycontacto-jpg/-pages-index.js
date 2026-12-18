@@ -150,7 +150,7 @@ export default async function handler(req, res) {
     const synthesisInput = successful.map(r =>
       "ESPECIALISTA " + r.agent + " (" + r.provider + "/" + r.model + ") [memoria leída=" + Boolean(r.memory_read) +
       ", guardada=" + Boolean(r.memory_saved) + ", investigación=" + (r.research_status || "no requerida") + "]:\\n" +
-      String(r.answer || "").slice(0, 450)
+      String(r.answer || "").slice(0, 300)
     ).join("\\n\\n---\\n\\n");
     const verifiedSources = researchAgent?.research_sources || [];
     let final;
@@ -161,10 +161,10 @@ export default async function handler(req, res) {
         "\\nEVIDENCIA OPERACIONAL: " + JSON.stringify(liveHealth) +
         "\\nPLAN: " + plan.reason +
         "\\nFUENTES WEB VERIFICADAS:\\n" +
-        verifiedSources.map(s => s.title + " — " + s.url + " — " + s.description + " — " + String(s.markdown || "").slice(0, 250)).join("\\n") +
+        verifiedSources.map(s => s.title + " — " + s.url + " — " + s.description + " — " + String(s.markdown || "").slice(0, 120)).join("\\n") +
         "\\nRESULTADOS DE LOS ESPECIALISTAS:\\n" + synthesisInput +
         "\\nCierra con estado de cada agente, fuentes consultadas, memoria y validaciones pendientes. No afirmes acciones externas.",
-        memoryContext, 800, { timeoutMs: 25000, maxAttempts: 3 }
+        memoryContext, 600, { timeoutMs: 25000, maxAttempts: 3 }
       );
     } catch (synthesisError) {
       if (!fullTeam) throw synthesisError;
