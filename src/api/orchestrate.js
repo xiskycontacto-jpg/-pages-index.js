@@ -40,7 +40,12 @@ export default async function handler(req,res) {
     const planner=await ask(ROLES.suprema+" Eres también la directora de un equipo multiagente. Debes delegar trabajo real a especialistas. Solo puedes describir agentes de software de la lista; nunca inventes personas, empleados, especialistas humanos, nombres, tickets, sistemas ni endpoints.",
       'Analiza la misión y elige de 1 a 2 especialistas que aporten trabajo sustancial. Devuelve ÚNICAMENTE JSON válido con esta forma: {"agents":["opportunity-hunter","money-growth"],"reason":"motivo breve"}. IDs permitidos: '+SPECIALISTS.join(", ")+'. No incluyas suprema. Misión: '+task+'\n\n'+evidenceContext,
       memoryContext,500);
-    const plan=parsePlan(planner.answer);
+    let plan, plannerError=null;
+    try { plan=parsePlan(planner.answer); }
+    catch(e) {
+      plannerError=e?.message||"El planificador devolvió un plan inválido.";
+      plan={agents:["automation-engineer"],reason:"Delegación de respaldo determinista: el plan JSON de SUPREMA no fue válido; se asigna automation-engineer para completar la misión sin inventar una selección."};
+    }
     const results=[];
     // Sequential specialist calls avoid concurrent bursts against free-provider RPM/TPM quotas.
     for(const agent of plan.agents) {
@@ -58,6 +63,6 @@ export default async function handler(req,res) {
     let memorySaved=false;
     try { await writeMemory("suprema","orchestration","Misión: "+task.slice(0,1000)+"\nAgentes: "+plan.agents.join(", ")+"\nSíntesis: "+final.answer.slice(0,1500),{delegated:plan.agents,provider:final.provider}); memorySaved=true; } catch(e) {}
     await finishTaskRun(taskRunId,{status:"completed",agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,answer:r.answer,error:r.error})),answer:final.answer,provider:final.provider,model:final.model});
-    return res.status(200).json({ok:true,task_run_id:taskRunId,agent:"suprema",answer:final.answer,provider:final.provider,model:final.model,delegation:{reason:plan.reason,agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,error:r.error,memory_read:r.memory_read,memory_saved:r.memory_saved,answer:r.answer}))},memory_read:memoryRead,memory_saved:memorySaved});
+    return res.status(200).json({ok:true,task_run_id:taskRunId,agent:"suprema",answer:final.answer,provider:final.provider,model:final.model,delegation:{reason:plan.reason,planner_error:plannerError,agents:results.map(r=>({agent:r.agent,ok:r.ok,provider:r.provider,model:r.model,error:r.error,memory_read:r.memory_read,memory_saved:r.memory_saved,answer:r.answer}))},memory_read:memoryRead,memory_saved:memorySaved});
   } catch(e) { let taskLogError=null; try { await finishTaskRun(taskRunId,{status:"failed",error:e.message}); } catch(logError) { taskLogError=logError.message||"No se pudo guardar el estado fallido."; } return res.status(503).json({ok:false,task_run_id:taskRunId,error:e.message,task_log_error:taskLogError,agent:"suprema",memory_read:memoryRead}); }
 }
