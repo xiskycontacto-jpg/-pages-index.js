@@ -37,7 +37,7 @@ export async function inspectConnections() {
     status:llm&&memory?"operational":"degraded",
     llm_connected:llm,provider,model,llm_error,
     memory_connected:memory,memory_error,
-    firecrawl_connected:research,research_configured:research,
+    research_configured:research,
     image_generation_configured:imageOk,image_generation_error:imageError
   };
 }
