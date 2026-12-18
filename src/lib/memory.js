@@ -56,6 +56,12 @@ export async function createTaskRun(task) {
   const rows = await db`INSERT INTO nexora_task_runs(task,status) VALUES(${task},'running') RETURNING id`;
   return rows[0]?.id ?? null;
 }
+export async function saveTaskRunProgress(id, agents = []) {
+  if (!id) return false;
+  const db = await ensureMemory();
+  await db`UPDATE nexora_task_runs SET agents=${JSON.stringify(agents)}::jsonb, updated_at=NOW() WHERE id=${id}`;
+  return true;
+}
 export async function finishTaskRun(id, values = {}) {
   if (!id) return false;
   const db = await ensureMemory();
