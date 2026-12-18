@@ -81,3 +81,16 @@ El catálogo de `src/api/agents.js` enumera SUPREMA y siete especialistas. `src/
 
 ## Criterio de lanzamiento
 No marcar un agente como operativo por existir en el catálogo o responder texto. Cada agente debe superar una prueba repetible, producir un resultado verificable, registrar errores correctamente y respetar los permisos. La voz debe funcionar en el dispositivo de destino. La API debe estar protegida antes de aceptar datos de clientes.
+
+
+## Implementación en la rama de trabajo (18-12-2026)
+
+- Se añadió `src/lib/auth.js` con validación de clave privada mediante comparación de tiempo constante.
+- Las rutas `/api/run`, `/api/orchestrate`, `/api/image`, `/api/tasks` y `/api/health` exigen `NEXORA_API_SECRET` (mínimo 32 caracteres). Si no existe, responden 503; sin clave correcta, responden 401.
+- El frontend solicita la clave al usuario y la mantiene solo en memoria de la pestaña; no se incluye una clave en el código público.
+- Se añadió voz del navegador: dictado cuando SpeechRecognition está disponible y lectura en voz alta con speechSynthesis. Hay alternativa de escritura si el navegador no ofrece dictado.
+- Se añadieron pruebas offline con respuestas simuladas para ejecutar de forma aislada los siete especialistas y comprobar la llamada de SUPREMA sin consumir créditos de IA.
+- Se añadió GitHub Actions para ejecutar `npm test` en la rama/PR.
+- Se corrigió el MIME de salida de FLUX.1 Schnell a JPEG. La documentación oficial confirma el identificador `@cf/black-forest-labs/flux-1-schnell` y la respuesta base64 de imagen. Esto confirma el nombre del modelo, pero no verifica las credenciales de la cuenta ni el saldo/cuota.
+- **Paso pendiente antes de desplegar:** crear en Vercel una variable `NEXORA_API_SECRET` con un valor aleatorio privado de al menos 32 caracteres y volver a desplegar. No pegar la clave en GitHub ni en el chat. Hasta que exista, las rutas protegidas quedan cerradas deliberadamente.
+- No se ha modificado `main`, no se ha fusionado la PR ni se ha desplegado producción.
