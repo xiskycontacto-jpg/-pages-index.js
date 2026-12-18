@@ -20,7 +20,7 @@ export function parsePlan(raw) {
   let parsed;
   try { parsed=JSON.parse(cleaned.slice(start,end)); } catch { throw new Error("SUPREMA devolvió un JSON de plan inválido."); }
   if(!Array.isArray(parsed.agents)) throw new Error("El plan no contiene una lista de agentes.");
-  const chosen=[...new Set(parsed.agents)].filter(x=>SPECIALISTS.includes(x)).slice(0,6);
+  const chosen=[...new Set(parsed.agents)].filter(x=>SPECIALISTS.includes(x)).slice(0,7);
   if(!chosen.length) throw new Error("SUPREMA no seleccionó ningún especialista válido.");
   return {agents:chosen,reason:String(parsed.reason||"Especialistas seleccionados según la tarea.")};
 }
@@ -40,11 +40,11 @@ export default async function handler(req,res) {
     liveHealth=await inspectConnections();
     const evidenceContext="EVIDENCIA OPERACIONAL OBTENIDA EN ESTA MISMA EJECUCIÓN (no la contradigas ni inventes datos): "+JSON.stringify(liveHealth);
     const planner=await ask(ROLES.suprema+" Eres también la directora de un equipo multiagente. Debes delegar trabajo real a especialistas. Solo puedes describir agentes de software de la lista; nunca inventes personas, empleados, especialistas humanos, nombres, tickets, sistemas ni endpoints.",
-      'Analiza la misión y elige de 1 a 6 especialistas que aporten trabajo sustancial. Para una misión integral de empresa, selecciona los seis especialistas activos cuando sus funciones sean relevantes. Devuelve ÚNICAMENTE JSON válido con esta forma: {"agents":["opportunity-hunter","money-growth"],"reason":"motivo breve"}. IDs permitidos: '+SPECIALISTS.join(", ")+'. No incluyas suprema. Misión: '+task+'\n\n'+evidenceContext,
+      'Analiza la misión y elige de 1 a 7 especialistas que aporten trabajo sustancial. Para una misión integral de empresa, selecciona los siete especialistas activos cuando sus funciones sean relevantes. Devuelve ÚNICAMENTE JSON válido con esta forma: {"agents":["opportunity-hunter","money-growth"],"reason":"motivo breve"}. IDs permitidos: '+SPECIALISTS.join(", ")+'. No incluyas suprema. Misión: '+task+'\n\n'+evidenceContext,
       memoryContext,500,{timeoutMs:18000,maxAttempts:1});
     let plan=parsePlan(planner.answer);
-    if(/todos los agentes|los seis especialistas|misión conjunta completa|prueba integral/i.test(task)) {
-      plan={...plan,agents:SPECIALISTS,reason:"Misión integral solicitada: SUPREMA delega secuencialmente en los seis especialistas activos."};
+    if(/todos los agentes|los seis especialistas|los siete especialistas|misión conjunta completa|prueba integral/i.test(task)) {
+      plan={...plan,agents:SPECIALISTS,reason:"Misión integral solicitada: SUPREMA delega secuencialmente en los siete especialistas activos."};
     }
     const results=[];
     // Sequential specialist calls avoid concurrent bursts against free-provider RPM/TPM quotas.
