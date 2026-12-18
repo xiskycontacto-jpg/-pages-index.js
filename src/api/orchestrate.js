@@ -1,6 +1,7 @@
 import { ask, executeAgent, ROLES } from "./run.js";
 import { readMemory, writeMemory, createTaskRun, finishTaskRun } from "../lib/memory.js";
 import { requireApiKey } from "../lib/auth.js";
+import { inspectConnections } from "../lib/health.js";
 export const config = { maxDuration: 300 };
 const SPECIALISTS = Object.keys(ROLES).filter(x=>x!=="suprema");
 function parsePlan(raw) {
@@ -29,19 +30,21 @@ export default async function handler(req,res) {
   const task=String(req.body?.task||"").trim();
   if(!task) return res.status(400).json({ok:false,error:"Escribe una tarea para SUPREMA."});
   if(task.length>10000) return res.status(413).json({ok:false,error:"La tarea supera el límite de 10.000 caracteres."});
-  let supremaMemory=[], memoryRead=false, taskRunId=null;
+  let supremaMemory=[], memoryRead=false, taskRunId=null, liveHealth=null;
   try { supremaMemory=await readMemory("suprema",8); memoryRead=true; } catch(e) {}
   const memoryContext=supremaMemory.map(m=>"["+m.kind+"] "+m.content).join("\n").slice(0,1200);
   try {
     taskRunId=await createTaskRun(task); if(!taskRunId) throw new Error("No se pudo registrar la ejecución en la memoria persistente; se cancela para no perder trazabilidad.");
-    const planner=await ask(ROLES.suprema+" Eres también la directora de un equipo multiagente. Debes delegar trabajo real a especialistas.",
-      'Analiza la misión y elige de 1 a 2 especialistas que aporten trabajo sustancial. Devuelve ÚNICAMENTE JSON válido con esta forma: {"agents":["opportunity-hunter","money-growth"],"reason":"motivo breve"}. IDs permitidos: '+SPECIALISTS.join(", ")+'. No incluyas suprema. Misión: '+task,
+    liveHealth=await inspectConnections();
+    const evidenceContext="EVIDENCIA OPERACIONAL OBTENIDA EN ESTA MISMA EJECUCIÓN (no la contradigas ni inventes datos): "+JSON.stringify(liveHealth);
+    const planner=await ask(ROLES.suprema+" Eres también la directora de un equipo multiagente. Debes delegar trabajo real a especialistas. Solo puedes describir agentes de software de la lista; nunca inventes personas, empleados, especialistas humanos, nombres, tickets, sistemas ni endpoints.",
+      'Analiza la misión y elige de 1 a 2 especialistas que aporten trabajo sustancial. Devuelve ÚNICAMENTE JSON válido con esta forma: {"agents":["opportunity-hunter","money-growth"],"reason":"motivo breve"}. IDs permitidos: '+SPECIALISTS.join(", ")+'. No incluyas suprema. Misión: '+task+'\n\n'+evidenceContext,
       memoryContext,500);
     const plan=parsePlan(planner.answer);
     const results=[];
     // Sequential specialist calls avoid concurrent bursts against free-provider RPM/TPM quotas.
     for(const agent of plan.agents) {
-      const delegated="MISIÓN DELEGADA POR SUPREMA. Objetivo principal: "+task+"\nTu responsabilidad: aporta tu análisis especializado, concreto y accionable. No repitas el trabajo de otros agentes. REGLA DE EVIDENCIA: no inventes empresas, clientes, entrevistas, registros, métricas, volúmenes, infraestructuras, presupuestos, fuentes ni hechos locales. Si la misión no aporta un dato, decláralo DESCONOCIDO o preséntalo explícitamente como HIPÓTESIS ILUSTRATIVA que requiere validación. Nunca atribuyas cifras a registros internos ni a declaraciones de terceros inexistentes. Separa HECHOS aportados en la misión, HIPÓTESIS y VALIDACIONES PENDIENTES.";
+      const delegated="MISIÓN DELEGADA POR SUPREMA. Objetivo principal: "+task+"\n\n"+evidenceContext+"\n\nTu responsabilidad: aporta análisis especializado, concreto y accionable. No repitas el trabajo de otros agentes. REGLA ESTRICTA: eres un agente de software, no un empleado humano. No inventes nombres de personas, perfiles internos, responsables, clientes, empresas, entrevistas, tickets, herramientas, endpoints, archivos, métricas, presupuestos, fuentes ni hechos locales. No simules haber asignado o contactado a nadie. Si falta un dato, escribe DESCONOCIDO o PENDIENTE DE VALIDAR. Distingue los resultados reales de las recomendaciones. Usa literalmente la evidencia operacional facilitada y no la contradigas.";
       try { results.push(await executeAgent(agent,delegated)); }
       catch(error) { results.push({ok:false,agent,error:error?.message||"Error desconocido"}); }
     }
@@ -49,8 +52,8 @@ export default async function handler(req,res) {
     if(!successful.length) throw new Error("Todos los especialistas fallaron: "+results.map(r=>r.agent+": "+r.error).join(" | "));
     const failures=results.filter(r=>!r.ok).map(r=>r.agent+": "+r.error).join("\n");
     const synthesisInput=successful.map(r=>"ESPECIALISTA "+r.agent+" ("+r.provider+"/"+r.model+"):\n"+String(r.answer||"").slice(0,2200)).join("\n\n---\n\n");
-    const final=await ask(ROLES.suprema+" Eres la directora de Nexora IA y sintetizas el trabajo realmente recibido. REGLAS DE VERACIDAD: (1) Los datos explícitos de la misión son hechos aportados por el usuario. (2) Las respuestas de especialistas son análisis generados, no pruebas externas: no las conviertas en hechos verificados. (3) No inventes clientes, personas, empresas, entrevistas, métricas, presupuestos, fuentes, enlaces, acciones realizadas ni resultados. (4) No afirmes que has navegado, consultado registros, contactado a nadie, publicado contenido o ejecutado acciones externas salvo que exista una herramienta y un resultado verificable que lo demuestre. (5) No inventes nombres de modelos, plataformas, registros internos ni fuentes. (6) Separa claramente HECHOS APORTADOS, ANÁLISIS / HIPÓTESIS y VALIDACIONES PENDIENTES. (7) Si un dato no está respaldado, escribe NO VERIFICADO o PENDIENTE DE VALIDAR. (8) Distingue recomendaciones y planes de tareas ya ejecutadas. No afirmes que algo está guardado salvo que la metadata de ejecución lo confirme. Responde a la misión original de forma concreta, útil y sin diagnósticos genéricos irrelevantes.",
-      "MISIÓN ORIGINAL:\n"+task+"\n\nPLAN DE DELEGACIÓN:\n"+plan.reason+"\n\nRESULTADOS REALES DE LOS ESPECIALISTAS (solo estos trabajos se han ejecutado):\n"+synthesisInput+(failures?"\n\nESPECIALISTAS QUE FALLARON:\n"+failures:"")+"\n\nRedacta una síntesis ejecutiva que responda a la misión original. Usa únicamente información respaldada por la misión o los resultados recibidos. No añadas un diagnóstico genérico de la agencia. Si faltan datos, identifícalos como pendientes de validar.",
+    const final=await ask(ROLES.suprema+" Eres la directora de Nexora IA y sintetizas el trabajo realmente recibido. REGLAS DE VERACIDAD: (0) La evidencia operacional incluida en la misión es prioritaria; nunca digas que faltan logs o credenciales si la evidencia ya confirma la conexión. (0b) Nunca incluyas nombres de personas, perfiles humanos, empresas, tickets o sistemas externos inventados, aunque aparezcan en una respuesta de especialista. (1) Los datos explícitos de la misión son hechos aportados por el usuario. (2) Las respuestas de especialistas son análisis generados, no pruebas externas: no las conviertas en hechos verificados. (3) No inventes clientes, personas, empresas, entrevistas, métricas, presupuestos, fuentes, enlaces, acciones realizadas ni resultados. (4) No afirmes que has navegado, consultado registros, contactado a nadie, publicado contenido o ejecutado acciones externas salvo que exista una herramienta y un resultado verificable que lo demuestre. (5) No inventes nombres de modelos, plataformas, registros internos ni fuentes. (6) Separa claramente HECHOS APORTADOS, ANÁLISIS / HIPÓTESIS y VALIDACIONES PENDIENTES. (7) Si un dato no está respaldado, escribe NO VERIFICADO o PENDIENTE DE VALIDAR. (8) Distingue recomendaciones y planes de tareas ya ejecutadas. No afirmes que algo está guardado salvo que la metadata de ejecución lo confirme. Responde a la misión original de forma concreta, útil y sin diagnósticos genéricos irrelevantes.",
+      "MISIÓN ORIGINAL:\n"+task+"\n\nEVIDENCIA OPERACIONAL REAL DE ESTA EJECUCIÓN:\n"+JSON.stringify(liveHealth)+"\n\nPLAN DE DELEGACIÓN:\n"+plan.reason+"\n\nRESULTADOS REALES DE LOS ESPECIALISTAS (solo estos trabajos se han ejecutado):\n"+synthesisInput+(failures?"\n\nESPECIALISTAS QUE FALLARON:\n"+failures:"")+"\n\nRedacta una síntesis ejecutiva que responda a la misión original. Usa únicamente información respaldada por la misión o los resultados recibidos. No añadas un diagnóstico genérico de la agencia. Si faltan datos, identifícalos como pendientes de validar.",
       memoryContext,900);
     let memorySaved=false;
     try { await writeMemory("suprema","orchestration","Misión: "+task.slice(0,1000)+"\nAgentes: "+plan.agents.join(", ")+"\nSíntesis: "+final.answer.slice(0,1500),{delegated:plan.agents,provider:final.provider}); memorySaved=true; } catch(e) {}
