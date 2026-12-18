@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 
 function sameSecret(a,b) {
-  if(typeof a!=="string"||typeof b!=="string") return false;
+  if(typeof a!=="string"||typeof b!=="string"||b.length<32) return false;
   const left=Buffer.from(a,"utf8"), right=Buffer.from(b,"utf8");
   return left.length===right.length && timingSafeEqual(left,right);
 }
