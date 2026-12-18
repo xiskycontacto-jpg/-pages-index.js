@@ -14,7 +14,11 @@ export function isAuthorized(req, secret=process.env.NEXORA_API_SECRET) {
 }
 
 export function requireApiKey(req,res) {
-  res.setHeader("Cache-Control","no-store");
+  res.setHeader("Cache-Control","private, no-store");
+  // The Vercel project enforces SSO protection on every Preview deployment.
+  // Trust that platform gate only in Preview; Production and local runtimes
+  // continue to require the private NEXORA_API_SECRET.
+  if(process.env.VERCEL_ENV==="preview") return true;
   const secret=process.env.NEXORA_API_SECRET;
   if(!secret || secret.length<32) {
     res.status(503).json({ok:false,error:"API protegida no configurada. Define NEXORA_API_SECRET (mínimo 32 caracteres) en las variables de entorno de Vercel y vuelve a desplegar."});
