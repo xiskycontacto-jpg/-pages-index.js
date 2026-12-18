@@ -105,7 +105,7 @@ export default async function handler(req, res) {
           timeoutMs: 12000, maxAttempts: 1,
           maxTokens: agent === "money-growth" ? 500 : 350,
           researchQuery: agent === "opportunity-hunter" ? delegated : undefined,
-          researchTimeoutMs: 12000
+          researchTimeoutMs: 25000
         }));
       } catch (error) {
         results.push({
