@@ -1,4 +1,10 @@
 {
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://agencia-ia-agent-0.vercel.app/api/:path*"
+    }
+  ],
   "functions": {
     "api/run.js": {
       "maxDuration": 300
