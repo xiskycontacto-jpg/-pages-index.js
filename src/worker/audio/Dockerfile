@@ -2,6 +2,7 @@ FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DATA_DIR=/data NEXORA_SOUNDFONT_PATH=/usr/share/sounds/sf3/FluidR3Mono_GM.sf3
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fluidsynth libfluidsynth3 fluidr3mono-gm-soundfont && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
+# Build-time verification imports the queue/blob daemon and renders a five-track WAV.
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py production.py daemon.py ./
