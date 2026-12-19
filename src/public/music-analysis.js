@@ -33,7 +33,7 @@ async function analyse(file){
  for(let i=0;i<mono.length;i++)mono[i]=(left[i]+right[i])*.5;
  const bpm=tempoFromOnsets(mono,sr),N=4096,hop=4096,window=new Float32Array(N),re=new Float64Array(N),im=new Float64Array(N),global=new Float64Array(12),sections=[];
  const frames=Math.floor((mono.length-N)/hop),sectionFrames=Math.max(1,Math.floor(sr*8/hop));let local=new Float64Array(12),localCount=0;
- const freqs=Array.from({length:12},(_,pc)=>Array.from({length:4},(_,oct)=>440*Math.pow(2,(pc-9+12*(oct+1)-69)/12)));
+ const freqs=Array.from({length:12},(_,pc)=>Array.from({length:4},(_,oct)=>440*Math.pow(2,((12*(oct+2)+pc)-69)/12)));
  for(let f=0;f<=frames;f++){
   const start=f*hop;for(let i=0;i<N;i++){const x=mono[start+i];window[i]=x*(.5-.5*Math.cos(2*Math.PI*i/(N-1)));re[i]=window[i];im[i]=0}
   fft(re,im);
