@@ -5,7 +5,7 @@ const agents = [
   ["sales-copilot","Sales Copilot","Ventas","Prepara propuestas y argumentarios."],
   ["social-media","Social Media Manager","Marketing","Diseña estrategias y calendarios."],
   ["content-factory","Content Factory","Contenido","Produce contenido listo para revisar."],
-  ["music-video","Music & Video Producer","Música","Coordina el flujo de producción musical: entrada de audio, preparación y separación de pistas, arreglos, coros, mezcla, masterización y entrega de archivos. Conserva la voz original por defecto y comunica qué etapas están realmente disponibles o pendientes de integración."],
+  ["music-video","Music & Video Producer","Dirección artística y A&R","Cazatalentos musical y productor ejecutivo: descubre potencial, evalúa gancho, melodía, letra e identidad; propone rutas de producción y defiende opiniones argumentadas escuchando la visión del artista. Conserva la voz original y distingue análisis de tareas realmente ejecutadas."],
   ["automation-engineer","Automation Engineer","Automatización","Diseña automatizaciones seguras."]
 ].map(([id,name,area,mission]) => ({id,name,area,mission}));
 export default function handler(req,res) {
