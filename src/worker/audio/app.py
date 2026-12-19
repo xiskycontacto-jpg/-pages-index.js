@@ -5,13 +5,14 @@ from typing import Any
 import requests
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
-from production import build_arrangement, render_midi
+from production import build_arrangement, render_midi, find_soundfont
 
 DATA=Path(os.getenv("DATA_DIR","/data")); DATA.mkdir(parents=True,exist_ok=True)
 DB=DATA/"jobs.sqlite3"
 TOKEN=os.getenv("AUDIO_WORKER_TOKEN","")
 BASE_URL=os.getenv("WORKER_PUBLIC_URL","").rstrip("/")
-app=FastAPI(title="Nexora Audio Worker",version="0.2.0")
+app=FastAPI(title="Nexora Audio Worker",version="0.3.0")
+
 def conn():
     c=sqlite3.connect(DB,timeout=30); c.row_factory=sqlite3.Row
     c.execute("""CREATE TABLE IF NOT EXISTS jobs(
@@ -34,6 +35,9 @@ def update(job_id,status=None,stage=None,result=None,error=None):
            error,row["updated"] if status is None and stage is None and result is None and error is None else time.time(),job_id))
         c.commit()
 
+def ffmpeg_run(args, timeout=1200):
+    return subprocess.run(["ffmpeg","-y",*args],check=True,capture_output=True,text=True,timeout=timeout)
+
 def run_job(job_id, payload):
     folder=DATA/"jobs"/job_id; folder.mkdir(parents=True,exist_ok=True)
     source=folder/"source"
@@ -55,54 +59,87 @@ def run_job(job_id, payload):
         duration=float(probe.stdout.strip() or 0)
         if duration<=0 or duration>3600: raise RuntimeError("Audio duration must be between 1 second and 60 minutes")
         wav=folder/"source.wav"
-        subprocess.run(["ffmpeg","-y","-i",str(source),"-vn","-ac","2","-ar","44100","-c:a","pcm_s24le",str(wav)],check=True,capture_output=True,timeout=600)
+        ffmpeg_run(["-i",str(source),"-vn","-ac","2","-ar","44100","-c:a","pcm_s24le",str(wav)],600)
         final=folder/"delivery"; final.mkdir(exist_ok=True)
         shutil.copy2(wav,final/"original_source.wav")
+
+        # Keep separation failure isolated: the source and arrangement remain deliverable.
         update(job_id,"processing","stem_separation")
-        outdir=folder/"stems"
-        candidates=[]
-        separation_error=None
+        outdir=folder/"stems"; candidates=[]; separation_error=None
         try:
-            subprocess.run(["python","-m","demucs.separate","-n","htdemucs","-o",str(outdir),str(wav)],check=True,capture_output=True,text=True,timeout=7200)
+            subprocess.run(["python","-m","demucs.separate","-n","htdemucs","-o",str(outdir),str(wav)],
+                           check=True,capture_output=True,text=True,timeout=7200)
             candidates=list(outdir.rglob("*.wav"))
-            if not candidates:
-                separation_error="Demucs finished without producing stems"
+            if not candidates: separation_error="Demucs finished without producing stems"
         except Exception as exc:
-            separation_error=str(exc)[:1000]
+            separation_error=str(exc)[:1200]
         for stem in candidates:
             shutil.copy2(stem,final/stem.name)
+
         update(job_id,"processing","arrangement")
-        bpm=max(50,min(140,int(payload.get("bpm",76))))
+        bpm=max(50,min(140,int(payload.get("bpm",72))))
         duration_bars=math.ceil(duration/(240.0/bpm))
         bars=payload.get("bars") or min(128,max(4,duration_bars))
         arrangement=build_arrangement(final,bpm=bpm,
-            progression=payload.get("chord_progression"),bars=bars)
+            progression=payload.get("chord_progression") or ["Bm","G","D","A"],bars=bars)
         render_info={"status":"midi_only"}
         if arrangement.get("midi_path"):
             render_info=render_midi(Path(arrangement["midi_path"]),final/"instrumental_bed.wav")
-        mix_info={"status":"not_rendered"}
+
         vocal_candidates=[p for p in final.glob("*.wav") if p.stem.lower()=="vocals"]
-        instrumental=final/"instrumental_bed.wav"
+        mix_info={"status":"not_rendered","reason":"vocal_stem_or_instrumental_unavailable"}
         if render_info.get("status")=="rendered" and vocal_candidates:
             update(job_id,"processing","mixing")
-            mixed=final/"arrangement_preview.wav"
-            subprocess.run(["ffmpeg","-y","-i",str(vocal_candidates[0]),"-i",str(instrumental),
-                "-filter_complex","[0:a]volume=1.0[v];[1:a]volume=0.62[m];[v][m]amix=inputs=2:duration=longest:normalize=0[out]",
-                "-map","[out]","-ar","48000","-c:a","pcm_s24le",str(mixed)],check=True,capture_output=True,timeout=900)
-            mix_info={"status":"preview_rendered","voice_source":"Demucs vocals stem","arrangement":"generated MIDI via FluidSynth"}
+            vocal=vocal_candidates[0]
+            instrumental=final/"instrumental_bed.wav"
+            mixed=final/"final_mix.wav"
+            # Preserve the separated original vocal; place the sampled arrangement underneath.
+            ffmpeg_run(["-i",str(vocal),"-i",str(instrumental),
+              "-filter_complex",
+              "[0:a]highpass=f=75,acompressor=threshold=0.10:ratio=2.2:attack=12:release=180,volume=1.15[v];"
+              "[1:a]volume=0.58[m];[v][m]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[out]",
+              "-map","[out]","-ar","48000","-c:a","pcm_s24le",str(mixed)],1200)
+            mix_info={"status":"mixed","voice_source":"Demucs isolated original vocal","arrangement":"FluidSynth sampled instruments"}
+        elif render_info.get("status")=="rendered":
+            # Never mistake a full mix for an isolated vocal. This is a clearly named reference preview.
+            preview=final/"original_plus_instrumental_preview.wav"
+            ffmpeg_run(["-i",str(wav),"-i",str(final/"instrumental_bed.wav"),
+              "-filter_complex","[0:a]volume=0.82[a];[1:a]volume=0.35[b];[a][b]amix=inputs=2:duration=first:normalize=0[out]",
+              "-map","[out]","-ar","48000","-c:a","pcm_s24le",str(preview)],1200)
+            mix_info={"status":"reference_preview_only","reason":"Demucs did not provide an isolated vocal stem"}
+
         update(job_id,"processing","mastering")
+        master_input=final/"final_mix.wav"
+        master_status="mastered_mix"
+        if not master_input.exists():
+            master_input=final/"original_plus_instrumental_preview.wav"
+            master_status="reference_preview_mastered"
+        if not master_input.exists():
+            master_input=wav
+            master_status="original_reference_normalized"
         mastered=final/"reference_master.wav"
-        master_input=final/"arrangement_preview.wav" if (final/"arrangement_preview.wav").exists() else wav
-        subprocess.run(["ffmpeg","-y","-i",str(master_input),"-af","loudnorm=I=-16:TP=-1.0:LRA=11","-ar","48000","-c:a","pcm_s24le",str(mastered)],check=True,capture_output=True,timeout=900)
+        ffmpeg_run(["-i",str(master_input),"-af",
+          "highpass=f=28,acompressor=threshold=0.125:ratio=1.7:attack=25:release=220,loudnorm=I=-14:TP=-1.0:LRA=11",
+          "-ar","48000","-c:a","pcm_s24le",str(mastered)],1200)
+        mp3_source=final/"final_mix.wav" if (final/"final_mix.wav").exists() else mastered
+        ffmpeg_run(["-i",str(mp3_source),"-codec:a","libmp3lame","-b:a","320k",str(final/"delivery_320.mp3")],1200)
+
+        # Include the soundfont's MIT notice alongside generated audio files.
+        notice=Path("/usr/share/doc/fluidr3mono-gm-soundfont/copyright")
+        if notice.is_file():
+            shutil.copy2(notice,final/"SOUNDFONT_LICENSE_NOTICE.txt")
         update(job_id,"processing","delivery")
         files=[]
         for p in sorted(final.iterdir()):
-            if p.is_file() and p.suffix.lower() in {".wav",".mid"}:
+            if p.is_file() and p.suffix.lower() in {".wav",".mid",".mp3",".txt"}:
                 files.append({"name":p.name,"size":p.stat().st_size,"url":f"{BASE_URL}/files/{job_id}/{p.name}"})
         result={"duration_seconds":duration,"source_sample_rate":44100,"preserve_original_voice":True,
-          "original_source":"original_source.wav","stems":[f["name"] for f in files if f["name"] not in {"reference_master.wav","arrangement.mid","original_source.wav"}],
-          "files":files,"arrangement":arrangement,"stem_separation":{"status":"completed" if candidates else "unavailable","error":separation_error},"instrument_render":render_info,"mix":mix_info,
-          "mastering_status":"loudness_normalized_reference_only"}
+          "original_source":"original_source.wav",
+          "stems":[f["name"] for f in files if f["name"].lower().startswith(("vocals","drums","bass","other"))],
+          "files":files,"arrangement":arrangement,
+          "stem_separation":{"status":"completed" if any(p.stem.lower()=="vocals" for p in candidates) else "unavailable","error":separation_error},
+          "instrument_render":render_info,"mix":mix_info,"mastering_status":master_status,
+          "soundfont":render_info.get("soundfont"),"delivery_mp3":"delivery_320.mp3"}
         update(job_id,"completed","delivery",result)
     except Exception as e:
         update(job_id,"failed","failed",error=str(e)[:2000])
@@ -112,7 +149,8 @@ def health():
     return {"ok":True,"worker":"nexora-audio-worker","demucs":"htdemucs",
       "midi_engine":"pretty_midi" if __import__("production").pretty_midi else "not_installed",
       "fluidsynth":bool(shutil.which("fluidsynth")),
-      "soundfont_configured":bool(os.getenv("NEXORA_SOUNDFONT_PATH")),"storage":str(DATA)}
+      "soundfont":Path(find_soundfont()).name if find_soundfont() else None,
+      "storage":str(DATA)}
 
 @app.post("/jobs",status_code=202)
 def create_job(payload:dict,authorization:str|None=Header(default=None)):
@@ -143,5 +181,6 @@ def get_file(job_id:str,filename:str,authorization:str|None=Header(default=None)
     base=(DATA/"jobs"/job_id/"delivery").resolve()
     target=(base/filename).resolve()
     if base not in target.parents or not target.is_file(): raise HTTPException(404,"File not found")
-    media="audio/midi" if target.suffix.lower()==".mid" else "audio/wav"
+    suffix=target.suffix.lower()
+    media="audio/midi" if suffix==".mid" else ("audio/mpeg" if suffix==".mp3" else ("text/plain" if suffix==".txt" else "audio/wav"))
     return FileResponse(target,filename=target.name,media_type=media)
