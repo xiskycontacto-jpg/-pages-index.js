@@ -6,6 +6,7 @@
 - El contenedor `src/worker/audio` está preparado como Vercel Daemon que consume la cola `nexora-music-jobs` en la región `fra1`.
 - El daemon descarga el audio desde Blob privado, ejecuta el procesamiento y vuelve a subir todos los resultados a Blob privado. El panel consulta el manifiesto JSON y descarga los archivos a través de una API autenticada.
 - La configuración del daemon está pausada con `instances.fra1 = 0`. La API rechaza trabajos mientras `NEXORA_AUDIO_DAEMON_ENABLED` no sea `true`; así no se quedan encargos fingiendo que están procesándose ni se genera consumo por un worker encendido.
+- La cuenta Vercel vinculada al repositorio es plan Hobby. Es un plan de uso personal/no comercial; Nexora es un proyecto empresarial, por lo que no se debe arrancar el daemon en Hobby aunque existan cuotas gratuitas. No se ha aprobado ni realizado una actualización a Pro.
 
 ## Etapas del motor
 1. Ingesta y validación: conserva el original, valida duración/formato y convierte a WAV PCM.
