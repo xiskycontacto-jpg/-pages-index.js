@@ -39,7 +39,24 @@ $('startMusicJob').onclick=async()=>{
  const b=$('startMusicJob');b.disabled=true;$('musicUploadResult').textContent+='\n\nEnviando al motor…';
  try{
   const r=await fetch('/api/music',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create',pathname:uploadedMusic.pathname,style:$('musicStyle').value,instructions:$('musicNotes').value,preserve_original_voice:true,arrangement:['piano','guitarras acústicas','cuerdas','bajo cálido','batería suave','coros armónicos'],output_formats:['wav','mp3']})});
-  const d=await r.json();$('musicUploadResult').textContent+='\n'+(d.ok?'Trabajo aceptado: '+d.id:d.error||'No se pudo iniciar el motor.');
+  const d=await r.json();if(!d.ok){$('musicUploadResult').textContent+='\n'+(d.error||'No se pudo iniciar el motor.');return}
+  $('musicUploadResult').textContent+='\nTrabajo aceptado: '+d.id+'\nProcesando separación de pistas…';
+  for(let i=0;i<180;i++){
+   await new Promise(resolve=>setTimeout(resolve,5000));
+   const state=await fetch('/api/music?id='+encodeURIComponent(d.id)).then(x=>x.json());
+   const job=state.job;
+   if(!job)continue;
+   $('musicUploadResult').textContent='Proyecto '+d.id+'\nEstado: '+job.status+' · Fase: '+job.stage+(job.error?'\nError: '+job.error:'');
+   if(job.status==='completed'){
+    const files=job.result?.files||[];
+    for(const item of files){
+     const link=document.createElement('a');link.href='/api/music-download?job='+encodeURIComponent(d.id)+'&file='+encodeURIComponent(item.name);link.textContent='Descargar '+item.name;link.style.display='block';link.style.marginTop='8px';link.style.color='#9fc0ff';
+     link.onclick=async ev=>{ev.preventDefault();const response=await fetch(link.href,{headers:{'x-nexora-upload-key':password}});if(!response.ok){alert('No se pudo descargar el archivo.');return}const blob=await response.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=item.name;a.click();URL.revokeObjectURL(url)};$('musicUploadResult').appendChild(link);
+    }
+    $('musicUploadResult').append('\nSeparación completada. Arreglos y mezcla avanzada siguen pendientes.');break;
+   }
+   if(job.status==='failed')break;
+  }
  }catch(e){$('musicUploadResult').textContent+='\nError: '+e.message}
  finally{b.disabled=false}
 };
