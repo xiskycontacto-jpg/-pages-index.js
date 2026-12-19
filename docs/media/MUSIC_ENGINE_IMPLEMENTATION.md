@@ -3,17 +3,17 @@
 ## Código disponible
 - API `/api/music`: creación y consulta de trabajos asíncronos; requiere Neon y worker configurados.
 - Carga privada: `/api/music-upload`, Vercel Blob privado y clave de carga.
-- Worker `src/worker/audio`: ingesta, validación, conversión, separación Demucs, arreglo MIDI, render FluidSynth, mezcla vocal y exportación WAV/MP3.
+- Worker `src/worker/audio`: ingesta, validación, conversión, separación Demucs, arreglo MIDI de cinco pistas, render FluidSynth con guitarra acústica sampleada, mezcla vocal y exportación WAV/MP3.
 - Conserva el original y entrega stems/MIDI cuando están disponibles.
 
 ## Etapas y límites reales
 1. Ingesta/validación/conversión: implementada en worker; falta despliegue y prueba real.
 2. Separación: Demucs `htdemucs`; el error de descarga/modelo no cancela el resto del trabajo. Falta validar la calidad con pesos descargados.
-3. Arreglo: MIDI determinista con piano, cuerdas, bajo y batería suave. La progresión de prueba es Bm–G–D–A a 72 BPM, ambos provisionales para esta canción.
+3. Arreglo: MIDI determinista con piano, guitarra acústica de acero, cuerdas, bajo y batería suave. La progresión de prueba es Bm–G–D–A a 72 BPM, ambos provisionales para esta canción.
 4. Instrumentos audibles: FluidSynth renderiza MIDI usando FluidR3Mono_GM.sf3 (SoundFont muestreado MIT) incluido en la imagen Docker. El contenedor conserva el aviso de licencia en la entrega. Son instrumentos sampleados General MIDI, no músicos grabados ni instrumentos virtuales premium.
 5. Mezcla: cuando Demucs entrega el stem vocals y FluidSynth renderiza el acompañamiento, el worker mezcla la voz original aislada con el arreglo. Si falta el stem vocal, solo crea una previsualización claramente identificada; no la presenta como mezcla vocal final.
 6. Premaster: filtro pasa-altos, compresión moderada y loudness target -14 LUFS / -1 dBTP mediante FFmpeg. Es un premaster automático, no masterización profesional validada por escucha.
-7. Entrega: original WAV, stems, arreglo MIDI, WAV de mezcla/master y MP3 320 kbps cuando los pasos correspondientes hayan terminado.
+7. Entrega: original WAV, stems, arreglo MIDI, WAV master y MP3 320 kbps codificado desde el master cuando los pasos correspondientes hayan terminado.
 
 ## Variables requeridas
 - `POSTGRES_URL` o `DATABASE_URL` para Neon.
