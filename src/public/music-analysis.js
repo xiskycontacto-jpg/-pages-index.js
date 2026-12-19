@@ -85,11 +85,23 @@ function show(result){
  box.textContent="ANÁLISIS MUSICAL\nTempo estimado: "+result.bpm+" BPM · Tonalidad candidata: "+NOTES[result.key.root]+" "+(result.key.mode==="minor"?"menor":"mayor")+".\nAcordes aproximados: "+result.chords.join(" · ")+".\n\n"+buildScoutOpinion(result)+"\n\nAviso: voz y guitarra siguen mezcladas. La estimación armónica puede confundirse por la melodía, afinación o rasgueo.";
  const tempo=$("studioBpm");if(tempo){tempo.value=Math.max(Number(tempo.min),Math.min(Number(tempo.max),result.bpm));$("studioBpmValue").textContent=tempo.value+" BPM"}
 }
+function boxAppend(answer){const box=$("studioAnalysisResult");if(box){box.textContent+="\n\n━━━━━━━━━━━━━━━━━━━━\nOPINIÓN DEL CAZATALENTOS IA\n━━━━━━━━━━━━━━━━━━━━\n"+answer}}
 $("analyseMusic")?.addEventListener("click",async()=>{
  const file=$("musicFile")?.files?.[0],button=$("analyseMusic"),status=$("studioAnalysisStatus");
  if(!file){status.textContent="Carga primero una grabación.";return}
  button.disabled=true;status.textContent="Escuchando y analizando tempo, tonalidad y armonía en este dispositivo…";
- try{const result=await analyse(file);show(result);status.textContent="Análisis terminado. Revisa las sugerencias antes de producir."}
+ try{
+  const result=await analyse(file);show(result);
+  status.textContent="Análisis técnico terminado. El cazatalentos está preparando su opinión…";
+  const task="Actúa como director artístico A&R de Nexora. Da una opinión independiente y argumentada sobre esta canción a partir de la ficha técnica y el brief del autor. IMPORTANTE: NO has recibido el audio ni debes fingir haberlo escuchado; solo tienes los datos y, si se aporta, la letra. Separa lo que puedes valorar de lo que requiere escuchar la voz/melodía. No predigas un hit ni inventes puntuaciones. Analiza gancho solo si hay letra/frase suficiente; identifica fortalezas, riesgos, elementos que proteger, tres rutas de producción y pruebas A/B. Conserva la voz original.\n\nBRIEF DEL ARTISTA\nQuiere conservar: "+(($("scoutKeep")?.value||"No especificado").trim())+"\nDirección deseada: "+(($("scoutVision")?.value||"Abierta a propuestas").trim())+"\nLetra/título/frase: "+(($("scoutLyrics")?.value||"No facilitada").trim())+"\n\nANÁLISIS LOCAL (orientativo, no verificado al oído)\nTempo: "+result.bpm+" BPM; tonalidad candidata: "+NOTES[result.key.root]+" "+result.key.mode+"; acordes aproximados por bloques: "+result.chords.join(", ")+".\n\n"+buildScoutOpinion(result);
+  try{
+   const response=await fetch("/api/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({agent:"music-video",task})});
+   const data=await response.json();
+   if(!response.ok||!data.ok)throw new Error(data.error||"El agente no pudo responder.");
+   boxAppend(data.answer);
+   status.textContent="Informe técnico y opinión A&R recibidos. La escucha artística del audio sigue pendiente de una integración de audio real.";
+  }catch(error){status.textContent="Análisis local listo; el servicio de opinión IA no respondió: "+error.message}
+ }
  catch(e){status.textContent="No se pudo analizar el audio: "+e.message}
  finally{button.disabled=false}
 });
