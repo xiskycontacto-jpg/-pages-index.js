@@ -9,18 +9,5 @@
     "api/image.js": {
       "maxDuration": 180
     }
-  },
-  "daemons": {
-    "music-audio": {
-      "root": "worker/audio/",
-      "entrypoint": "Dockerfile",
-      "command": [
-        "python",
-        "daemon.py"
-      ],
-      "instances": {
-        "fra1": 0
-      }
-    }
   }
 }
