@@ -49,7 +49,7 @@ def build_arrangement(output_dir: Path, bpm: int = 76,
     midi = pretty_midi.PrettyMIDI(initial_tempo=bpm)
     piano = pretty_midi.Instrument(program=pretty_midi.instrument_name_to_program("Acoustic Grand Piano"), name="Piano")
     strings = pretty_midi.Instrument(program=pretty_midi.instrument_name_to_program("String Ensemble 1"), name="Strings")
-    bass = pretty_midi.Instrument(program=pretty_midi.instrument_name_to_program("Fingered Bass"), name="Warm Bass")
+    bass = pretty_midi.Instrument(program=pretty_midi.instrument_name_to_program("Electric Bass (finger)"), name="Warm Bass")
     drums = pretty_midi.Instrument(program=0, is_drum=True, name="Soft Drums")
     beat = 60.0 / bpm
     bar_seconds = beat * 4
