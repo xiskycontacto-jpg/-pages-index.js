@@ -10,7 +10,7 @@ export default async function handler(req,res){
  try{
   const upstream=await fetch(worker.replace(/\/$/,"")+"/files/"+job+"/"+encodeURIComponent(name),{headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(240000)});
   if(!upstream.ok)return res.status(upstream.status).json({error:"El archivo de entrega todavía no está disponible."});
-  res.setHeader("Content-Type","audio/wav");
+  res.setHeader("Content-Type",name.toLowerCase().endsWith(".mid")?"audio/midi":"audio/wav");
   res.setHeader("Content-Disposition",'attachment; filename="'+name.replace(/["\\]/g,"")+'"');
   res.setHeader("Cache-Control","private, no-store");
   Readable.fromWeb(upstream.body).pipe(res);
