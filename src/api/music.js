@@ -1,14 +1,17 @@
-import { neon } from "@neondatabase/serverless";
-
 export const config = { maxDuration: 60 };
 let dbClient;
-function db() {
+let neonFactory;
+async function db() {
   const url = process.env.POSTGRES_URL || process.env.DATABASE_URL || process.env.POSTGRES_URL_NON_POOLING;
   if (!url) throw new Error("Falta POSTGRES_URL para guardar los proyectos musicales.");
-  return dbClient || (dbClient = neon(url));
+  if (!neonFactory) {
+    const driver = await import("@neondatabase/serverless");
+    neonFactory = driver.neon;
+  }
+  return dbClient || (dbClient = neonFactory(url));
 }
 async function ensure() {
-  const sql = db();
+  const sql = await db();
   await sql`CREATE TABLE IF NOT EXISTS nexora_music_jobs (
     id TEXT PRIMARY KEY,
     status TEXT NOT NULL,
