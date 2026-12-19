@@ -38,7 +38,7 @@ $('startMusicJob').onclick=async()=>{
  if(!uploadedMusic)return;
  const b=$('startMusicJob');b.disabled=true;$('musicUploadResult').textContent+='\n\nEnviando al motor…';
  try{
-  const r=await fetch('/api/music',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create',upload_id:uploadedMusic.id,pathname:uploadedMusic.pathname,style:$('musicStyle').value,instructions:$('musicNotes').value,preserve_original_voice:true,arrangement:['piano','guitarras acústicas','cuerdas','bajo cálido','batería suave','coros armónicos'],output_formats:['wav','mp3']})});
+  const r=await fetch('/api/music',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create',pathname:uploadedMusic.pathname,style:$('musicStyle').value,instructions:$('musicNotes').value,preserve_original_voice:true,arrangement:['piano','guitarras acústicas','cuerdas','bajo cálido','batería suave','coros armónicos'],output_formats:['wav','mp3']})});
   const d=await r.json();$('musicUploadResult').textContent+='\n'+(d.ok?'Trabajo aceptado: '+d.id:d.error||'No se pudo iniciar el motor.');
  }catch(e){$('musicUploadResult').textContent+='\nError: '+e.message}
  finally{b.disabled=false}
