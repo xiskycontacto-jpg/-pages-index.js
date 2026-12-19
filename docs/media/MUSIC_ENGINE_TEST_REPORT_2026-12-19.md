@@ -56,4 +56,4 @@ La prueba inicial confirma el generador MIDI multipista local. El código actual
 
 ## CI del motor local
 - GitHub Actions run 50483025209 finalizó correctamente: Node 22 comprobó la sintaxis de `music-local.js` y verificó que el panel HTML carga el módulo y expone el control de producción local.
-- Se actualizó posteriormente el motor a `smplr` 1.3.0 y se añadió el fichero de atribución descargable; la nueva comprobación CI del último cambio está en cola. Este CI es una prueba de sintaxis/enganche UI, no una prueba de audio real.
+- Se actualizó posteriormente el motor a `smplr` 1.3.0 y se añadió el fichero de atribución descargable; la comprobación CI de la migración a smplr también finalizó correctamente (run 50483147289): sintaxis JS y conexión HTML del módulo verificadas. Este CI es una prueba de sintaxis/enganche UI, no una prueba de audio real.
