@@ -41,7 +41,7 @@ def build_arrangement(output_dir: Path, bpm: int = 76,
     if pretty_midi is None:
         return {"status": "unavailable", "reason": "pretty_midi_not_installed"}
     bpm = max(50, min(140, int(bpm)))
-    bars = max(4, min(64, int(bars)))
+    bars = max(4, min(128, int(bars)))
     chord_names = list(progression or PROGRESSIONS["emotional_ballad"])
     if not chord_names:
         chord_names = PROGRESSIONS["emotional_ballad"]
