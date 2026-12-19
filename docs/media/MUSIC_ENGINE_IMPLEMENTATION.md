@@ -63,3 +63,15 @@ La arquitectura de Vercel Queues/Daemons permanece apagada y no es necesaria par
 - Límites actuales: no hay grabación multipista simultánea, edición no destructiva, separación de voz, corrección de afinación, automatización de volumen, plugins VST/AU ni masterización auditiva profesional. La grabación de micrófono requiere permiso y HTTPS.
 
 - Actualización adicional: la mesa incorpora ecualización de graves/medios/agudos en la mezcla final y reverb algorítmica aplicada al acompañamiento. Son controles básicos de mezcla, no sustituyen una cadena de mastering ni la escucha crítica.
+
+
+## Inteligencia musical local — análisis inicial (19-12-2026)
+- Nuevo módulo `src/public/music-analysis.js`, cargado desde el panel, que analiza el archivo en el navegador sin subirlo ni consumir API de pago.
+- Estima tempo mediante autocorrelación de la envolvente de energía, tonalidad candidata mediante perfiles cromáticos y acordes aproximados por bloques temporales mediante energía espectral.
+- El resultado se presenta como orientación, no como detección certificada: una grabación doméstica con voz y guitarra mezcladas, rasgueos, cambios de afinación, síncopas o acordes complejos puede confundir el análisis. El usuario debe escuchar y validar antes de fijar el arreglo.
+- La herramienta propone el tempo en el control del estudio. No modifica la voz ni altera el archivo original.
+- CI actualizado para revisar la sintaxis del nuevo módulo y comprobar su conexión con la interfaz. La ejecución real con el WAV de 4:29 y el rendimiento en móvil siguen pendientes; la verificación de CI no demuestra calidad musical.
+
+## Objetivo de producción y límites de calidad
+El flujo de producto se diseña para conservar la toma vocal original como referencia intocable y producir versiones derivadas. Próximas capacidades necesarias antes de prometer una producción comercial de nivel profesional: separación de stems con pesos y licencias comerciales verificadas; detección de tempo/compás/tonalidad y acordes más robusta; edición multipista no destructiva; afinación solo opcional y siempre sin sustituir el timbre; arreglos adaptativos por secciones; automatización y paneo; procesamiento dinámico/EQ/reverb por pista; limitación true-peak, medición LUFS y escucha de control; exportación WAV/MP3 y stems.
+No se debe afirmar que un render automático equivale a una mezcla/master aprobada por un ingeniero. Todo resultado debe poder compararse A/B con el original y revisarse antes de publicarse.
