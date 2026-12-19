@@ -31,7 +31,7 @@ function safeHttpsUrl(value) {
 }
 async function capabilities() {
   return {
-    upload: { ready:false, reason:"La carga directa requiere configurar almacenamiento de objetos y el endpoint de carga firmado." },
+    upload: { ready:Boolean(process.env.BLOB_STORE_ID||process.env.BLOB_READ_WRITE_TOKEN), private:true, requires_password:Boolean(process.env.NEXORA_UPLOAD_PASSWORD) },
     worker: Boolean(process.env.AUDIO_WORKER_URL && process.env.AUDIO_WORKER_TOKEN),
     database: Boolean(process.env.POSTGRES_URL || process.env.DATABASE_URL || process.env.POSTGRES_URL_NON_POOLING),
     stages:["audio_ingest","audio_validation","stem_separation","arrangement","mixing","mastering","delivery"],
@@ -46,7 +46,22 @@ export default async function handler(req,res) {
   if(req.method==="GET") {
     const caps=await capabilities();
     if(req.query?.id) {
-      try { const sql=await ensure(); const rows=await sql`SELECT * FROM nexora_music_jobs WHERE id=${String(req.query.id)} LIMIT 1`; return json(res,200,{ok:true,job:rows[0]||null,capabilities:caps}); }
+      try {
+        const sql=await ensure();
+        const rows=await sql`SELECT * FROM nexora_music_jobs WHERE id=${String(req.query.id)} LIMIT 1`;
+        const job=rows[0];
+        if(job?.worker_job_id&&process.env.AUDIO_WORKER_URL&&process.env.AUDIO_WORKER_TOKEN) {
+          try {
+            const wr=await fetch(process.env.AUDIO_WORKER_URL.replace(/\\/$/,"")+"/jobs/"+encodeURIComponent(job.worker_job_id),{headers:{Authorization:"Bearer "+process.env.AUDIO_WORKER_TOKEN},signal:AbortSignal.timeout(8000)});
+            if(wr.ok) {
+              const wd=await wr.json();
+              await sql`UPDATE nexora_music_jobs SET status=${wd.status||job.status},stage=${wd.stage||job.stage},result=${wd.result?JSON.stringify(wd.result):job.result},error=${wd.error||null},updated_at=NOW() WHERE id=${job.id}`;
+              Object.assign(job,{status:wd.status||job.status,stage:wd.stage||job.stage,result:wd.result||job.result,error:wd.error||null});
+            }
+          } catch {}
+        }
+        return json(res,200,{ok:true,job:job||null,capabilities:caps});
+      }
       catch(e){return json(res,503,{ok:false,error:e.message,capabilities:caps})}
     }
     return json(res,200,{ok:true,capabilities:caps});
