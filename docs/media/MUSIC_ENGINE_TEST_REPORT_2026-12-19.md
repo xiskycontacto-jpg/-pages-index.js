@@ -57,3 +57,12 @@ La prueba inicial confirma el generador MIDI multipista local. El código actual
 ## CI del motor local
 - GitHub Actions run 50483025209 finalizó correctamente: Node 22 comprobó la sintaxis de `music-local.js` y verificó que el panel HTML carga el módulo y expone el control de producción local.
 - Se actualizó posteriormente el motor a `smplr` 1.3.0 y se añadió el fichero de atribución descargable; la comprobación CI de la migración a smplr también finalizó correctamente (run 50483147289): sintaxis JS y conexión HTML del módulo verificadas. Este CI es una prueba de sintaxis/enganche UI, no una prueba de audio real.
+
+ 
+## Actualización del estudio de grabación (19-12-2026)
+- La interfaz se amplió con grabación local de micrófono (MediaRecorder), importación de archivos, forma de onda, selección de tempo, cuatro progresiones, carácter de arreglo y controles individuales de mute/ganancia para cinco pistas.
+- Se añadió control del nivel de la grabación original y del acompañamiento. La batería se sintetiza en Web Audio con bombo, caja y charles.
+- Módulo nuevo: `src/public/music-studio-ui.js`. Motor: `src/public/music-local.js`. Panel: `src/public/index.html`.
+- El CI ampliado debe comprobar sintaxis de ambos módulos y presencia de los controles del estudio. Una comprobación CI no sustituye la prueba funcional de audio.
+- Pendiente: probar captura de micrófono y render de la grabación real en Chrome de escritorio y Android; comprobar permisos, memoria, CORS y MP3. No se ha desplegado esta versión ni se declara validada la calidad de producción.
+- Aún no ofrece multipista de grabación, edición no destructiva, aislamiento vocal, afinación automática, plugins de estudio ni masterización profesional revisada por oído.
