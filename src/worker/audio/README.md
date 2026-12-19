@@ -1,32 +1,29 @@
 # Nexora Audio Worker
 
-Container service for asynchronous audio preparation and source separation.
+Servicio asíncrono para preparación, separación de pistas y generación de arreglos MIDI.
 
-## What this first worker does
-- Authenticates every request with `AUDIO_WORKER_TOKEN`.
-- Downloads the source from Nexora's private authenticated file endpoint.
-- Validates and converts audio/video input with FFmpeg.
-- Separates stems with Demucs `htdemucs` (vocals, drums, bass, other).
-- Produces a loudness-normalized reference master of the original audio.
-- Persists job metadata in SQLite and output files under `DATA_DIR`.
+## Funciones implementadas en el worker
+- Descarga autenticada desde el endpoint privado de Nexora; validación con FFprobe y conversión WAV con FFmpeg.
+- Separación de stems con Demucs `htdemucs` (voz, batería, bajo y acompañamiento).
+- Generación de un arreglo MIDI editable con pistas separadas de piano, cuerdas, bajo y batería suave.
+- Render opcional del MIDI a WAV mediante FluidSynth cuando se configura un SoundFont con licencia adecuada.
+- Cuando hay render y stem vocal, crea una mezcla preliminar de voz + arreglo; conserva el original y los stems.
+- Genera una referencia con normalización de sonoridad. No equivale a masterización comercial certificada.
+- Registra trabajos en SQLite y entrega WAV/MIDI a través de rutas autenticadas.
 
-## Important limitations
-This is the first functional processing stage, not a complete music production studio:
-- Instrumental arrangement generation, harmony creation, mixing stems, and final commercial mastering are not implemented.
-- Output files currently live on the worker's persistent volume and are served behind the worker token. A production deployment must connect durable object storage and a user-authorized download flow.
-- CPU Demucs can be slow. Use a persistent disk and a worker with enough RAM/CPU; GPU is recommended for practical turnaround.
-- Do not deploy with an ephemeral filesystem if jobs must survive restarts.
+## Variables
+- `AUDIO_WORKER_TOKEN`: secreto compartido con Nexora.
+- `WORKER_PUBLIC_URL`: URL HTTPS pública del worker.
+- `DATA_DIR`: volumen persistente (por defecto `/data`).
+- `NEXORA_SOUNDFONT_PATH`: ruta a un SoundFont SF2/SF3 que Nexora tenga derecho a usar. No se incluye ningún banco de sonidos por defecto.
 
-## Deploy
-Build the Dockerfile as a container on a host that supports persistent volumes.
-Set:
-- `AUDIO_WORKER_TOKEN`: same high-entropy secret configured in Nexora Vercel.
-- `WORKER_PUBLIC_URL`: public HTTPS base URL of this worker.
-- `DATA_DIR`: persistent mounted directory (default `/data`).
+## Límites importantes
+- El arreglo actual es algorítmico y basado en progresiones de acordes; no es una interpretación humana ni un modelo generativo avanzado. La progresión por defecto es una plantilla de balada emotiva y puede enviarse como `chord_progression`.
+- El MIDI se puede entregar aunque no haya SoundFont; en ese caso no se genera pista instrumental WAV.
+- La mezcla automática es una maqueta preliminar y usa el stem vocal separado por Demucs. La separación puede introducir artefactos; se conserva siempre la fuente original.
+- La masterización actual solo normaliza sonoridad; no sustituye EQ, compresión multibanda, limitación true-peak ni control de calidad auditivo.
+- Demucs en CPU puede tardar; para producción conviene GPU y almacenamiento persistente.
+- No usar un filesystem efímero si se necesita conservar trabajos tras reinicios.
 
-Health check: `GET /health`.
-Job creation: authenticated `POST /jobs`.
-Status: authenticated `GET /jobs/{job_id}`.
-Download: authenticated `GET /files/{job_id}/{filename}`.
-
-The worker must be reachable over HTTPS. Never expose the token in browser code.
+## Despliegue
+Construir este Dockerfile en un servicio de contenedores con volumen persistente. Configurar las variables anteriores y comprobar `GET /health`. No introducir secretos en el navegador.
