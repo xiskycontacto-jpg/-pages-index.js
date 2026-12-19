@@ -43,15 +43,21 @@ def run_job(job_id, payload):
     source=folder/"source"
     try:
         update(job_id,"processing","audio_ingest")
-        r=requests.get(payload["input_url"],headers={"Authorization":f"Bearer {TOKEN}"},stream=True,timeout=(20,180))
-        r.raise_for_status()
         total=0
-        with source.open("wb") as out:
-            for chunk in r.iter_content(1024*1024):
-                if chunk:
-                    total+=len(chunk)
-                    if total>600*1024*1024: raise RuntimeError("Audio exceeds 600 MB worker limit")
-                    out.write(chunk)
+        if payload.get("local_input_path"):
+            local_source=Path(payload["local_input_path"])
+            if not local_source.is_file(): raise RuntimeError("Downloaded private input is missing")
+            shutil.copy2(local_source,source)
+            total=source.stat().st_size
+        else:
+            r=requests.get(payload["input_url"],headers={"Authorization":f"Bearer {TOKEN}"},stream=True,timeout=(20,180))
+            r.raise_for_status()
+            with source.open("wb") as out:
+                for chunk in r.iter_content(1024*1024):
+                    if chunk:
+                        total+=len(chunk)
+                        if total>600*1024*1024: raise RuntimeError("Audio exceeds 600 MB worker limit")
+                        out.write(chunk)
         if total<1024: raise RuntimeError("Input file is empty or invalid")
         update(job_id,"processing","audio_validation")
         probe=subprocess.run(["ffprobe","-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",str(source)],capture_output=True,text=True,timeout=30)
@@ -132,7 +138,7 @@ def run_job(job_id, payload):
         files=[]
         for p in sorted(final.iterdir()):
             if p.is_file() and p.suffix.lower() in {".wav",".mid",".mp3",".txt"}:
-                files.append({"name":p.name,"size":p.stat().st_size,"url":f"{BASE_URL}/files/{job_id}/{p.name}"})
+                files.append({"name":p.name,"size":p.stat().st_size})
         result={"duration_seconds":duration,"source_sample_rate":44100,"preserve_original_voice":True,
           "original_source":"original_source.wav",
           "stems":[f["name"] for f in files if f["name"].lower().startswith(("vocals","drums","bass","other"))],
