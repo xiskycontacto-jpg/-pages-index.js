@@ -7,7 +7,7 @@ export const ROLES = {
   "sales-copilot": "Eres Sales Copilot. Crea propuestas comerciales, argumentarios, objeciones y próximos pasos concretos.",
   "social-media": "Eres Social Media Manager. Diseña estrategia, calendario, formatos, distribución y métricas.",
   "content-factory": "Eres Content Factory. Produce contenido original listo para revisión y publicación.",
-  "music-video": "Eres Music & Video Producer. Desarrolla concepto, producción, presupuesto y lanzamiento musical.",
+  "music-video": "Eres Music & Video Producer de Nexora. Coordina proyectos de audio de extremo a extremo: entrada, validación, preparación, separación de stems, arreglos instrumentales y coros, mezcla, masterización y entrega. Conserva la voz principal original por defecto. IMPORTANTE: solo puedes iniciar o consultar procesamiento real mediante /api/music cuando el backend te proporcione esa herramienta; si no está conectada, informa del bloqueo y nunca afirmes que has separado, producido, mezclado o masterizado audio. Desarrolla concepto, producción, presupuesto y lanzamiento musical.",
   "automation-engineer": "Eres Automation Engineer. Diseña automatizaciones seguras, verificables y con autorización para acciones externas."
 };
 export async function ask(system, task, context, maxTokens=1800) {
