@@ -1,6 +1,14 @@
 const $m=id=>document.getElementById(id);
 const SR=44100;
-function chord(bar){return [{root:47,iv:[0,3,7]},{root:43,iv:[0,4,7]},{root:50,iv:[0,4,7]},{root:45,iv:[0,4,7]}][bar%4]}
+function chord(bar){
+ const p={
+  "Bm-G-D-A":[{root:47,iv:[0,3,7]},{root:43,iv:[0,4,7]},{root:50,iv:[0,4,7]},{root:45,iv:[0,4,7]}],
+  "G-D-Em-C":[{root:43,iv:[0,4,7]},{root:50,iv:[0,4,7]},{root:40,iv:[0,3,7]},{root:48,iv:[0,4,7]}],
+  "C-G-Am-F":[{root:48,iv:[0,4,7]},{root:43,iv:[0,4,7]},{root:45,iv:[0,3,7]},{root:41,iv:[0,4,7]}],
+  "D-A-Bm-G":[{root:50,iv:[0,4,7]},{root:45,iv:[0,4,7]},{root:47,iv:[0,3,7]},{root:43,iv:[0,4,7]}]
+ };
+ return (p[$m("studioProgression")?.value]||p["Bm-G-D-A"])[bar%4]
+}
 function energy(bar,bars){const p=bar/Math.max(1,bars-1);if(p<.08)return .55;if((p>.28&&p<.48)||(p>.68&&p<.88))return 1;if(p>.92)return .55;return .72}
 function arrange(duration,bpm=72){
  const beat=60/bpm,barSec=beat*4,bars=Math.ceil(duration/barSec);
@@ -43,6 +51,16 @@ function renderPercussion(context,track){
   }
  }
 }
+function renderPercussion(context,track){
+ if(track.gain<=0)return;
+ const length=Math.ceil(context.sampleRate*.22),noise=context.createBuffer(1,length,context.sampleRate),data=noise.getChannelData(0);let seed=9173;
+ for(let i=0;i<length;i++){seed=(seed*16807)%2147483647;data[i]=(seed/1073741823.5)-1}
+ const level=track.gain/.14;
+ for(const n of track.notes){const at=n.s,velocity=n.v/127*level;
+  if(n.p===36){const osc=context.createOscillator(),gain=context.createGain();osc.type="sine";osc.frequency.setValueAtTime(105,at);osc.frequency.exponentialRampToValueAtTime(42,at+.13);gain.gain.setValueAtTime(Math.max(.001,.42*velocity),at);gain.gain.exponentialRampToValueAtTime(.001,at+.16);osc.connect(gain);gain.connect(context.destination);osc.start(at);osc.stop(at+.17)}
+  else{const src=context.createBufferSource(),filter=context.createBiquadFilter(),gain=context.createGain();src.buffer=noise;filter.type="highpass";filter.frequency.value=n.p===42?6500:1250;gain.gain.setValueAtTime(Math.max(.001,(n.p===42?.10:.24)*velocity),at);gain.gain.exponentialRampToValueAtTime(.001,at+(n.p===42?.045:.14));src.connect(filter);filter.connect(gain);gain.connect(context.destination);src.start(at);src.stop(at+(n.p===42?.05:.15))}
+ }
+}
 function wav(buffer){
  const frames=buffer.length,channels=2,bytes=2,size=frames*channels*bytes,ab=new ArrayBuffer(44+size),v=new DataView(ab);
  const str=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
@@ -83,12 +101,12 @@ $m("processLocalMusic")?.addEventListener("click",async()=>{
     const inst=Soundfont(context,{instrument:t.id,kit:"FluidR3_GM",volume:Math.round(t.gain*127),notesToLoad:{notes}});
     await inst.ready;loaded.push({t,inst});
    }
-   for(const x of loaded)for(const n of x.t.notes)x.inst.start({note:n.p,time:n.s,duration:n.d,velocity:n.v});
+   for(const x of loaded)for(const n of x.t.notes)x.inst.start({note:n.p,time:n.s,duration:n.d,velocity:n.v});\n   renderPercussion(context,a.tracks[4]);
   },{duration:original.duration,sampleRate:SR,channels:2});
   status.textContent="Renderizando instrumentos y batería… no cierres esta pestaña."
   const backing=backingResult.audioBuffer,mix=new OfflineAudioContext(2,Math.ceil(original.duration*SR),SR),src=mix.createBufferSource(),bed=mix.createBufferSource();
   src.buffer=original;bed.buffer=backing;const hp=mix.createBiquadFilter();hp.type="highpass";hp.frequency.value=55;
-  const vg=mix.createGain();vg.gain.value=.92;const bg=mix.createGain();bg.gain.value=.62;
+  const vg=mix.createGain();vg.gain.value=Number($m("studioOriginalGain")?.value??92)/100;const bg=mix.createGain();bg.gain.value=Number($m("studioMasterGain")?.value??62)/100;
   const comp=mix.createDynamicsCompressor();comp.threshold.value=-15;comp.knee.value=18;comp.ratio.value=2.2;comp.attack.value=.008;comp.release.value=.24;
   src.connect(hp);hp.connect(vg);vg.connect(comp);bed.connect(bg);bg.connect(comp);comp.connect(mix.destination);src.start(0);bed.start(0);
   status.textContent="Mezclando voz original e instrumentos…";
