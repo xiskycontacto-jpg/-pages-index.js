@@ -53,7 +53,7 @@ $('startMusicJob').onclick=async()=>{
      const link=document.createElement('a');link.href='/api/music-download?job='+encodeURIComponent(d.id)+'&file='+encodeURIComponent(item.name);link.textContent='Descargar '+item.name;link.style.display='block';link.style.marginTop='8px';link.style.color='#9fc0ff';
      link.onclick=async ev=>{ev.preventDefault();const response=await fetch(link.href,{headers:{'x-nexora-upload-key':password}});if(!response.ok){alert('No se pudo descargar el archivo.');return}const blob=await response.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=item.name;a.click();URL.revokeObjectURL(url)};$('musicUploadResult').appendChild(link);
     }
-    $('musicUploadResult').append('\nSeparación completada. Arreglos y mezcla avanzada siguen pendientes.');break;
+    $('musicUploadResult').append('\nProcesamiento finalizado. Consulta los archivos MIDI/WAV y el detalle de las fases para distinguir arreglo, render, mezcla preliminar y normalización.');break;
    }
    if(job.status==='failed')break;
   }
