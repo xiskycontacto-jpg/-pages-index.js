@@ -45,10 +45,15 @@ La prueba inicial confirma el generador MIDI multipista local. El código actual
 
 ## Nueva ruta gratuita local en navegador (19-12-2026)
 - Se creó `src/public/music-local.js` y se conectó al panel musical de `src/public/index.html`.
-- El motor usa Web Audio OfflineAudioContext y `soundfont-player` para renderizar piano, guitarra acústica, cuerdas, bajo y percusión sampleada.
+- El motor usa Web Audio OfflineAudioContext y `smplr` para renderizar piano, guitarra acústica, cuerdas, bajo y percusión sampleada.
 - Combina el audio original completo (voz y guitarra aún mezcladas) con el acompañamiento. No requiere upload, Vercel Blob, Vercel Queues, Daemons, servidor de CPU ni plan de pago.
 - Exportaciones previstas: mezcla WAV PCM estéreo 16-bit/44.1 kHz, acompañamiento WAV, MIDI y MP3 320 kbps si el codificador CDN funciona.
-- Licencias: soundfont-player MIT; samples FluidR3_GM CC BY 3.0 con atribución. No se usan los pesos Demucs, cuya autorización comercial no está clara.
+- Licencias: smplr MIT; samples FluidR3_GM CC BY 3.0 con atribución. No se usan los pesos Demucs, cuya autorización comercial no está clara.
 - El procesamiento del navegador aún no se ha ejecutado sobre la canción real. La sintaxis del archivo debe pasar CI y luego necesita prueba funcional en Chrome de escritorio y Android.
 - Límite de entrada: 130 MB, 10 s–10 min. Para la grabación WAV de unos 77.6 MB, se recomienda ordenador por memoria disponible.
 - Esta es una mezcla de acompañamiento, no una separación vocal; no genera coros cantados ni puede limpiar por separado la guitarra original.
+
+
+## CI del motor local
+- GitHub Actions run 50483025209 finalizó correctamente: Node 22 comprobó la sintaxis de `music-local.js` y verificó que el panel HTML carga el módulo y expone el control de producción local.
+- Se actualizó posteriormente el motor a `smplr` 1.3.0 y se añadió el fichero de atribución descargable; la nueva comprobación CI del último cambio está en cola. Este CI es una prueba de sintaxis/enganche UI, no una prueba de audio real.
