@@ -10,46 +10,28 @@ function chord(bar){
  return (p[$m("studioProgression")?.value]||p["Bm-G-D-A"])[bar%4]
 }
 function energy(bar,bars){const p=bar/Math.max(1,bars-1);if(p<.08)return .55;if((p>.28&&p<.48)||(p>.68&&p<.88))return 1;if(p>.92)return .55;return .72}
-function arrange(duration,bpm=72){
+function arrange(duration,bpm=Number($m("studioBpm")?.value||72)){
  const beat=60/bpm,barSec=beat*4,bars=Math.ceil(duration/barSec);
+ const gain=(id,fallback)=>{const enabled=$m("studioTracks")?.querySelector('[data-track="'+id+'"]')?.checked!==false;const slider=$m("studioTracks")?.querySelector('[data-gain="'+id+'"]');return enabled?Number(slider?.value??Math.round(fallback*100))/100:0};
  const tracks=[
-  {name:"Piano",id:"acoustic_grand_piano",gain:.68,notes:[]},
-  {name:"Guitarra acústica",id:"acoustic_guitar_steel",gain:.42,notes:[]},
-  {name:"Cuerdas",id:"string_ensemble_1",gain:.28,notes:[]},
-  {name:"Bajo",id:"electric_bass_finger",gain:.38,notes:[]},
-  {name:"Percusión suave",id:"synth_drum",gain:.14,notes:[]}
+  {name:"Piano",id:"acoustic_grand_piano",gain:gain("piano",.68),notes:[]},
+  {name:"Guitarra acústica",id:"acoustic_guitar_steel",gain:gain("guitar",.42),notes:[]},
+  {name:"Cuerdas",id:"string_ensemble_1",gain:gain("strings",.28),notes:[]},
+  {name:"Bajo",id:"electric_bass_finger",gain:gain("bass",.38),notes:[]},
+  {name:"Percusión suave",id:"synth_drum",gain:gain("drums",.14),notes:[]}
  ];
  const add=(t,p,s,d,v)=>{if(s<duration)t.notes.push({p,s,d:Math.min(d,duration-s),v:Math.round(v)})};
+ const style=$m("studioStyle")?.value||"ballad";
  for(let b=0;b<bars;b++){
   const c=chord(b),t=b*barSec,e=energy(b,bars),tri=c.iv.map(x=>c.root+x);
-  const arp=[tri[0]+12,tri[2]+12,tri[1]+12,tri[2]+12,tri[0]+24,tri[1]+12,tri[2]+12,tri[1]+12];
-  arp.forEach((p,i)=>add(tracks[0],p,t+i*beat/2,beat*.42,38+e*28));
+  const arp=style==="acoustic"?[tri[0]+12,tri[1]+12,tri[2]+12,tri[1]+12]:[tri[0]+12,tri[2]+12,tri[1]+12,tri[2]+12,tri[0]+24,tri[1]+12,tri[2]+12,tri[1]+12];
+  arp.forEach((p,i)=>add(tracks[0],p,t+i*(style==="acoustic"?beat:beat/2),beat*.42,38+e*28));
   tri.forEach((p,i)=>add(tracks[1],p+12,t+i*.018,beat*.66,24+e*25));
-  tri.forEach((p,i)=>{if(b%2===0)add(tracks[2],p+24,t,barSec*1.85,20+e*24)});
-  add(tracks[3],c.root-12,t,beat*.88,34+e*24);
-  add(tracks[3],c.root-5,t+beat*2,beat*.78,28+e*20);
-  if(b>=4&&b<bars-2){[0,2].forEach(x=>add(tracks[4],36,t+x*beat,.12,18+e*18));[1,3].forEach(x=>add(tracks[4],38,t+x*beat,.10,14+e*15));[.5,1.5,2.5,3.5].forEach(x=>add(tracks[4],42,t+x*beat,.055,9+e*10));}
+  tri.forEach(p=>{if(b%2===0)add(tracks[2],p+24,t,barSec*1.85,20+e*24)});
+  add(tracks[3],c.root-12,t,beat*.88,34+e*24);add(tracks[3],c.root-5,t+beat*2,beat*.78,28+e*20);
+  if(b>=4&&b<bars-2){[0,2].forEach(x=>add(tracks[4],36,t+x*beat,.12,18+e*18));[1,3].forEach(x=>add(tracks[4],38,t+x*beat,.10,14+e*15));[.5,1.5,2.5,3.5].forEach(x=>add(tracks[4],42,t+x*beat,.055,9+e*10))}
  }
  return {bpm,bars,duration,tracks};
-}
-function renderPercussion(context,track){
- const noise=context.createBuffer(1,Math.ceil(context.sampleRate*.22),context.sampleRate),data=noise.getChannelData(0);
- let seed=9173;for(let i=0;i<data.length;i++){seed=(seed*16807)%2147483647;data[i]=(seed/1073741823.5)-1}
- for(const n of track.notes){
-  const at=n.s,velocity=n.v/127;
-  if(n.p===36){
-   const osc=context.createOscillator(),gain=context.createGain();osc.type="sine";
-   osc.frequency.setValueAtTime(105,at);osc.frequency.exponentialRampToValueAtTime(42,at+.13);
-   gain.gain.setValueAtTime(Math.max(.001,.42*velocity),at);gain.gain.exponentialRampToValueAtTime(.001,at+.16);
-   osc.connect(gain);gain.connect(context.destination);osc.start(at);osc.stop(at+.17);
-  }else{
-   const src=context.createBufferSource(),filter=context.createBiquadFilter(),gain=context.createGain();
-   src.buffer=noise;filter.type="highpass";filter.frequency.value=n.p===42?6500:1250;
-   gain.gain.setValueAtTime(Math.max(.001,(n.p===42?.10:.24)*velocity),at);
-   gain.gain.exponentialRampToValueAtTime(.001,at+(n.p===42?.045:.14));
-   src.connect(filter);filter.connect(gain);gain.connect(context.destination);src.start(at);src.stop(at+(n.p===42?.05:.15));
-  }
- }
 }
 function renderPercussion(context,track){
  if(track.gain<=0)return;
@@ -95,13 +77,16 @@ $m("processLocalMusic")?.addEventListener("click",async()=>{
   status.textContent="Cargando muestras de los cinco instrumentos…";
   const backingResult=await renderOffline(async context=>{
    const loaded=[];
-   for(const t of a.tracks){
+   for(const t of a.tracks.slice(0,4)){
+    if(t.gain<=0)continue;
     status.textContent="Cargando instrumentos: "+t.name;
     const notes=[...new Set(t.notes.map(n=>n.p))];
     const inst=Soundfont(context,{instrument:t.id,kit:"FluidR3_GM",volume:Math.round(t.gain*127),notesToLoad:{notes}});
     await inst.ready;loaded.push({t,inst});
    }
-   for(const x of loaded)for(const n of x.t.notes)x.inst.start({note:n.p,time:n.s,duration:n.d,velocity:n.v});\n   renderPercussion(context,a.tracks[4]);
+   for(const x of loaded)for(const n of x.t.notes)x.inst.start({note:n.p,time:n.s,duration:n.d,velocity:n.v});
+   renderPercussion(context,a.tracks[4]);
+
   },{duration:original.duration,sampleRate:SR,channels:2});
   status.textContent="Renderizando instrumentos y batería… no cierres esta pestaña."
   const backing=backingResult.audioBuffer,mix=new OfflineAudioContext(2,Math.ceil(original.duration*SR),SR),src=mix.createBufferSource(),bed=mix.createBufferSource();
@@ -116,7 +101,7 @@ $m("processLocalMusic")?.addEventListener("click",async()=>{
   const credits="NEXORA · Créditos y licencias de audio\\n\\nMuestras instrumentales: FluidR3_GM pre-rendered soundfont samples, Benjamin Gleitzman, generadas a partir de FluidR3_GM.sf2. Licencia Creative Commons Attribution 3.0 (CC BY 3.0). Uso comercial permitido con atribución. Este proyecto adapta las muestras al programar un arreglo MIDI y mezclarlas con la grabación original.\\nFuente: https://github.com/gleitz/midi-js-soundfonts\\nLicencia: https://creativecommons.org/licenses/by/3.0/\\n\\nLibrería de reproducción: smplr 1.3.0, licencia MIT.\\nCódigo del motor local: Nexora.\\n\\nLa grabación original pertenece a quien ostente sus derechos. Esta atribución no concede derechos sobre la grabación de entrada.";
   link(out,"créditos y licencias",new Blob([credits],{type:"text/plain;charset=utf-8"}),"nexora_creditos_audio.txt");
   const audio=document.createElement("audio");audio.controls=true;audio.src=URL.createObjectURL(finalWav);audio.style.width="100%";preview.appendChild(audio);
-  const note=document.createElement("p");note.className="muted";note.textContent="La mezcla conserva la grabación original completa (voz y guitarra juntas); no es una voz aislada. El acompañamiento Bm–G–D–A a 72 BPM es una propuesta inicial, no una transcripción verificada. Todo el proceso se ejecuta en este navegador.";preview.appendChild(note);
+  const note=document.createElement("p");note.className="muted";note.textContent="La mezcla conserva la grabación original completa (voz y guitarra juntas); no es una voz aislada. Progresión: "+($m("studioProgression")?.value||"Bm-G-D-A")+" · Tempo: "+a.bpm+" BPM. Todo el proceso se ejecuta en este navegador."preview.appendChild(note);
   status.textContent="Proceso terminado. Descarga y escucha los archivos antes de dar la mezcla por final.";
  }catch(e){status.textContent="No se pudo completar: "+(e.message||String(e))}
  finally{btn.disabled=false}
