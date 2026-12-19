@@ -1,5 +1,6 @@
 import { get, head, put } from "@vercel/blob";
-import { send } from "@vercel/queue";
+import { QueueClient } from "@vercel/queue";
+const { send } = new QueueClient({ region: "fra1" });
 
 export const config={maxDuration:60};
 
@@ -60,7 +61,7 @@ export default async function handler(req,res){
     if(!source)return json(res,404,{ok:false,error:"No se encuentra el audio privado. Vuelve a subirlo."});
     const manifest={id,status:"queued",stage:"queued",input_pathname:pathname,request,created_at:new Date().toISOString(),updated_at:new Date().toISOString(),result:null,error:null};
     await writeJson("music-jobs/"+id+".json",manifest);
-    const queued=await send("nexora-music-jobs",{job_id:id,input_pathname:pathname,...request},{region:"fra1",idempotencyKey:id,retentionSeconds:86400});
+    const queued=await send("nexora-music-jobs",{job_id:id,input_pathname:pathname,...request},{idempotencyKey:id,retentionSeconds:86400});
     return json(res,202,{ok:true,id,status:"queued",stage:"queued",message_id:queued?.messageId||null,message:"Trabajo añadido a la cola musical."});
   }catch(e){
     try{await writeJson("music-jobs/"+id+".json",{id,status:"failed",stage:"queue",error:String(e.message||e).slice(0,300),updated_at:new Date().toISOString()})}catch{}
