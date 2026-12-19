@@ -29,3 +29,9 @@ Ver `docs/media/OPEN_SOURCE_AUDIO_TECH_RESEARCH.md`. Política: revisar por sepa
 
 ## Bloqueo de activación
 El worker no está desplegado y Neon no se ha confirmado conectado al proyecto. El código puede estar en GitHub sin que la función esté operativa en la web. No se han ejecutado pruebas end-to-end ni se ha procesado una canción con este worker todavía.
+
+
+## Primera prueba local (19-12-2026)
+Se ha probado el generador MIDI con la grabación real de 4:29.4. Ha generado y reabierto un MIDI de 4:29.9 con cuatro pistas (piano, cuerdas, bajo y batería suave), usando como hipótesis de prueba 72 BPM y Bm–G–D–A. La estimación automática de tempo/tonalidad fue exploratoria y no confirmatoria. Ver `MUSIC_ENGINE_TEST_REPORT_2026-12-19.md`.
+
+La descarga del peso de Demucs no fue posible en el entorno local por falta de conectividad; no se generaron stems. El worker ahora conserva el original y continúa con el arreglo MIDI aunque Demucs falle. La síntesis WAV sigue pendiente de SoundFont autorizado; mezcla y mastering profesional siguen pendientes. No se contrató ningún servicio de pago.
