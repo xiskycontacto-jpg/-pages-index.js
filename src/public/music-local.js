@@ -54,11 +54,20 @@ $m("processLocalMusic")?.addEventListener("click",async()=>{
   status.textContent="Leyendo el audio en este dispositivo…";
   const decoder=new AudioContext({sampleRate:SR});let original;try{original=await decoder.decodeAudioData(await file.arrayBuffer())}finally{await decoder.close()}
   if(original.duration<10||original.duration>600)throw Error("La duración debe estar entre 10 segundos y 10 minutos.");
-  const a=arrange(original.duration),ctx=new OfflineAudioContext(2,Math.ceil(original.duration*SR),SR),Soundfont=(await import("https://esm.sh/soundfont-player@0.12.0")).default,loaded=[];
-  for(const t of a.tracks){status.textContent="Cargando instrumentos: "+t.name;const bus=ctx.createGain();bus.gain.value=t.gain;bus.connect(ctx.destination);const inst=await Soundfont.instrument(ctx,t.id,{soundfont:"FluidR3_GM",format:"mp3",destination:bus});loaded.push({t,inst})}
-  for(const x of loaded)for(const n of x.t.notes)x.inst.play(n.p,n.s,n.d,{gain:n.v/127});
+  const a=arrange(original.duration),{Soundfont,renderOffline}=await import("https://esm.sh/smplr@1.3.0");
+  status.textContent="Cargando muestras de los cinco instrumentos…";
+  const backingResult=await renderOffline(async context=>{
+   const loaded=[];
+   for(const t of a.tracks){
+    status.textContent="Cargando instrumentos: "+t.name;
+    const notes=[...new Set(t.notes.map(n=>n.p))];
+    const inst=Soundfont(context,{instrument:t.id,kit:"FluidR3_GM",volume:Math.round(t.gain*127),notesToLoad:{notes}});
+    await inst.ready;loaded.push({t,inst});
+   }
+   for(const x of loaded)for(const n of x.t.notes)x.inst.start({note:n.p,time:n.s,duration:n.d,velocity:n.v});
+  },{duration:original.duration,sampleRate:SR,channels:2});
   status.textContent="Renderizando instrumentos… no cierres esta pestaña.";
-  const backing=await ctx.startRendering(),mix=new OfflineAudioContext(2,Math.ceil(original.duration*SR),SR),src=mix.createBufferSource(),bed=mix.createBufferSource();
+  const backing=backingResult.audioBuffer,mix=new OfflineAudioContext(2,Math.ceil(original.duration*SR),SR),src=mix.createBufferSource(),bed=mix.createBufferSource();
   src.buffer=original;bed.buffer=backing;const hp=mix.createBiquadFilter();hp.type="highpass";hp.frequency.value=55;
   const vg=mix.createGain();vg.gain.value=.92;const bg=mix.createGain();bg.gain.value=.62;
   const comp=mix.createDynamicsCompressor();comp.threshold.value=-15;comp.knee.value=18;comp.ratio.value=2.2;comp.attack.value=.008;comp.release.value=.24;
@@ -67,7 +76,7 @@ $m("processLocalMusic")?.addEventListener("click",async()=>{
   const final=await mix.startRendering(),finalWav=wav(final),bedWav=wav(backing);
   link(out,"mezcla final WAV",finalWav,"nexora_mezcla_final_voz_original.wav");link(out,"acompañamiento instrumental WAV",bedWav,"nexora_acompanamiento.wav");link(out,"arreglo MIDI de cinco pistas",midiFile(a),"nexora_arreglo_5_pistas.mid");
   try{status.textContent="Codificando MP3 320 kbps…";link(out,"mezcla final MP3 320 kbps",await mp3(final),"nexora_mezcla_final_320kbps.mp3")}catch(e){status.textContent="WAV y MIDI listos; MP3 no disponible en este navegador: "+e.message}
-  const credits="NEXORA · Créditos y licencias de audio\\n\\nMuestras instrumentales: FluidR3_GM pre-rendered soundfont samples, Benjamin Gleitzman, generadas a partir de FluidR3_GM.sf2. Licencia Creative Commons Attribution 3.0 (CC BY 3.0). Uso comercial permitido con atribución. Este proyecto adapta las muestras al programar un arreglo MIDI y mezclarlas con la grabación original.\\nFuente: https://github.com/gleitz/midi-js-soundfonts\\nLicencia: https://creativecommons.org/licenses/by/3.0/\\n\\nLibrería de reproducción: soundfont-player 0.12.0, licencia MIT.\\nCódigo del motor local: Nexora.\\n\\nLa grabación original pertenece a quien ostente sus derechos. Esta atribución no concede derechos sobre la grabación de entrada.";
+  const credits="NEXORA · Créditos y licencias de audio\\n\\nMuestras instrumentales: FluidR3_GM pre-rendered soundfont samples, Benjamin Gleitzman, generadas a partir de FluidR3_GM.sf2. Licencia Creative Commons Attribution 3.0 (CC BY 3.0). Uso comercial permitido con atribución. Este proyecto adapta las muestras al programar un arreglo MIDI y mezclarlas con la grabación original.\\nFuente: https://github.com/gleitz/midi-js-soundfonts\\nLicencia: https://creativecommons.org/licenses/by/3.0/\\n\\nLibrería de reproducción: smplr 1.3.0, licencia MIT.\\nCódigo del motor local: Nexora.\\n\\nLa grabación original pertenece a quien ostente sus derechos. Esta atribución no concede derechos sobre la grabación de entrada.";
   link(out,"créditos y licencias",new Blob([credits],{type:"text/plain;charset=utf-8"}),"nexora_creditos_audio.txt");
   const audio=document.createElement("audio");audio.controls=true;audio.src=URL.createObjectURL(finalWav);audio.style.width="100%";preview.appendChild(audio);
   const note=document.createElement("p");note.className="muted";note.textContent="La mezcla conserva la grabación original completa (voz y guitarra juntas); no es una voz aislada. El acompañamiento Bm–G–D–A a 72 BPM es una propuesta inicial, no una transcripción verificada. Todo el proceso se ejecuta en este navegador.";preview.appendChild(note);
