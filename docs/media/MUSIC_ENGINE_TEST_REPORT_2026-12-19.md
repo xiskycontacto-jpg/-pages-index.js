@@ -7,26 +7,34 @@
 - El original se conserva intacto.
 
 ## Análisis exploratorio local
-- Estimación de tempo por onset: 143.55 BPM. Para una balada se probó provisionalmente el pulso half-time de 72 BPM; no es una detección musical validada.
+- Estimación de tempo por onset: 143.55 BPM. Para esta balada se probó provisionalmente el pulso half-time de 72 BPM; no es una detección musical validada.
 - Perfil cromático: B minor y B major obtuvieron puntuaciones muy próximas. Se utilizó B minor solo como hipótesis de arreglo, no como tonalidad confirmada.
 - Progresión experimental: Bm – G – D – A.
 
-## Resultado de la prueba del generador MIDI
-- Estado: generado y reabierto correctamente con pretty_midi.
+## Resultado de la prueba MIDI local
+- Generado y reabierto correctamente con pretty_midi.
 - Duración MIDI: 269.867 s, aproximadamente la duración de la grabación.
 - Pistas: Piano (324 notas), Strings (123), Warm Bass (81), Soft Drums (972).
 - MIDI: `arreglo_prueba_Bm_G_D_A.mid`.
-- El nombre General MIDI del bajo se corrigió a `Electric Bass (finger)` tras detectar que `Fingered Bass` no es un nombre válido para pretty_midi.
-- No se renderizó audio: FluidSynth/SoundFont autorizado no está configurado.
+- El nombre General MIDI del bajo se corrigió a `Electric Bass (finger)`.
 
-## Prueba de separación Demucs
-- El paquete Demucs 4.0.1 está instalado en el entorno de prueba.
-- La ejecución no pudo descargar el peso preentrenado `htdemucs` por falta de conectividad de red; por tanto, no hay stems generados ni se afirma que la separación haya funcionado.
-- El worker se ha corregido para conservar el original y continuar con el arreglo MIDI aunque la separación no esté disponible. La calidad de separación sigue pendiente de prueba con pesos descargados.
+## Cambios de motor registrados en GitHub
+- El worker ahora intenta localizar FluidR3Mono_GM.sf3 automáticamente o usa `NEXORA_SOUNDFONT_PATH`.
+- El Dockerfile instala FluidSynth y el paquete Debian `fluidr3mono-gm-soundfont`, cuyo banco Fluid R3 Mono se distribuye bajo MIT. El aviso de copyright del paquete se adjunta a la entrega cuando está disponible.
+- El build de Docker incluye una prueba de humo que compila Python, genera MIDI y exige renderizar un WAV con FluidSynth.
+- El worker conserva el original, continúa si Demucs falla, intenta generar pistas muestreadas y mezcla el stem vocal separado cuando existe.
+- La salida prevista incluye WAV master, MP3 320 kbps, MIDI, original y stems. La ruta de descarga de Nexora admite WAV, MIDI, MP3 y aviso de licencia.
 
-## Artefactos generados en la prueba
-- `partitura_guia_arreglo_prueba.pdf`: guía armónica por compases, pistas y advertencias; no es una transcripción nota-por-nota de la voz.
+## Límites que siguen pendientes de verificación
+- No se ha construido aquí la imagen Docker ni ejecutado el worker en un host persistente; la prueba de humo está añadida al Dockerfile, pero no se declara pasada.
+- Demucs no pudo descargar sus pesos en la prueba local por falta de conectividad; no hay stems reales generados en esa prueba.
+- No se ha comprobado todavía el render FluidSynth en el contenedor final ni la calidad auditiva de la mezcla con la voz del usuario.
+- La cadena actual es un premaster técnico con compresión y loudness objetivo; no equivale a una masterización profesional revisada por oído.
+- El worker requiere un servicio de contenedor persistente con almacenamiento y variables seguras. Vercel serverless por sí solo no sustituye ese worker.
+
+## Artefactos de la prueba inicial
+- `partitura_guia_arreglo_prueba.pdf`: guía armónica por compases, pistas y advertencias; no es transcripción nota-por-nota de la voz.
 - `arreglo_prueba_Bm_G_D_A.mid`: cuatro pistas MIDI editables.
 
 ## Conclusión
-La prueba confirma que el generador MIDI produce y vuelve a leer un archivo multipista de duración completa. No confirma todavía producción de audio instrumental, separación vocal, mezcla final ni masterización profesional. Próximas fases: integrar Basic Pitch, análisis robusto de tonalidad/tempo, mezclador multipista y cadena de mastering medible. No se ha contratado ningún servicio de pago.
+La prueba inicial confirma el generador MIDI multipista local. Los cambios de código preparan el render con instrumentos muestreados y la entrega vocal, pero todavía no confirman una producción final reproducible de extremo a extremo. No se ha contratado ningún servicio de pago.
