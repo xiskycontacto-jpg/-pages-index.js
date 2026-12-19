@@ -13,7 +13,7 @@ async function inspect(file){
 }
 input?.addEventListener("change",()=>inspect(input.files?.[0]));
 el("studioBpm")?.addEventListener("input",e=>el("studioBpmValue").textContent=e.target.value+" BPM");
-for(const [id,out,suffix] of [["studioOriginalGain","studioOriginalValue","%"],["studioMasterGain","studioMasterValue","%"]]){
+for(const [id,out,suffix] of [["studioOriginalGain","studioOriginalValue","%"],["studioMasterGain","studioMasterValue","%"],["studioLowEQ","studioLowValue"," dB"],["studioMidEQ","studioMidValue"," dB"],["studioHighEQ","studioHighValue"," dB"],["studioReverb","studioReverbValue","%"]]){
  el(id)?.addEventListener("input",e=>el(out).textContent=e.target.value+suffix);
 }
 function meter(){
