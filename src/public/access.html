@@ -1,15 +1,39 @@
 <!doctype html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="refresh" content="0;url=/">
-  <title>Centro de Agente · Nexora</title>
-  <link rel="canonical" href="/">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080d18">
+<title>Agente Cero · Centro de operaciones</title>
+<style>
+:root{color-scheme:dark;--bg:#080d18;--panel:#111b2c;--line:#293952;--muted:#9aabc4;--ink:#eef4ff;--blue:#6c9cff;--green:#61d6a5;--red:#ff8b8b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#152746 0,transparent 45%),var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,Arial,sans-serif}
+main{max-width:1120px;margin:auto;padding:28px 18px 60px}.top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.eyebrow{font-size:11px;letter-spacing:.18em;color:var(--blue);font-weight:800}.brand{font-size:30px;font-weight:850;letter-spacing:.04em}.muted,small{color:var(--muted)}.status{display:inline-flex;border:1px solid var(--line);border-radius:99px;padding:7px 12px;color:#c5d5ef;font-size:13px}
+h1{font-size:clamp(25px,5vw,40px);margin:26px 0 6px}h2{font-size:19px;margin:0 0 12px}.intro{max-width:720px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:20px 0}.card,.panel{background:linear-gradient(145deg,#121f33,#0e1727);border:1px solid var(--line);border-radius:15px;padding:16px}.card h3{margin:0 0 3px;font-size:16px}.card p{margin:8px 0 0;color:var(--muted);font-size:13px}.area{font-size:11px;color:var(--blue);font-weight:700;letter-spacing:.06em}
+.panel{margin:16px 0}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+label{display:block;color:#c5d3e8;margin:12px 0 6px}select,textarea{width:100%;padding:12px;border:1px solid #354763;border-radius:10px;background:#091322;color:var(--ink);font:inherit}textarea{min-height:130px;resize:vertical}
+button,.link{display:inline-block;padding:11px 16px;border:0;border-radius:10px;background:#477ee8;color:white;font:inherit;font-weight:750;text-decoration:none;cursor:pointer;margin-top:12px}button.secondary{background:#263a58;border:1px solid #405878}button:disabled{opacity:.55;cursor:wait}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#091322;border:1px solid #24344c;border-radius:11px;padding:14px;min-height:70px;color:#d9e5f8}
+#health.good{color:var(--green);border-color:#286b57}#health.bad{color:var(--red);border-color:#713b49}
+.actions{display:flex;gap:9px;flex-wrap:wrap}.foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:25px;padding-top:16px;border-top:1px solid var(--line);font-size:12px}
+@media(max-width:600px){main{padding:20px 13px 40px}.brand{font-size:25px}}
+</style>
 </head>
-<body>
-  <p>Abriendo el Centro de Agente…</p>
-  <p><a href="/">Continuar al Centro de Agente</a></p>
-  <script>window.location.replace('/');</script>
-</body>
-</html>
+<body><main>
+<header class="top"><div><div class="eyebrow">SISTEMA AUTÓNOMO · DIRECCIÓN Y EJECUCIÓN</div><div class="brand">AGENTE CERO</div><div class="muted">Centro de operaciones · SUPREMA y equipo</div></div><div id="health" class="status">Comprobando conexiones…</div></header>
+<h1>Centro de operaciones</h1><p class="intro">Aquí se dirige el trabajo de los agentes. Nexora es el producto para empresas; Agente Cero es el equipo y la infraestructura que investiga, diseña y ejecuta las tareas.</p>
+<section class="panel"><div class="panel-head"><h2>Equipo disponible</h2><button class="secondary" id="refresh">Actualizar estado</button></div><div id="agents" class="grid"><div class="muted">Consultando agentes…</div></div></section>
+<section class="panel"><h2>Dar una misión</h2><label for="agent">Quién debe dirigir o ejecutar</label><select id="agent"><option value="suprema">SUPREMA · Dirección y coordinación del equipo</option><option value="opportunity-hunter">Opportunity Hunter · Oportunidades</option><option value="money-growth">Money & Growth · Monetización</option><option value="sales-copilot">Sales Copilot · Ventas</option><option value="social-media">Social Media Manager · Marketing</option><option value="content-factory">Content Factory · Contenido</option><option value="music-video">Music & Video Producer · Dirección artística y A&amp;R</option><option value="automation-engineer">Automation Engineer · Automatización</option></select>
+<label for="task">Objetivo y resultado esperado</label><textarea id="task" placeholder="Describe qué hay que conseguir, para quién y qué resultado debe entregar el equipo…"></textarea><div class="actions"><button id="run">▶ Ejecutar misión</button><button class="secondary" id="clear">Limpiar</button></div><div id="runStatus" class="muted" aria-live="polite">Las misiones de SUPREMA se delegan a especialistas y se registran cuando la memoria está disponible.</div><pre id="answer">El resultado de la misión aparecerá aquí.</pre></section>
+<section class="panel"><div class="panel-head"><h2>Actividad reciente</h2><button class="secondary" id="reloadTasks">Actualizar actividad</button></div><div id="tasks" class="muted">Cargando actividad…</div></section>
+<footer class="foot"><span>Agente Cero · Operaciones internas</span><a href="https://nexora-ia-web.vercel.app/" style="color:#9fc0ff">Volver a Nexora IA ↗</a></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+async function getJSON(path){const r=await fetch(path,{cache:"no-store"});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||("HTTP "+r.status));return d}
+async function loadStatus(){const h=$("health");try{const [health,agents]=await Promise.all([getJSON("/api/health"),getJSON("/api/agents")]);const good=health.status==="operational"&&health.llm_connected&&health.memory_connected;h.textContent="IA "+(health.llm_connected?"conectada":"sin conexión")+" · Memoria "+(health.memory_connected?"conectada":"sin conexión")+" · Investigación "+(health.research_configured?"configurada":"no configurada");h.className="status "+(good?"good":"bad");$("agents").replaceChildren();for(const a of agents.agents||[]){const c=document.createElement("article");c.className="card";const area=document.createElement("div");area.className="area";area.textContent=a.area;const title=document.createElement("h3");title.textContent=a.name;const desc=document.createElement("p");desc.textContent=a.mission;c.append(area,title,desc);$("agents").append(c)}}catch(e){h.textContent="No se pudo verificar el sistema: "+e.message;h.className="status bad";$("agents").textContent="No se pudo consultar el equipo."}}
+async function loadTasks(){const box=$("tasks");try{const d=await getJSON("/api/tasks?limit=8");box.replaceChildren();if(!d.runs?.length){box.textContent="Todavía no hay misiones registradas.";return}for(const run of d.runs){const item=document.createElement("article");item.style.cssText="padding:12px 0;border-bottom:1px solid #293952";const title=document.createElement("strong");title.textContent="#"+run.id+" · "+String(run.status||"").toUpperCase();const task=document.createElement("div");task.textContent=run.task;task.style.marginTop="5px";const meta=document.createElement("small");meta.textContent=new Date(run.created_at).toLocaleString("es-ES")+" · "+(Array.isArray(run.agents)?run.agents.map(a=>a.agent+(a.ok?" ✓":" ✕")).join(", "):"");item.append(title,task,meta);if(run.answer||run.error){const details=document.createElement("details");details.style.marginTop="8px";const summary=document.createElement("summary");summary.textContent=run.error?"Ver error":"Ver resultado";const pre=document.createElement("pre");pre.textContent=run.error||run.answer;details.append(summary,pre);item.append(details)}box.append(item)}}catch(e){box.textContent="No se pudo cargar la actividad: "+e.message}}
+$("run").onclick=async()=>{const task=$("task").value.trim(),agent=$("agent").value,b=$("run");if(!task){$("runStatus").textContent="Escribe primero la misión.";return}b.disabled=true;$("runStatus").textContent=agent==="suprema"?"SUPREMA está planificando y delegando…":"El especialista está trabajando…";$("answer").textContent="Ejecución en curso. No cierres esta página.";try{const endpoint=agent==="suprema"?"/api/orchestrate":"/api/run";const d=await getJSON(endpoint);/* POST below: keep errors and results visible */}catch(e){}try{const r=await fetch(agent==="suprema"?"/api/orchestrate":"/api/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({agent,task})});const d=await r.json().catch(()=>({}));if(!r.ok||d.ok===false)throw new Error(d.error||("HTTP "+r.status));const delegated=d.delegation?.agents?.map(x=>x.agent+" ["+(x.ok?"OK":"ERROR")+"]").join(", ");$("answer").textContent=(d.answer||"Misión completada sin texto de respuesta.")+(delegated?"\n\nEspecialistas delegados: "+delegated:"")+"\n\nProveedor: "+(d.provider||"no indicado")+" · Memoria leída: "+(d.memory_read?"sí":"no")+" · Memoria guardada: "+(d.memory_saved?"sí":"no");$("runStatus").textContent="Respuesta recibida. Comprueba el resultado y las validaciones pendientes."}catch(e){$("answer").textContent="La misión no se ha completado.\n"+e.message;$("runStatus").textContent="Ejecución fallida; no se declara como realizada."}finally{b.disabled=false;loadTasks()}};
+$("clear").onclick=()=>{$("task").value="";$("answer").textContent="El resultado de la misión aparecerá aquí.";$("runStatus").textContent="Formulario limpio."};
+$("refresh").onclick=()=>loadStatus();$("reloadTasks").onclick=()=>loadTasks();loadStatus();loadTasks();
+</script></body></html>
