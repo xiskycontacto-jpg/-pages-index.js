@@ -77,6 +77,7 @@ function buildScoutOpinion(result){
  "TRES DIRECCIONES QUE YO PROBARÍA\n1. "+routes[0]+"\n2. "+routes[1]+"\n3. "+routes[2]+"\n\n"+
  "PRUEBA DE GANCHO PENDIENTE\nHay que localizar la frase que se recuerda después de una escucha, comprobar si el estribillo llega con suficiente contraste, si el título/frase principal se entiende y si la melodía tiene un motivo reconocible. Este módulo aún no transcribe ni evalúa la melodía vocal; no voy a inventar una puntuación.\n\n"+
  "CRITERIO DE ÉXITO\nNo copiar éxitos: buscar equilibrio entre familiaridad y rasgo propio. La investigación sobre canciones de Billboard encuentra que la diferenciación óptima importa junto con el contexto, y que no existe una fórmula que garantice un hit. La repetición lírica puede favorecer la fluidez y la memorabilidad, pero no basta por sí sola.\n\n"+
+ "VOZ DEL ARTISTA\nQuiero conservar: "+(($("scoutKeep")?.value||"No especificado").trim())+".\nDirección deseada: "+(($("scoutVision")?.value||"Abierta a propuestas").trim())+".\n\n"+
  "SIGUIENTE DECISIÓN\nEscuchar original y tres maquetas A/B, manteniendo intacta la voz. El artista decide qué emoción, frase y elementos no se pueden tocar; yo defenderé una recomendación con argumentos y aceptaré correcciones.";
 }
 function show(result){
