@@ -1,4 +1,4 @@
-import { get, put } from "@vercel/blob";
+import { get, head, put } from "@vercel/blob";
 import { send } from "@vercel/queue";
 
 export const config={maxDuration:60};
@@ -44,6 +44,7 @@ export default async function handler(req,res){
   if(body.action!=="create")return json(res,400,{ok:false,error:"Acción no válida. Usa action=create."});
   const pathname=String(body.pathname||"");
   if(!pathname.startsWith("music-uploads/")||pathname.includes("..")||pathname.length>900)return json(res,400,{ok:false,error:"El archivo no pertenece al área privada de música. Vuelve a subirlo."});
+  if(process.env.NEXORA_AUDIO_DAEMON_ENABLED!=="true")return json(res,503,{ok:false,error:"El procesador está preparado pero permanece pausado para evitar consumo. Falta activar el daemon de audio en producción."});
   const id=crypto.randomUUID();
   const request={
     style:String(body.style||"balada emotiva").slice(0,120),
@@ -55,13 +56,14 @@ export default async function handler(req,res){
     chord_progression:["Bm","G","D","A"]
   };
   try{
-    const source=await get(pathname,{access:"private"});
-    if(!source||source.statusCode!==200)return json(res,404,{ok:false,error:"No se encuentra el audio privado. Vuelve a subirlo."});
+    const source=await head(pathname);
+    if(!source)return json(res,404,{ok:false,error:"No se encuentra el audio privado. Vuelve a subirlo."});
     const manifest={id,status:"queued",stage:"queued",input_pathname:pathname,request,created_at:new Date().toISOString(),updated_at:new Date().toISOString(),result:null,error:null};
     await writeJson("music-jobs/"+id+".json",manifest);
     const queued=await send("nexora-music-jobs",{job_id:id,input_pathname:pathname,...request},{region:"fra1",idempotencyKey:id,retentionSeconds:86400});
     return json(res,202,{ok:true,id,status:"queued",stage:"queued",message_id:queued?.messageId||null,message:"Trabajo añadido a la cola musical."});
   }catch(e){
+    try{await writeJson("music-jobs/"+id+".json",{id,status:"failed",stage:"queue",error:String(e.message||e).slice(0,300),updated_at:new Date().toISOString()})}catch{}
     return json(res,503,{ok:false,error:"No se pudo guardar o encolar el trabajo musical: "+String(e.message||e).slice(0,300)});
   }
 }
