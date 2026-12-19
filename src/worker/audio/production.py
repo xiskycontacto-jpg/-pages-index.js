@@ -1,9 +1,4 @@
-"""Deterministic MIDI arrangement builder for Nexora.
-
-This is an arrangement engine, not a generative-audio model. It creates editable
-MIDI tracks from an explicit chord progression and renders audio only when a
-user-supplied/licensed SoundFont is configured.
-"""
+"""Deterministic MIDI arrangement and sampled-instrument rendering for Nexora."""
 from __future__ import annotations
 import os, shutil, subprocess
 from pathlib import Path
@@ -11,7 +6,7 @@ from typing import Iterable
 
 try:
     import pretty_midi
-except Exception:  # Keep the worker bootable if the optional arrangement extra is absent.
+except Exception:
     pretty_midi = None
 
 CHORDS = {
@@ -28,6 +23,7 @@ PROGRESSIONS = {
     "emotional_ballad": ["C", "G", "Am", "F"],
     "pop_ballad": ["G", "D", "Em", "C"],
     "minor_cinematic": ["Am", "F", "C", "G"],
+    "nexora_song_test": ["Bm", "G", "D", "A"],
 }
 
 def _note(pitch: int, start: float, end: float, velocity: int):
@@ -35,16 +31,16 @@ def _note(pitch: int, start: float, end: float, velocity: int):
                             pitch=max(0, min(127, pitch)),
                             start=max(0.0, start), end=max(start + 0.05, end))
 
-def build_arrangement(output_dir: Path, bpm: int = 76,
+def build_arrangement(output_dir: Path, bpm: int = 72,
                       progression: Iterable[str] | None = None,
                       bars: int = 16) -> dict:
     if pretty_midi is None:
         return {"status": "unavailable", "reason": "pretty_midi_not_installed"}
     bpm = max(50, min(140, int(bpm)))
     bars = max(4, min(128, int(bars)))
-    chord_names = list(progression or PROGRESSIONS["emotional_ballad"])
+    chord_names = list(progression or PROGRESSIONS["nexora_song_test"])
     if not chord_names:
-        chord_names = PROGRESSIONS["emotional_ballad"]
+        chord_names = PROGRESSIONS["nexora_song_test"]
     normalized = [c if c in CHORDS else "C" for c in chord_names]
     midi = pretty_midi.PrettyMIDI(initial_tempo=bpm)
     piano = pretty_midi.Instrument(program=pretty_midi.instrument_name_to_program("Acoustic Grand Piano"), name="Piano")
@@ -57,24 +53,25 @@ def build_arrangement(output_dir: Path, bpm: int = 76,
         start = bar * bar_seconds
         root, intervals = CHORDS[normalized[bar % len(normalized)]]
         triad = [root + x for x in intervals]
-        # Gentle piano arpeggio in the verse; fuller chord voicing every fourth bar.
+        # Piano arpeggio with a fuller final section.
         for beat_index, chord_tone in enumerate([triad[0], triad[1], triad[2], triad[1]]):
             t = start + beat_index * beat
-            piano.notes.append(_note(chord_tone + 12, t, t + beat * 0.82, 64 if bar < bars - 4 else 78))
+            piano.notes.append(_note(chord_tone + 12, t, t + beat * 0.82, 62 if bar < bars - 8 else 76))
+        # Sustained strings broaden the harmony.
         if bar % 2 == 0:
             for tone in triad:
-                strings.notes.append(_note(tone + 12, start, start + bar_seconds * 0.96, 42 if bar < bars - 4 else 58))
-        bass.notes.append(_note(root - 12, start, start + bar_seconds * 0.88, 62 if bar < bars - 4 else 74))
-        # Restrained pop pulse: kick on 1/3, soft snare on 2/4, hats on eighths.
+                strings.notes.append(_note(tone + 12, start, start + bar_seconds * 0.96, 38 if bar < bars - 8 else 55))
+        bass.notes.append(_note(root - 12, start, start + bar_seconds * 0.88, 58 if bar < bars - 8 else 70))
+        # Soft kick/snare pulse and restrained eighth-note hats.
         for beat_index in (0, 2):
             t = start + beat_index * beat
-            drums.notes.append(_note(36, t, t + 0.12, 48 if bar < bars - 4 else 66))
+            drums.notes.append(_note(36, t, t + 0.12, 42 if bar < bars - 8 else 58))
         for beat_index in (1, 3):
             t = start + beat_index * beat
-            drums.notes.append(_note(38, t, t + 0.10, 34 if bar < bars - 4 else 48))
+            drums.notes.append(_note(38, t, t + 0.10, 30 if bar < bars - 8 else 43))
         for eighth in range(8):
             t = start + eighth * beat / 2
-            drums.notes.append(_note(42, t, t + 0.045, 18 if bar < bars - 4 else 28))
+            drums.notes.append(_note(42, t, t + 0.045, 16 if bar < bars - 8 else 24))
     midi.instruments.extend([piano, strings, bass, drums])
     output_dir.mkdir(parents=True, exist_ok=True)
     midi_path = output_dir / "arrangement.mid"
@@ -84,15 +81,30 @@ def build_arrangement(output_dir: Path, bpm: int = 76,
             "bpm": bpm, "bars": bars, "progression": normalized,
             "rendered_audio": False}
 
+def find_soundfont() -> str:
+    configured = os.getenv("NEXORA_SOUNDFONT_PATH", "").strip()
+    candidates = [configured] if configured else []
+    candidates += [
+        "/usr/share/sounds/sf3/FluidR3Mono_GM.sf3",
+        "/usr/share/sounds/sf2/FluidR3_GM.sf2",
+        "/usr/share/sounds/sf2/FluidR3_GS.sf2",
+        "/usr/share/soundfonts/default.sf2",
+    ]
+    for candidate in candidates:
+        if candidate and Path(candidate).is_file():
+            return candidate
+    return ""
+
 def render_midi(midi_path: Path, output_wav: Path) -> dict:
-    soundfont = os.getenv("NEXORA_SOUNDFONT_PATH", "").strip()
+    soundfont = find_soundfont()
     binary = shutil.which("fluidsynth")
-    if not soundfont or not Path(soundfont).is_file() or not binary:
-        return {"status": "midi_only", "reason": "licensed_soundfont_or_fluidsynth_not_configured"}
+    if not soundfont or not binary:
+        return {"status": "midi_only", "reason": "fluidsynth_or_mit_soundfont_not_configured"}
     result = subprocess.run(
         [binary, "-ni", soundfont, str(midi_path), "-F", str(output_wav), "-r", "44100"],
-        capture_output=True, text=True, timeout=600
+        capture_output=True, text=True, timeout=900
     )
-    if result.returncode or not output_wav.is_file():
-        return {"status": "render_failed", "reason": (result.stderr or "FluidSynth failed")[-1000:]}
-    return {"status": "rendered", "wav_path": str(output_wav)}
+    if result.returncode or not output_wav.is_file() or output_wav.stat().st_size < 4096:
+        return {"status": "render_failed", "reason": (result.stderr or result.stdout or "FluidSynth failed")[-1200:]}
+    return {"status": "rendered", "wav_path": str(output_wav),
+            "soundfont": Path(soundfont).name, "soundfont_license": "MIT; preserve attribution notice"}
