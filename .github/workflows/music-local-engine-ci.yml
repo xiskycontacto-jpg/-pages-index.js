@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - "src/public/music-local.js"
+      - "src/public/music-studio-ui.js"
       - "src/public/index.html"
       - ".github/workflows/music-local-engine-ci.yml"
   pull_request:
@@ -27,4 +28,8 @@ jobs:
         run: |
           grep -q 'id="processLocalMusic"' src/public/index.html
           grep -q 'src="/music-local.js"' src/public/index.html
+          grep -q 'src="/music-studio-ui.js"' src/public/index.html
+          grep -q 'id="studioRecord"' src/public/index.html
+          grep -q 'id="studioBpm"' src/public/index.html
+          grep -q 'data-track="piano"' src/public/index.html
           grep -q 'localMusicDownloads' src/public/index.html
