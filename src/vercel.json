@@ -2,6 +2,12 @@
   "rewrites": [
     {
       "source": "/api/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "^(nexora-ia-web\\.vercel\\.app|nexora-ia-web-francesc-s-projects\\.vercel\\.app|nexora-ia-web-git-main-francesc-s-projects\\.vercel\\.app)$"
+        }
+      ],
       "destination": "https://agencia-ia-agent-0.vercel.app/api/:path*"
     }
   ],
