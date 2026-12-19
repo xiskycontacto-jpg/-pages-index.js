@@ -27,7 +27,7 @@ $('uploadMusic').onclick=async()=>{
  b.disabled=true;$('musicUploadResult').textContent='Preparando carga privada…';
  try{
   const {upload}=await import('https://esm.sh/@vercel/blob@2.3.1/client');
-  const blob=await upload(file.name,file,{access:'private',handleUploadUrl:'/api/music-upload',clientPayload:JSON.stringify({password,originalName:file.name}),multipart:true,onUploadProgress(p){$('musicUploadResult').textContent='Subiendo archivo: '+Math.round(p.percentage)+'%'}});
+  const blob=await upload('music-uploads/'+file.name,file,{access:'private',handleUploadUrl:'/api/music-upload',clientPayload:JSON.stringify({password,originalName:file.name}),multipart:true,onUploadProgress(p){$('musicUploadResult').textContent='Subiendo archivo: '+Math.round(p.percentage)+'%'}});
   uploadedMusic={pathname:blob.pathname,name:file.name,size:file.size,type:file.type};
   $('musicUploadResult').textContent='Archivo guardado en almacenamiento privado.\nNombre: '+file.name+'\nTamaño: '+(file.size/1024/1024).toFixed(1)+' MB\nReferencia: '+blob.pathname;
   $('musicJobControls').hidden=false;
@@ -38,10 +38,10 @@ $('startMusicJob').onclick=async()=>{
  if(!uploadedMusic)return;
  const b=$('startMusicJob');b.disabled=true;$('musicUploadResult').textContent+='\n\nEnviando al motor…';
  try{
-  const r=await fetch('/api/music',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'create',pathname:uploadedMusic.pathname,style:$('musicStyle').value,instructions:$('musicNotes').value,preserve_original_voice:true,arrangement:['piano','guitarras acústicas','cuerdas','bajo cálido','batería suave','coros armónicos'],output_formats:['wav','mp3']})});
+  const r=await fetch('/api/music',{method:'POST',headers:{'Content-Type':'application/json','x-nexora-upload-key':$('uploadPassword').value},body:JSON.stringify({action:'create',pathname:uploadedMusic.pathname,style:$('musicStyle').value,instructions:$('musicNotes').value,preserve_original_voice:true,arrangement:['piano','guitarras acústicas','cuerdas','bajo cálido','batería suave','coros armónicos'],output_formats:['wav','mp3']})});
   const d=await r.json();if(!d.ok){$('musicUploadResult').textContent+='\n'+(d.error||'No se pudo iniciar el motor.');return}
   $('musicUploadResult').textContent+='\nTrabajo aceptado: '+d.id+'\nProcesando separación de pistas…';
-  for(let i=0;i<180;i++){
+  for(let i=0;i<720;i++){
    await new Promise(resolve=>setTimeout(resolve,5000));
    const state=await fetch('/api/music?id='+encodeURIComponent(d.id)).then(x=>x.json());
    const job=state.job;
