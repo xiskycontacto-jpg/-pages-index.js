@@ -1,3 +1,4 @@
+import { Readable } from "node:stream";
 export const config={maxDuration:300};
 export default async function handler(req,res){
  if(req.method!=="GET")return res.status(405).end();
@@ -12,7 +13,7 @@ export default async function handler(req,res){
   res.setHeader("Content-Type","audio/wav");
   res.setHeader("Content-Disposition",'attachment; filename="'+name.replace(/["\\]/g,"")+'"');
   res.setHeader("Cache-Control","private, no-store");
-  const buffer=Buffer.from(await upstream.arrayBuffer());
-  return res.status(200).send(buffer);
+  Readable.fromWeb(upstream.body).pipe(res);
+  return;
  }catch(e){return res.status(502).json({error:"No se pudo recuperar el archivo del procesador."})}
 }
