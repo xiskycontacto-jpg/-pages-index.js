@@ -14,7 +14,7 @@
 ## Resultado de la prueba MIDI local
 - Generado y reabierto correctamente con pretty_midi.
 - Duración MIDI: 269.867 s, aproximadamente la duración de la grabación.
-- Pistas: Piano (324 notas), Strings (123), Warm Bass (81), Soft Drums (972).
+- Pistas de la prueba inicial: Piano (324 notas), Strings (123), Warm Bass (81), Soft Drums (972). La siguiente versión del motor añade una quinta pista de guitarra acústica sampleada; aún no se ha ejecutado la prueba de render del contenedor.
 - MIDI: `arreglo_prueba_Bm_G_D_A.mid`.
 - El nombre General MIDI del bajo se corrigió a `Electric Bass (finger)`.
 
@@ -22,8 +22,8 @@
 - El worker ahora intenta localizar FluidR3Mono_GM.sf3 automáticamente o usa `NEXORA_SOUNDFONT_PATH`.
 - El Dockerfile instala FluidSynth y el paquete Debian `fluidr3mono-gm-soundfont`, cuyo banco Fluid R3 Mono se distribuye bajo MIT. El aviso de copyright del paquete se adjunta a la entrega cuando está disponible.
 - El build de Docker incluye una prueba de humo que compila Python, genera MIDI y exige renderizar un WAV con FluidSynth.
-- El worker conserva el original, continúa si Demucs falla, intenta generar pistas muestreadas y mezcla el stem vocal separado cuando existe.
-- La salida prevista incluye WAV master, MP3 320 kbps, MIDI, original y stems. La ruta de descarga de Nexora admite WAV, MIDI, MP3 y aviso de licencia.
+- El worker conserva el original, continúa si Demucs falla, intenta generar cinco pistas muestreadas (piano, guitarra acústica, cuerdas, bajo y batería) y mezcla el stem vocal separado cuando existe.
+- La salida prevista incluye WAV master, MP3 320 kbps codificado desde el master, MIDI, original y stems. La ruta de descarga de Nexora admite WAV, MIDI, MP3 y aviso de licencia.
 
 ## Límites que siguen pendientes de verificación
 - No se ha construido aquí la imagen Docker ni ejecutado el worker en un host persistente; la prueba de humo está añadida al Dockerfile, pero no se declara pasada.
