@@ -20,9 +20,28 @@ function arrange(duration,bpm=72){
   tri.forEach((p,i)=>{if(b%2===0)add(tracks[2],p+24,t,barSec*1.85,20+e*24)});
   add(tracks[3],c.root-12,t,beat*.88,34+e*24);
   add(tracks[3],c.root-5,t+beat*2,beat*.78,28+e*20);
-  if(b>=4&&b<bars-2){[0,2].forEach(x=>add(tracks[4],36,t+x*beat,.11,14+e*16));[1,3].forEach(x=>add(tracks[4],38,t+x*beat,.09,10+e*12));}
+  if(b>=4&&b<bars-2){[0,2].forEach(x=>add(tracks[4],36,t+x*beat,.12,18+e*18));[1,3].forEach(x=>add(tracks[4],38,t+x*beat,.10,14+e*15));[.5,1.5,2.5,3.5].forEach(x=>add(tracks[4],42,t+x*beat,.055,9+e*10));}
  }
  return {bpm,bars,duration,tracks};
+}
+function renderPercussion(context,track){
+ const noise=context.createBuffer(1,Math.ceil(context.sampleRate*.22),context.sampleRate),data=noise.getChannelData(0);
+ let seed=9173;for(let i=0;i<data.length;i++){seed=(seed*16807)%2147483647;data[i]=(seed/1073741823.5)-1}
+ for(const n of track.notes){
+  const at=n.s,velocity=n.v/127;
+  if(n.p===36){
+   const osc=context.createOscillator(),gain=context.createGain();osc.type="sine";
+   osc.frequency.setValueAtTime(105,at);osc.frequency.exponentialRampToValueAtTime(42,at+.13);
+   gain.gain.setValueAtTime(Math.max(.001,.42*velocity),at);gain.gain.exponentialRampToValueAtTime(.001,at+.16);
+   osc.connect(gain);gain.connect(context.destination);osc.start(at);osc.stop(at+.17);
+  }else{
+   const src=context.createBufferSource(),filter=context.createBiquadFilter(),gain=context.createGain();
+   src.buffer=noise;filter.type="highpass";filter.frequency.value=n.p===42?6500:1250;
+   gain.gain.setValueAtTime(Math.max(.001,(n.p===42?.10:.24)*velocity),at);
+   gain.gain.exponentialRampToValueAtTime(.001,at+(n.p===42?.045:.14));
+   src.connect(filter);filter.connect(gain);gain.connect(context.destination);src.start(at);src.stop(at+(n.p===42?.05:.15));
+  }
+ }
 }
 function wav(buffer){
  const frames=buffer.length,channels=2,bytes=2,size=frames*channels*bytes,ab=new ArrayBuffer(44+size),v=new DataView(ab);
@@ -35,7 +54,7 @@ function wav(buffer){
 function midiFile(a){
  const enc=new TextEncoder(),vlq=n=>{let x=Math.max(0,Math.floor(n)),o=[x&127];while((x>>=7)>0)o.unshift((x&127)|128);return o};
  const u32=n=>[(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255],chunk=(tag,d)=>[...enc.encode(tag),...u32(d.length),...d],tempo=Math.round(60000000/a.bpm),ppq=480;
- const tracks=a.tracks.map((t,i)=>{let ev=[];const add=(tick,data)=>ev.push({tick,data});const nm=enc.encode(t.name);add(0,[255,3,...vlq(nm.length),...nm]);if(i===0)add(0,[255,81,3,(tempo>>16)&255,(tempo>>8)&255,tempo&255]);const ch=i,program=[0,25,48,33,118][i];add(0,[192|ch,program]);for(const n of t.notes){const on=Math.round(n.s/(60/a.bpm)*ppq),off=Math.round((n.s+n.d)/(60/a.bpm)*ppq);add(on,[144|ch,n.p,n.v]);add(Math.max(on+1,off),[128|ch,n.p,0])}ev.sort((x,y)=>x.tick-y.tick);let last=0,d=[];for(const x of ev){d.push(...vlq(x.tick-last),...x.data);last=x.tick}d.push(0,255,47,0);return chunk("MTrk",d)});
+ const tracks=a.tracks.map((t,i)=>{let ev=[];const add=(tick,data)=>ev.push({tick,data});const nm=enc.encode(t.name);add(0,[255,3,...vlq(nm.length),...nm]);if(i===0)add(0,[255,81,3,(tempo>>16)&255,(tempo>>8)&255,tempo&255]);const ch=i===4?9:i,program=[0,25,48,33][i];if(i!==4)add(0,[192|ch,program]);for(const n of t.notes){const on=Math.round(n.s/(60/a.bpm)*ppq),off=Math.round((n.s+n.d)/(60/a.bpm)*ppq);add(on,[144|ch,n.p,n.v]);add(Math.max(on+1,off),[128|ch,n.p,0])}ev.sort((x,y)=>x.tick-y.tick);let last=0,d=[];for(const x of ev){d.push(...vlq(x.tick-last),...x.data);last=x.tick}d.push(0,255,47,0);return chunk("MTrk",d)});
  return new Blob([new Uint8Array([...chunk("MThd",[0,1,0,tracks.length,1,224]),...tracks.flat()])],{type:"audio/midi"});
 }
 function link(box,label,blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.textContent="Descargar "+label;a.style.cssText="display:block;margin:9px 0;color:#9fc0ff;font-weight:700";box.appendChild(a)}
@@ -66,7 +85,7 @@ $m("processLocalMusic")?.addEventListener("click",async()=>{
    }
    for(const x of loaded)for(const n of x.t.notes)x.inst.start({note:n.p,time:n.s,duration:n.d,velocity:n.v});
   },{duration:original.duration,sampleRate:SR,channels:2});
-  status.textContent="Renderizando instrumentos… no cierres esta pestaña.";
+  status.textContent="Renderizando instrumentos y batería… no cierres esta pestaña."
   const backing=backingResult.audioBuffer,mix=new OfflineAudioContext(2,Math.ceil(original.duration*SR),SR),src=mix.createBufferSource(),bed=mix.createBufferSource();
   src.buffer=original;bed.buffer=backing;const hp=mix.createBiquadFilter();hp.type="highpass";hp.frequency.value=55;
   const vg=mix.createGain();vg.gain.value=.92;const bg=mix.createGain();bg.gain.value=.62;
