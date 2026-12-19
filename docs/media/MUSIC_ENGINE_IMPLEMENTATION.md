@@ -61,3 +61,5 @@ La arquitectura de Vercel Queues/Daemons permanece apagada y no es necesaria par
 - La batería se sintetiza en Web Audio (bombo, caja y charles) y no requiere cargar un patch de batería de SoundFont.
 - Estado: código integrado en la rama principal y CI ampliado para revisar sintaxis y cableado. Falta validar grabación/render en navegador real y desplegar en un alojamiento autorizado para uso comercial. No se debe considerar aún un estudio de producción profesional validado.
 - Límites actuales: no hay grabación multipista simultánea, edición no destructiva, separación de voz, corrección de afinación, automatización de volumen, plugins VST/AU ni masterización auditiva profesional. La grabación de micrófono requiere permiso y HTTPS.
+
+- Actualización adicional: la mesa incorpora ecualización de graves/medios/agudos en la mezcla final y reverb algorítmica aplicada al acompañamiento. Son controles básicos de mezcla, no sustituyen una cadena de mastering ni la escucha crítica.
