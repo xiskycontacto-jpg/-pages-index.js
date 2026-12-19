@@ -44,6 +44,7 @@ def build_arrangement(output_dir: Path, bpm: int = 72,
     normalized = [c if c in CHORDS else "C" for c in chord_names]
     midi = pretty_midi.PrettyMIDI(initial_tempo=bpm)
     piano = pretty_midi.Instrument(program=pretty_midi.instrument_name_to_program("Acoustic Grand Piano"), name="Piano")
+    guitar = pretty_midi.Instrument(program=pretty_midi.instrument_name_to_program("Acoustic Guitar (steel)"), name="Acoustic Guitar")
     strings = pretty_midi.Instrument(program=pretty_midi.instrument_name_to_program("String Ensemble 1"), name="Strings")
     bass = pretty_midi.Instrument(program=pretty_midi.instrument_name_to_program("Electric Bass (finger)"), name="Warm Bass")
     drums = pretty_midi.Instrument(program=0, is_drum=True, name="Soft Drums")
@@ -53,16 +54,18 @@ def build_arrangement(output_dir: Path, bpm: int = 72,
         start = bar * bar_seconds
         root, intervals = CHORDS[normalized[bar % len(normalized)]]
         triad = [root + x for x in intervals]
-        # Piano arpeggio with a fuller final section.
         for beat_index, chord_tone in enumerate([triad[0], triad[1], triad[2], triad[1]]):
             t = start + beat_index * beat
             piano.notes.append(_note(chord_tone + 12, t, t + beat * 0.82, 62 if bar < bars - 8 else 76))
-        # Sustained strings broaden the harmony.
+        # Sampled steel-string acoustic guitar: gentle alternating chord strokes.
+        for beat_index in (0, 2):
+            t = start + beat_index * beat
+            for tone in triad:
+                guitar.notes.append(_note(tone + 12, t, t + beat * 0.72, 43 if bar < bars - 8 else 58))
         if bar % 2 == 0:
             for tone in triad:
                 strings.notes.append(_note(tone + 12, start, start + bar_seconds * 0.96, 38 if bar < bars - 8 else 55))
         bass.notes.append(_note(root - 12, start, start + bar_seconds * 0.88, 58 if bar < bars - 8 else 70))
-        # Soft kick/snare pulse and restrained eighth-note hats.
         for beat_index in (0, 2):
             t = start + beat_index * beat
             drums.notes.append(_note(36, t, t + 0.12, 42 if bar < bars - 8 else 58))
@@ -72,12 +75,12 @@ def build_arrangement(output_dir: Path, bpm: int = 72,
         for eighth in range(8):
             t = start + eighth * beat / 2
             drums.notes.append(_note(42, t, t + 0.045, 16 if bar < bars - 8 else 24))
-    midi.instruments.extend([piano, strings, bass, drums])
+    midi.instruments.extend([piano, guitar, strings, bass, drums])
     output_dir.mkdir(parents=True, exist_ok=True)
     midi_path = output_dir / "arrangement.mid"
     midi.write(str(midi_path))
     return {"status": "midi_ready", "midi_path": str(midi_path),
-            "tracks": ["Piano", "Strings", "Warm Bass", "Soft Drums"],
+            "tracks": ["Piano", "Acoustic Guitar", "Strings", "Warm Bass", "Soft Drums"],
             "bpm": bpm, "bars": bars, "progression": normalized,
             "rendered_audio": False}
 
