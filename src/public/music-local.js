@@ -21,17 +21,72 @@ function arrange(duration,bpm=Number($m("studioBpm")?.value||72)){
   {name:"Percusión suave",id:"synth_drum",gain:gain("drums",.14),notes:[]}
  ];
  const add=(t,p,s,d,v)=>{if(s<duration)t.notes.push({p,s,d:Math.min(d,duration-s),v:Math.round(v)})};
+ const genre=$m("studioGenre")?.value||"pop",fusion=$m("studioFusion")?.value||"";
+ const profiles={
+  flamenco:{guitar:"acoustic_guitar_nylon",keys:"acoustic_grand_piano",strings:"string_ensemble_1",groove:"flamenco"},
+  rumba:{guitar:"acoustic_guitar_nylon",keys:"acoustic_grand_piano",strings:"string_ensemble_1",groove:"rumba"},
+  samba:{guitar:"acoustic_guitar_nylon",keys:"electric_piano_1",strings:"brass_section",groove:"samba"},
+  rock:{guitar:"overdriven_guitar",keys:"rock_organ",strings:"string_ensemble_1",groove:"rock"},
+  blues:{guitar:"electric_guitar_clean",keys:"drawbar_organ",strings:"brass_section",groove:"blues"},
+  salsa:{guitar:"acoustic_guitar_nylon",keys:"electric_piano_1",strings:"brass_section",groove:"salsa"},
+  bachata:{guitar:"acoustic_guitar_nylon",keys:"electric_piano_1",strings:"string_ensemble_1",groove:"bachata"},
+  merengue:{guitar:"electric_guitar_clean",keys:"accordion",strings:"brass_section",groove:"merengue"},
+  reggae:{guitar:"electric_guitar_clean",keys:"rock_organ",strings:"string_ensemble_1",groove:"reggae"},
+  jazz:{guitar:"electric_guitar_jazz",keys:"acoustic_grand_piano",strings:"brass_section",groove:"jazz"},
+  soul:{guitar:"electric_guitar_clean",keys:"drawbar_organ",strings:"string_ensemble_1",groove:"soul"},
+  funk:{guitar:"electric_guitar_clean",keys:"clavinet",strings:"brass_section",groove:"funk"},
+  country:{guitar:"acoustic_guitar_steel",keys:"acoustic_grand_piano",strings:"string_ensemble_1",groove:"country"},
+  electronic:{guitar:"electric_guitar_clean",keys:"synth_strings_1",strings:"synth_strings_1",groove:"electronic"},
+  bolero:{guitar:"acoustic_guitar_nylon",keys:"acoustic_grand_piano",strings:"string_ensemble_1",groove:"bolero"},
+  cumbia:{guitar:"electric_guitar_clean",keys:"accordion",strings:"brass_section",groove:"cumbia"},
+  tango:{guitar:"acoustic_guitar_nylon",keys:"acoustic_grand_piano",strings:"string_ensemble_1",groove:"tango"},
+  acoustic:{guitar:"acoustic_guitar_steel",keys:"acoustic_grand_piano",strings:"string_ensemble_1",groove:"acoustic"},
+  cinematic:{guitar:"acoustic_guitar_steel",keys:"acoustic_grand_piano",strings:"string_ensemble_1",groove:"cinematic"},
+  pop:{guitar:"acoustic_guitar_steel",keys:"acoustic_grand_piano",strings:"string_ensemble_1",groove:"pop"}
+ };
+ const profile=profiles[genre]||profiles.pop,blend=profiles[fusion]||null;
+ tracks[0].id=blend&&fusion!==genre?profile.keys:profile.keys;
+ tracks[1].id=profile.guitar;
+ tracks[2].id=profile.strings;
  const style=$m("studioStyle")?.value||"ballad";
  for(let b=0;b<bars;b++){
   const c=chord(b),t=b*barSec,e=energy(b,bars),tri=c.iv.map(x=>c.root+x);
-  const arp=style==="acoustic"?[tri[0]+12,tri[1]+12,tri[2]+12,tri[1]+12]:[tri[0]+12,tri[2]+12,tri[1]+12,tri[2]+12,tri[0]+24,tri[1]+12,tri[2]+12,tri[1]+12];
+  const arp=style==="acoustic"||["flamenco","rumba","bolero","tango"].includes(profile.groove)?[tri[0]+12,tri[1]+12,tri[2]+12,tri[1]+12]:[tri[0]+12,tri[2]+12,tri[1]+12,tri[2]+12,tri[0]+24,tri[1]+12,tri[2]+12,tri[1]+12];
   arp.forEach((p,i)=>add(tracks[0],p,t+i*(style==="acoustic"?beat:beat/2),beat*.42,38+e*28));
   tri.forEach((p,i)=>add(tracks[1],p+12,t+i*.018,beat*.66,24+e*25));
   tri.forEach(p=>{if(b%2===0)add(tracks[2],p+24,t,barSec*1.85,20+e*24)});
   add(tracks[3],c.root-12,t,beat*.88,34+e*24);add(tracks[3],c.root-5,t+beat*2,beat*.78,28+e*20);
-  if(b>=4&&b<bars-2){[0,2].forEach(x=>add(tracks[4],36,t+x*beat,.12,18+e*18));[1,3].forEach(x=>add(tracks[4],38,t+x*beat,.10,14+e*15));[.5,1.5,2.5,3.5].forEach(x=>add(tracks[4],42,t+x*beat,.055,9+e*10))}
+  if(b>=2&&b<bars-1){
+   const groove=blend&&fusion!==genre&&b%2?blend.groove:profile.groove;
+   const patterns={
+    flamenco:{kick:[0,2.5],snare:[1.5,3.5],hat:[.5,1.5,2.5,3.5],clap:[1,3]},
+    rumba:{kick:[0,2],snare:[1,3],hat:[.5,1.5,2.5,3.5],clap:[0,1,2,3]},
+    samba:{kick:[0,1.5,2.5],snare:[1,3],hat:[0,.5,1,1.5,2,2.5,3,3.5],clap:[]},
+    salsa:{kick:[0,2.5],snare:[1,3],hat:[.5,1.5,2.5,3.5],clap:[1.5,3.5]},
+    rock:{kick:[0,2],snare:[1,3],hat:[0,.5,1,1.5,2,2.5,3,3.5],clap:[]},
+    blues:{kick:[0,2],snare:[1,3],hat:[0,1,2,3],clap:[]},
+    reggae:{kick:[0,2],snare:[1,3],hat:[.5,1.5,2.5,3.5],clap:[]},
+    jazz:{kick:[0,2],snare:[1,3],hat:[0,1,2,3],clap:[]},
+    funk:{kick:[0,1.5,2.5],snare:[1,3],hat:[0,.5,1,1.5,2,2.5,3,3.5],clap:[]},
+    electronic:{kick:[0,1,2,3],snare:[1,3],hat:[0,.5,1,1.5,2,2.5,3,3.5],clap:[]},
+    bachata:{kick:[0,2],snare:[1,3],hat:[.5,1.5,2.5,3.5],clap:[1,3]},
+    merengue:{kick:[0,2],snare:[1,3],hat:[0,.5,1,1.5,2,2.5,3,3.5],clap:[]},
+    cumbia:{kick:[0,2],snare:[1,3],hat:[.5,1.5,2.5,3.5],clap:[]},
+    country:{kick:[0,2],snare:[1,3],hat:[0,1,2,3],clap:[]},
+    bolero:{kick:[0,2],snare:[1,3],hat:[1,3],clap:[]},
+    tango:{kick:[0,2],snare:[1,3],hat:[],clap:[]},
+    acoustic:{kick:[0,2],snare:[1,3],hat:[1,3],clap:[]},
+    cinematic:{kick:[0,2],snare:[1,3],hat:[.5,1.5,2.5,3.5],clap:[]},
+    pop:{kick:[0,2],snare:[1,3],hat:[0,.5,1,1.5,2,2.5,3,3.5],clap:[]}
+   };
+   const pat=patterns[groove]||patterns.pop;
+   pat.kick.forEach(x=>add(tracks[4],36,t+x*beat,.12,18+e*18));
+   pat.snare.forEach(x=>add(tracks[4],38,t+x*beat,.10,14+e*15));
+   pat.hat.forEach(x=>add(tracks[4],42,t+x*beat,.055,9+e*10));
+   pat.clap.forEach(x=>add(tracks[4],39,t+x*beat,.09,13+e*16));
+  }
  }
- return {bpm,bars,duration,tracks};
+ return {bpm,bars,duration,tracks,genre,fusion};
 }
 function renderPercussion(context,track){
  if(track.gain<=0)return;
