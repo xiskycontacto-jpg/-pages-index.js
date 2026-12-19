@@ -6,6 +6,7 @@ on:
       - "src/public/music-studio-ui.js"
       - "src/public/music-analysis.js"
       - "src/public/index.html"
+      - "src/api/run.js"
       - ".github/workflows/music-local-engine-ci.yml"
   pull_request:
     paths:
@@ -27,6 +28,8 @@ jobs:
         run: node --check src/public/music-local.js
       - name: Check musical analysis module syntax
         run: node --check src/public/music-analysis.js
+      - name: Check A&R agent API syntax
+        run: node --check src/api/run.js
       - name: Verify the local processor is wired into the Nexora panel
         run: |
           grep -q 'id="processLocalMusic"' src/public/index.html
@@ -35,6 +38,12 @@ jobs:
           grep -q 'src="/music-analysis.js"' src/public/index.html
           grep -q 'id="analyseMusic"' src/public/index.html
           grep -q 'studioAnalysisResult' src/public/index.html
+          grep -q 'id="scoutKeep"' src/public/index.html
+          grep -q 'id="scoutVision"' src/public/index.html
+          grep -q 'id="scoutLyrics"' src/public/index.html
+          grep -q 'OPINIÓN DEL CAZATALENTOS IA' src/public/music-analysis.js
+          grep -q 'director artístico A&R' src/public/music-analysis.js
+          grep -q 'CAZATALENTOS A&R' src/api/run.js
           grep -q 'id="studioRecord"' src/public/index.html
           grep -q 'id="studioBpm"' src/public/index.html
           grep -q 'data-track="piano"' src/public/index.html
