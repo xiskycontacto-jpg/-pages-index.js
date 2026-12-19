@@ -121,7 +121,7 @@ def run_job(job_id, payload):
         ffmpeg_run(["-i",str(master_input),"-af",
           "highpass=f=28,acompressor=threshold=0.125:ratio=1.7:attack=25:release=220,loudnorm=I=-14:TP=-1.0:LRA=11",
           "-ar","48000","-c:a","pcm_s24le",str(mastered)],1200)
-        mp3_source=final/"final_mix.wav" if (final/"final_mix.wav").exists() else mastered
+        mp3_source=mastered
         ffmpeg_run(["-i",str(mp3_source),"-codec:a","libmp3lame","-b:a","320k",str(final/"delivery_320.mp3")],1200)
 
         # Include the soundfont's MIT notice alongside generated audio files.
