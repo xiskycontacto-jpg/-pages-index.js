@@ -43,7 +43,7 @@ El generador MIDI produjo y reabrió un arreglo de aproximadamente 4:29.9. La pr
 
 ## Vía de producción gratuita en navegador (19-12-2026)
 Se añade `src/public/music-local.js` y se conecta desde `src/public/index.html`. El procesamiento se ejecuta en el navegador del usuario con Web Audio OfflineAudioContext; no llama a la API de música, no necesita Vercel Daemons, no necesita Blob ni contraseñas y no sube la grabación. Exporta mezcla WAV, acompañamiento WAV, MIDI y MP3 320 kbps si el navegador puede cargar lamejs.
-- Sintetizador / samples: `soundfont-player` 0.12.0 (MIT) y muestras pre-renderizadas FluidR3_GM de Benjamin Gleitzman, CC BY 3.0. El uso comercial está permitido con atribución; se incluye la atribución en el panel y el resultado. No se distribuye el sample pack dentro del repositorio.
+- Sintetizador / samples: `smplr` 1.3.0 (MIT; motor de samples y render offline) y muestras pre-renderizadas FluidR3_GM de Benjamin Gleitzman, CC BY 3.0. El uso comercial está permitido con atribución; se incluye la atribución en el panel y el resultado. No se distribuye el sample pack dentro del repositorio.
 - Cinco instrumentos sampleados: piano, guitarra acústica de acero, cuerdas, bajo y percusión suave (patch GM synth drum).
 - Mezcla: conserva la grabación original completa y la combina con el acompañamiento; aplica filtro pasa-altos y compresión moderada. No es separación vocal ni masterización profesional.
 - La armonía Bm–G–D–A a 72 BPM sigue siendo un arreglo experimental que debe escucharse y ajustarse a la canción.
