@@ -7,7 +7,7 @@
 <div class="status" id="health">Comprobando servicios…</div>
 <section class="grid" id="agents"></section>
 <section class="panel"><h2>Ejecutar un agente</h2><label for="agent">Agente</label><select id="agent"><option value="suprema">SUPREMA — Dirección</option><option value="opportunity-hunter">Opportunity Hunter</option><option value="money-growth">Money & Growth</option><option value="sales-copilot">Sales Copilot</option><option value="social-media">Social Media Manager</option><option value="content-factory">Content Factory</option><option value="music-video">Music & Video Producer</option><option value="automation-engineer">Automation Engineer</option></select><label for="task">¿Qué necesitas que haga?</label><textarea id="task" placeholder="Describe el objetivo, el contexto y el resultado que necesitas…"></textarea><button id="run">Ejecutar tarea</button><pre id="answer">La respuesta del agente aparecerá aquí.</pre></section>
-<section class="panel" id="musicPanel"><h2>Estudio musical · Music & Video Producer</h2><p class="muted">Sube tu maqueta de audio o un vídeo con audio. Los archivos se guardan en almacenamiento privado.</p><label for="musicFile">Archivo de audio o vídeo (máximo 500 MB)</label><input id="musicFile" type="file" accept="audio/*,video/mp4,video/quicktime"><label for="uploadPassword">Clave privada de carga</label><input id="uploadPassword" type="password" autocomplete="off" placeholder="Clave de carga de Nexora"><button id="uploadMusic">Subir archivo privado</button><pre id="musicUploadResult">Todavía no has subido ningún archivo.</pre><div id="musicJobControls" hidden><label for="musicStyle">Estilo de producción</label><input id="musicStyle" value="Balada emotiva"><label for="musicNotes">Instrucciones de producción</label><textarea id="musicNotes" placeholder="Conservar la voz original, añadir piano, cuerdas, bajo, batería suave y coros..."></textarea><button id="startMusicJob">Iniciar producción</button></div></section>
+<section class="panel" id="musicPanel"><h2>Estudio musical · Music & Video Producer</h2><p class="muted">Procesamiento local gratuito: el audio permanece en este dispositivo. No necesitas cuenta externa, servidor de pago ni contraseña.</p><label for="musicFile">Tu grabación de audio (WAV, MP3, M4A, FLAC u OGG; máximo 130 MB)</label><input id="musicFile" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.flac,.ogg"><p class="muted">Añade piano, guitarra acústica, cuerdas, bajo y percusión sampleados a tu grabación original.</p><button id="processLocalMusic">Crear acompañamiento y mezcla en este dispositivo</button><pre id="localMusicStatus">Selecciona tu canción y pulsa «Crear acompañamiento». El audio no se subirá.</pre><div id="localMusicPreview"></div><div id="localMusicDownloads"></div><details><summary>Licencias y límites del motor local</summary><p class="muted">Soundfont-player está bajo MIT. Las muestras FluidR3_GM de Benjamin Gleitzman se distribuyen bajo Creative Commons Attribution 3.0; se pueden usar comercialmente respetando la atribución. El arreglo Bm–G–D–A a 72 BPM es una propuesta inicial, no una transcripción verificada. La grabación original conserva voz y guitarra mezcladas: no se afirma que exista una voz aislada ni coros vocales separados.</p><p><a href="https://github.com/gleitz/midi-js-soundfonts" target="_blank" rel="noopener">Licencia y atribución de FluidR3_GM</a></p></details></section>
 <section class="panel"><h2>Generador de imágenes</h2><label for="prompt">Descripción de la imagen</label><textarea id="prompt" placeholder="Describe la imagen que quieres crear…"></textarea><button id="imageBtn">Generar imagen</button><div id="imageResult"></div></section>
 <section class="panel"><h2>Registro de actividad</h2><div id="taskHistory" class="muted">Cargando actividad…</div></section>
 <small>Nexora IA · Las acciones externas y publicaciones requieren autorización expresa.</small>
@@ -18,47 +18,5 @@ $('run').onclick=async()=>{const b=$('run');b.disabled=true;$('answer').textCont
 $('imageBtn').onclick=async()=>{const b=$('imageBtn');b.disabled=true;$('imageResult').textContent='Generando…';try{const r=await fetch('/api/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:$('prompt').value})});const d=await r.json();$('imageResult').innerHTML=d.image?'<img alt="Imagen generada" src="'+d.image+'">':'<pre>'+ (d.error||'Error')+'</pre>'}catch(e){$('imageResult').textContent=e.message}finally{b.disabled=false}};
 async function loadTasks(){const box=$('taskHistory');if(!box)return;try{const d=await fetch('/api/tasks?limit=8').then(r=>r.json());box.replaceChildren();if(!d.runs?.length){box.textContent='Todavía no hay tareas registradas.';return}for(const run of d.runs){const item=document.createElement('article');item.style.cssText='padding:10px 0;border-bottom:1px solid #293750';const title=document.createElement('strong');title.textContent='#'+run.id+' · '+run.status.toUpperCase();const task=document.createElement('div');task.textContent=run.task;task.style.marginTop='4px';const meta=document.createElement('small');meta.textContent=new Date(run.created_at).toLocaleString('es-ES')+' · '+(Array.isArray(run.agents)?run.agents.map(a=>a.agent+(a.ok?' ✓':' ✕')).join(', '):'');item.append(title,task,meta);if(run.answer||run.error){const details=document.createElement('details');details.style.marginTop='8px';const summary=document.createElement('summary');summary.textContent=run.error?'Ver error':'Ver resultado guardado';const result=document.createElement('pre');result.textContent=run.error||run.answer;result.style.maxHeight='220px';result.style.overflow='auto';details.append(summary,result);item.append(details)}box.append(item)}}catch(e){box.textContent='No se pudo cargar el registro: '+e.message}}
 
-let uploadedMusic=null;
-$('uploadMusic').onclick=async()=>{
- const b=$('uploadMusic'),file=$('musicFile').files?.[0],password=$('uploadPassword').value;
- if(!file){$('musicUploadResult').textContent='Selecciona primero un archivo.';return}
- if(!password){$('musicUploadResult').textContent='Introduce la clave privada de carga.';return}
- if(file.size>500*1024*1024){$('musicUploadResult').textContent='El archivo supera el límite de 500 MB.';return}
- b.disabled=true;$('musicUploadResult').textContent='Preparando carga privada…';
- try{
-  const {upload}=await import('https://esm.sh/@vercel/blob@2.3.1/client');
-  const blob=await upload('music-uploads/'+file.name,file,{access:'private',handleUploadUrl:'/api/music-upload',clientPayload:JSON.stringify({password,originalName:file.name}),multipart:true,onUploadProgress(p){$('musicUploadResult').textContent='Subiendo archivo: '+Math.round(p.percentage)+'%'}});
-  uploadedMusic={pathname:blob.pathname,name:file.name,size:file.size,type:file.type};
-  $('musicUploadResult').textContent='Archivo guardado en almacenamiento privado.\nNombre: '+file.name+'\nTamaño: '+(file.size/1024/1024).toFixed(1)+' MB\nReferencia: '+blob.pathname;
-  $('musicJobControls').hidden=false;
- }catch(e){$('musicUploadResult').textContent='Error de carga: '+e.message}
- finally{b.disabled=false}
-};
-$('startMusicJob').onclick=async()=>{
- if(!uploadedMusic)return;
- const b=$('startMusicJob');b.disabled=true;$('musicUploadResult').textContent+='\n\nEnviando al motor…';
- try{
-  const r=await fetch('/api/music',{method:'POST',headers:{'Content-Type':'application/json','x-nexora-upload-key':$('uploadPassword').value},body:JSON.stringify({action:'create',pathname:uploadedMusic.pathname,style:$('musicStyle').value,instructions:$('musicNotes').value,preserve_original_voice:true,arrangement:['piano','guitarras acústicas','cuerdas','bajo cálido','batería suave','coros armónicos'],output_formats:['wav','mp3']})});
-  const d=await r.json();if(!d.ok){$('musicUploadResult').textContent+='\n'+(d.error||'No se pudo iniciar el motor.');return}
-  $('musicUploadResult').textContent+='\nTrabajo aceptado: '+d.id+'\nProcesando separación de pistas…';
-  for(let i=0;i<720;i++){
-   await new Promise(resolve=>setTimeout(resolve,5000));
-   const state=await fetch('/api/music?id='+encodeURIComponent(d.id)).then(x=>x.json());
-   const job=state.job;
-   if(!job)continue;
-   $('musicUploadResult').textContent='Proyecto '+d.id+'\nEstado: '+job.status+' · Fase: '+job.stage+(job.error?'\nError: '+job.error:'');
-   if(job.status==='completed'){
-    const files=job.result?.files||[];
-    for(const item of files){
-     const link=document.createElement('a');link.href='/api/music-download?job='+encodeURIComponent(d.id)+'&file='+encodeURIComponent(item.name);link.textContent='Descargar '+item.name;link.style.display='block';link.style.marginTop='8px';link.style.color='#9fc0ff';
-     link.onclick=async ev=>{ev.preventDefault();const response=await fetch(link.href,{headers:{'x-nexora-upload-key':$('uploadPassword').value}});if(!response.ok){alert('No se pudo descargar el archivo.');return}const blob=await response.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=item.name;a.click();URL.revokeObjectURL(url)};$('musicUploadResult').appendChild(link);
-    }
-    $('musicUploadResult').append('\nProcesamiento finalizado. Consulta los archivos MIDI/WAV y el detalle de las fases para distinguir arreglo, render, mezcla preliminar y normalización.');break;
-   }
-   if(job.status==='failed')break;
-  }
- }catch(e){$('musicUploadResult').textContent+='\nError: '+e.message}
- finally{b.disabled=false}
-};
 load();loadTasks();
-</script></body></html>
+</script><script type="module" src="/music-local.js"></script></body></html>
