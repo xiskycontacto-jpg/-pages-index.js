@@ -52,3 +52,26 @@ El worker debe devolver JSON con al menos `job_id` y opcionalmente `stage`. Debe
 3. Añadir carga directa en Nexora con límites de tamaño y validación MIME real.
 4. Implementar callback autenticado o consulta de estado del worker para progreso y entrega.
 5. Añadir pruebas end-to-end con audio de prueba y verificar preservación de la voz original.
+
+## Implementación añadida en la siguiente iteración
+- Almacén Vercel Blob privado conectado al proyecto Nexora (`nexora-audio-private`, región `fra1`).
+- Dependencia `@vercel/blob >=2.3` y ruta `/api/music-upload` para autorizar subidas privadas desde el navegador.
+- Panel Estudio musical con carga de audio/vídeo de hasta 500 MB, progreso de carga y creación de trabajos.
+- `/api/music-file` entrega el archivo al worker solo con Bearer token interno.
+- `/api/music-download` transmite entregables al navegador tras validar la clave de carga.
+- Worker FastAPI + FFmpeg + Demucs en `src/worker/audio`; separa stems y genera una referencia normalizada del audio original.
+
+## Variables que faltan para activar la carga y el procesamiento
+- `NEXORA_UPLOAD_PASSWORD`: clave privada que el usuario introduce en el panel para autorizar subidas y descargas.
+- `AUDIO_WORKER_URL`: URL HTTPS del worker desplegado.
+- `AUDIO_WORKER_TOKEN`: secreto compartido Nexora ↔ worker.
+- El almacén privado añade las credenciales de Blob al proyecto al conectarlo; confirmar en Vercel Storage → Connect Project → Environments.
+
+## Estado exacto de las fases
+- Carga privada: código incorporado; falta configurar la clave y verificar una subida real.
+- Validación/conversión: implementada en worker, pendiente de despliegue.
+- Separación de stems: Demucs implementado en worker, pendiente de despliegue y prueba real.
+- Arreglos instrumentales y coros generados: todavía no implementados.
+- Mezcla multipista: todavía no implementada.
+- Masterización comercial: todavía no implementada; el worker solo genera una referencia con normalización de sonoridad.
+- Entrega: descarga autenticada prevista una vez que el worker esté desplegado y se complete un trabajo real.
