@@ -5,14 +5,13 @@ from typing import Any
 import requests
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import FileResponse
+from production import build_arrangement, render_midi
 
 DATA=Path(os.getenv("DATA_DIR","/data")); DATA.mkdir(parents=True,exist_ok=True)
 DB=DATA/"jobs.sqlite3"
 TOKEN=os.getenv("AUDIO_WORKER_TOKEN","")
 BASE_URL=os.getenv("WORKER_PUBLIC_URL","").rstrip("/")
-app=FastAPI(title="Nexora Audio Worker",version="0.1.0")
-lock=threading.Lock()
-
+app=FastAPI(title="Nexora Audio Worker",version="0.2.0")
 def conn():
     c=sqlite3.connect(DB,timeout=30); c.row_factory=sqlite3.Row
     c.execute("""CREATE TABLE IF NOT EXISTS jobs(
@@ -63,26 +62,46 @@ def run_job(job_id, payload):
         candidates=list(outdir.rglob("*.wav"))
         if not candidates: raise RuntimeError("Demucs finished without producing stems")
         final=folder/"delivery"; final.mkdir(exist_ok=True)
-        for stem in candidates:
-            shutil.copy2(stem,final/stem.name)
+        for stem in candidates: shutil.copy2(stem,final/stem.name)
+        update(job_id,"processing","arrangement")
+        arrangement=build_arrangement(final,bpm=payload.get("bpm",76),
+            progression=payload.get("chord_progression"),bars=payload.get("bars",16))
+        render_info={"status":"midi_only"}
+        if arrangement.get("midi_path"):
+            render_info=render_midi(Path(arrangement["midi_path"]),final/"instrumental_bed.wav")
+        mix_info={"status":"not_rendered"}
+        vocal_candidates=[p for p in final.glob("*.wav") if p.stem.lower()=="vocals"]
+        instrumental=final/"instrumental_bed.wav"
+        if render_info.get("status")=="rendered" and vocal_candidates:
+            update(job_id,"processing","mixing")
+            mixed=final/"arrangement_preview.wav"
+            subprocess.run(["ffmpeg","-y","-i",str(vocal_candidates[0]),"-i",str(instrumental),
+                "-filter_complex","[0:a]volume=1.0[v];[1:a]volume=0.62[m];[v][m]amix=inputs=2:duration=longest:normalize=0[out]",
+                "-map","[out]","-ar","48000","-c:a","pcm_s24le",str(mixed)],check=True,capture_output=True,timeout=900)
+            mix_info={"status":"preview_rendered","voice_source":"Demucs vocals stem","arrangement":"generated MIDI via FluidSynth"}
         update(job_id,"processing","mastering")
         mastered=final/"reference_master.wav"
-        subprocess.run(["ffmpeg","-y","-i",str(wav),"-af","loudnorm=I=-16:TP=-1.0:LRA=11","-ar","48000","-c:a","pcm_s24le",str(mastered)],check=True,capture_output=True,timeout=900)
+        master_input=final/"arrangement_preview.wav" if (final/"arrangement_preview.wav").exists() else wav
+        subprocess.run(["ffmpeg","-y","-i",str(master_input),"-af","loudnorm=I=-16:TP=-1.0:LRA=11","-ar","48000","-c:a","pcm_s24le",str(mastered)],check=True,capture_output=True,timeout=900)
         update(job_id,"processing","delivery")
         files=[]
-        for p in sorted(final.glob("*.wav")):
-            files.append({"name":p.name,"size":p.stat().st_size,"url":f"{BASE_URL}/files/{job_id}/{p.name}"})
+        for p in sorted(final.iterdir()):
+            if p.is_file() and p.suffix.lower() in {".wav",".mid"}:
+                files.append({"name":p.name,"size":p.stat().st_size,"url":f"{BASE_URL}/files/{job_id}/{p.name}"})
         result={"duration_seconds":duration,"source_sample_rate":44100,"preserve_original_voice":True,
-          "stems":[f["name"] for f in files if f["name"]!="reference_master.wav"],
-          "files":files,"arrangement_status":"not_implemented","mix_status":"not_implemented",
-          "mastering_status":"reference_loudness_normalization_only"}
+          "stems":[f["name"] for f in files if f["name"] not in {"reference_master.wav","arrangement.mid"}],
+          "files":files,"arrangement":arrangement,"instrument_render":render_info,"mix":mix_info,
+          "mastering_status":"loudness_normalized_reference_only"}
         update(job_id,"completed","delivery",result)
     except Exception as e:
         update(job_id,"failed","failed",error=str(e)[:2000])
 
 @app.get("/health")
 def health():
-    return {"ok":True,"worker":"nexora-audio-worker","demucs":"htdemucs","storage":str(DATA)}
+    return {"ok":True,"worker":"nexora-audio-worker","demucs":"htdemucs",
+      "midi_engine":"pretty_midi" if __import__("production").pretty_midi else "not_installed",
+      "fluidsynth":bool(shutil.which("fluidsynth")),
+      "soundfont_configured":bool(os.getenv("NEXORA_SOUNDFONT_PATH")),"storage":str(DATA)}
 
 @app.post("/jobs",status_code=202)
 def create_job(payload:dict,authorization:str|None=Header(default=None)):
@@ -113,4 +132,5 @@ def get_file(job_id:str,filename:str,authorization:str|None=Header(default=None)
     base=(DATA/"jobs"/job_id/"delivery").resolve()
     target=(base/filename).resolve()
     if base not in target.parents or not target.is_file(): raise HTTPException(404,"File not found")
-    return FileResponse(target,filename=target.name,media_type="audio/wav")
+    media="audio/midi" if target.suffix.lower()==".mid" else "audio/wav"
+    return FileResponse(target,filename=target.name,media_type=media)
