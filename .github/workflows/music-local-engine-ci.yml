@@ -1,0 +1,30 @@
+name: Browser audio engine checks
+on:
+  push:
+    paths:
+      - "src/public/music-local.js"
+      - "src/public/index.html"
+      - ".github/workflows/music-local-engine-ci.yml"
+  pull_request:
+    paths:
+      - "src/public/music-local.js"
+      - "src/public/index.html"
+      - ".github/workflows/music-local-engine-ci.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  syntax-and-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check browser engine JavaScript syntax
+        run: node --check src/public/music-local.js
+      - name: Verify the local processor is wired into the Nexora panel
+        run: |
+          grep -q 'id="processLocalMusic"' src/public/index.html
+          grep -q 'src="/music-local.js"' src/public/index.html
+          grep -q 'localMusicDownloads' src/public/index.html
