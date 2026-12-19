@@ -93,7 +93,15 @@ $m("processLocalMusic")?.addEventListener("click",async()=>{
   src.buffer=original;bed.buffer=backing;const hp=mix.createBiquadFilter();hp.type="highpass";hp.frequency.value=55;
   const vg=mix.createGain();vg.gain.value=Number($m("studioOriginalGain")?.value??92)/100;const bg=mix.createGain();bg.gain.value=Number($m("studioMasterGain")?.value??62)/100;
   const comp=mix.createDynamicsCompressor();comp.threshold.value=-15;comp.knee.value=18;comp.ratio.value=2.2;comp.attack.value=.008;comp.release.value=.24;
-  src.connect(hp);hp.connect(vg);vg.connect(comp);bed.connect(bg);bg.connect(comp);comp.connect(mix.destination);src.start(0);bed.start(0);
+  const low=mix.createBiquadFilter();low.type="lowshelf";low.frequency.value=160;low.gain.value=Number($m("studioLowEQ")?.value||0);
+  const mid=mix.createBiquadFilter();mid.type="peaking";mid.frequency.value=1200;mid.Q.value=.85;mid.gain.value=Number($m("studioMidEQ")?.value||0);
+  const high=mix.createBiquadFilter();high.type="highshelf";high.frequency.value=7200;high.gain.value=Number($m("studioHighEQ")?.value||0);
+  const impulseLength=Math.floor(SR*2.1),impulse=mix.createBuffer(2,impulseLength,SR);
+  for(let ch=0;ch<2;ch++){const data=impulse.getChannelData(ch);for(let i=0;i<impulseLength;i++){const decay=Math.pow(1-i/impulseLength,2.7);data[i]=(Math.random()*2-1)*decay}}
+  const convolver=mix.createConvolver();convolver.buffer=impulse;const send=mix.createGain();send.gain.value=(Number($m("studioReverb")?.value??18)/100)*.42;
+  const returnGain=mix.createGain();returnGain.gain.value=.72;
+  src.connect(hp);hp.connect(vg);vg.connect(comp);bed.connect(bg);bg.connect(comp);bg.connect(send);send.connect(convolver);convolver.connect(returnGain);returnGain.connect(comp);
+  comp.connect(low);low.connect(mid);mid.connect(high);high.connect(mix.destination);src.start(0);bed.start(0);
   status.textContent="Mezclando voz original e instrumentos…";
   const final=await mix.startRendering(),finalWav=wav(final),bedWav=wav(backing);
   link(out,"mezcla final WAV",finalWav,"nexora_mezcla_final_voz_original.wav");link(out,"acompañamiento instrumental WAV",bedWav,"nexora_acompanamiento.wav");link(out,"arreglo MIDI de cinco pistas",midiFile(a),"nexora_arreglo_5_pistas.mid");
