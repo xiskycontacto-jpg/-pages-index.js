@@ -32,10 +32,32 @@ export default async function handler(req,res) {
   const memoryContext=supremaMemory.map(m=>"["+m.kind+"] "+m.content).join("\n").slice(0,1200);
   try {
     taskRunId=await createTaskRun(task); if(!taskRunId) throw new Error("No se pudo registrar la ejecución en la memoria persistente; se cancela para no perder trazabilidad.");
-    const planner=await ask(ROLES.suprema+" Eres también la directora de un equipo multiagente. Debes delegar trabajo real a especialistas.",
-      'Analiza la misión y elige de 1 a 2 especialistas que aporten trabajo sustancial. Devuelve ÚNICAMENTE JSON válido con esta forma: {"agents":["opportunity-hunter","money-growth"],"reason":"motivo breve"}. IDs permitidos: '+SPECIALISTS.join(", ")+'. No incluyas suprema. Misión: '+task,
-      memoryContext,500);
-    const plan=parsePlan(planner.answer);
+    let plan;
+    let plannerFailure=null;
+    try {
+      const planner=await ask(ROLES.suprema+" Eres también la directora de un equipo multiagente. Debes delegar trabajo real a especialistas. Responde exclusivamente con un objeto JSON compacto, sin Markdown ni texto adicional.",
+        'Elige de 1 a 2 especialistas adecuados para esta misión. Devuelve SOLO este JSON compacto: {"agents":["automation-engineer"],"reason":"motivo breve"}. IDs permitidos: '+SPECIALISTS.join(", ")+'. No incluyas suprema. Misión: '+task,
+        memoryContext,220);
+      plan=parsePlan(planner.answer);
+    } catch(error) {
+      plannerFailure=error?.message||"El planificador no produjo un plan válido.";
+      try {
+        const repair=await ask("Eres un validador de formato JSON. Devuelve exclusivamente un objeto JSON válido, compacto y sin Markdown. No añadas explicaciones.",
+          'Corrige esta salida para que sea JSON válido con la forma {"agents":["automation-engineer"],"reason":"motivo breve"}. Usa únicamente estos IDs: '+SPECIALISTS.join(", ")+'. Si la salida está vacía o incompleta, elige el especialista más adecuado para la misión. MISIÓN: '+task+'\nSALIDA DEFECTUOSA: '+String(plannerFailure).slice(0,500),
+          "",140);
+        plan=parsePlan(repair.answer);
+        plan.reason="Plan recuperado por la validación de formato JSON de SUPREMA. "+plan.reason;
+      } catch(repairError) {
+        const t=task.toLowerCase();
+        let chosen;
+        if(/m[uú]sic|canci[oó]n|audio|voz|mezcl|master|productor|videoclip/.test(t)) chosen=["music-video","automation-engineer"];
+        else if(/venta|cliente|precio|ingreso|negocio|monetiz|oferta/.test(t)) chosen=["opportunity-hunter","money-growth"];
+        else if(/marketing|redes sociales|contenido|publicaci[oó]n|campaña/.test(t)) chosen=["social-media","content-factory"];
+        else if(/c[oó]digo|error|api|conexi[oó]n|integraci[oó]n|despliegue|t[eé]cnico|sistema|agente|nexora|suprema/.test(t)) chosen=["automation-engineer","content-factory"];
+        else chosen=["automation-engineer"];
+        plan={agents:chosen,reason:"Delegación de contingencia seleccionada por reglas locales tras fallar la generación/validación del plan JSON de SUPREMA. Error del planificador: "+String(plannerFailure).slice(0,220)};
+      }
+    }
     const results=[];
     // Sequential specialist calls avoid concurrent bursts against free-provider RPM/TPM quotas.
     for(const agent of plan.agents) {
