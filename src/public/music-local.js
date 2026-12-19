@@ -1,0 +1,75 @@
+const $m=id=>document.getElementById(id);
+const SR=44100;
+function chord(bar){return [{root:47,iv:[0,3,7]},{root:43,iv:[0,4,7]},{root:50,iv:[0,4,7]},{root:45,iv:[0,4,7]}][bar%4]}
+function energy(bar,bars){const p=bar/Math.max(1,bars-1);if(p<.08)return .55;if((p>.28&&p<.48)||(p>.68&&p<.88))return 1;if(p>.92)return .55;return .72}
+function arrange(duration,bpm=72){
+ const beat=60/bpm,barSec=beat*4,bars=Math.ceil(duration/barSec);
+ const tracks=[
+  {name:"Piano",id:"acoustic_grand_piano",gain:.68,notes:[]},
+  {name:"Guitarra acústica",id:"acoustic_guitar_steel",gain:.42,notes:[]},
+  {name:"Cuerdas",id:"string_ensemble_1",gain:.28,notes:[]},
+  {name:"Bajo",id:"electric_bass_finger",gain:.38,notes:[]},
+  {name:"Percusión suave",id:"synth_drum",gain:.14,notes:[]}
+ ];
+ const add=(t,p,s,d,v)=>{if(s<duration)t.notes.push({p,s,d:Math.min(d,duration-s),v:Math.round(v)})};
+ for(let b=0;b<bars;b++){
+  const c=chord(b),t=b*barSec,e=energy(b,bars),tri=c.iv.map(x=>c.root+x);
+  const arp=[tri[0]+12,tri[2]+12,tri[1]+12,tri[2]+12,tri[0]+24,tri[1]+12,tri[2]+12,tri[1]+12];
+  arp.forEach((p,i)=>add(tracks[0],p,t+i*beat/2,beat*.42,38+e*28));
+  tri.forEach((p,i)=>add(tracks[1],p+12,t+i*.018,beat*.66,24+e*25));
+  tri.forEach((p,i)=>{if(b%2===0)add(tracks[2],p+24,t,barSec*1.85,20+e*24)});
+  add(tracks[3],c.root-12,t,beat*.88,34+e*24);
+  add(tracks[3],c.root-5,t+beat*2,beat*.78,28+e*20);
+  if(b>=4&&b<bars-2){[0,2].forEach(x=>add(tracks[4],36,t+x*beat,.11,14+e*16));[1,3].forEach(x=>add(tracks[4],38,t+x*beat,.09,10+e*12));}
+ }
+ return {bpm,bars,duration,tracks};
+}
+function wav(buffer){
+ const frames=buffer.length,channels=2,bytes=2,size=frames*channels*bytes,ab=new ArrayBuffer(44+size),v=new DataView(ab);
+ const str=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+ str(0,"RIFF");v.setUint32(4,36+size,true);str(8,"WAVE");str(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,buffer.sampleRate,true);v.setUint32(28,buffer.sampleRate*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);str(36,"data");v.setUint32(40,size,true);
+ const l=buffer.getChannelData(0),r=buffer.numberOfChannels>1?buffer.getChannelData(1):l;let p=44;
+ for(let i=0;i<frames;i++){for(const x0 of [l[i],r[i]]){const x=Math.max(-1,Math.min(1,x0));v.setInt16(p,x<0?x*32768:x*32767,true);p+=2}}
+ return new Blob([ab],{type:"audio/wav"});
+}
+function midiFile(a){
+ const enc=new TextEncoder(),vlq=n=>{let x=Math.max(0,Math.floor(n)),o=[x&127];while((x>>=7)>0)o.unshift((x&127)|128);return o};
+ const u32=n=>[(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255],chunk=(tag,d)=>[...enc.encode(tag),...u32(d.length),...d],tempo=Math.round(60000000/a.bpm),ppq=480;
+ const tracks=a.tracks.map((t,i)=>{let ev=[];const add=(tick,data)=>ev.push({tick,data});const nm=enc.encode(t.name);add(0,[255,3,...vlq(nm.length),...nm]);if(i===0)add(0,[255,81,3,(tempo>>16)&255,(tempo>>8)&255,tempo&255]);const ch=i===4?9:i,program=[0,25,48,33,118][i];if(i!==4)add(0,[192|ch,program]);for(const n of t.notes){const on=Math.round(n.s/(60/a.bpm)*ppq),off=Math.round((n.s+n.d)/(60/a.bpm)*ppq);add(on,[144|ch,n.p,n.v]);add(Math.max(on+1,off),[128|ch,n.p,0])}ev.sort((x,y)=>x.tick-y.tick);let last=0,d=[];for(const x of ev){d.push(...vlq(x.tick-last),...x.data);last=x.tick}d.push(0,255,47,0);return chunk("MTrk",d)});
+ return new Blob([new Uint8Array([...chunk("MThd",[0,1,0,tracks.length,1,224]),...tracks.flat()])],{type:"audio/midi"});
+}
+function link(box,label,blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.textContent="Descargar "+label;a.style.cssText="display:block;margin:9px 0;color:#9fc0ff;font-weight:700";box.appendChild(a)}
+async function mp3(buffer){
+ const mod=await import("https://esm.sh/lamejs@1.2.1"),L=mod.default||mod,E=mod.Mp3Encoder||L.Mp3Encoder;if(!E)throw Error("Codificador MP3 no disponible");
+ const enc=new E(2,buffer.sampleRate,320),l=buffer.getChannelData(0),r=buffer.getChannelData(1),parts=[];
+ for(let i=0;i<buffer.length;i+=1152){const n=Math.min(1152,buffer.length-i),a=new Int16Array(n),b=new Int16Array(n);for(let j=0;j<n;j++){a[j]=Math.max(-32768,Math.min(32767,l[i+j]*32767));b[j]=Math.max(-32768,Math.min(32767,r[i+j]*32767))}const x=enc.encodeBuffer(a,b);if(x.length)parts.push(x)}
+ const tail=enc.flush();if(tail.length)parts.push(tail);return new Blob(parts,{type:"audio/mpeg"});
+}
+$m("processLocalMusic")?.addEventListener("click",async()=>{
+ const btn=$m("processLocalMusic"),status=$m("localMusicStatus"),out=$m("localMusicDownloads"),preview=$m("localMusicPreview"),file=$m("musicFile")?.files?.[0];
+ btn.disabled=true;out.replaceChildren();preview.replaceChildren();
+ try{
+  if(!file)throw Error("Selecciona primero tu archivo de audio.");
+  if(file.size>130*1024*1024)throw Error("El archivo supera el límite local de 130 MB.");
+  status.textContent="Leyendo el audio en este dispositivo…";
+  const decoder=new AudioContext({sampleRate:SR});let original;try{original=await decoder.decodeAudioData(await file.arrayBuffer())}finally{await decoder.close()}
+  if(original.duration<10||original.duration>600)throw Error("La duración debe estar entre 10 segundos y 10 minutos.");
+  const a=arrange(original.duration),ctx=new OfflineAudioContext(2,Math.ceil(original.duration*SR),SR),Soundfont=(await import("https://esm.sh/soundfont-player@0.12.0")).default,loaded=[];
+  for(const t of a.tracks){status.textContent="Cargando instrumentos: "+t.name;const bus=ctx.createGain();bus.gain.value=t.gain;bus.connect(ctx.destination);const inst=await Soundfont.instrument(ctx,t.id,{soundfont:"FluidR3_GM",format:"mp3",destination:bus});loaded.push({t,inst})}
+  for(const x of loaded)for(const n of x.t.notes)x.inst.play(n.p,n.s,n.d,{gain:n.v/127});
+  status.textContent="Renderizando instrumentos… no cierres esta pestaña.";
+  const backing=await ctx.startRendering(),mix=new OfflineAudioContext(2,Math.ceil(original.duration*SR),SR),src=mix.createBufferSource(),bed=mix.createBufferSource();
+  src.buffer=original;bed.buffer=backing;const hp=mix.createBiquadFilter();hp.type="highpass";hp.frequency.value=55;
+  const vg=mix.createGain();vg.gain.value=.92;const bg=mix.createGain();bg.gain.value=.62;
+  const comp=mix.createDynamicsCompressor();comp.threshold.value=-15;comp.knee.value=18;comp.ratio.value=2.2;comp.attack.value=.008;comp.release.value=.24;
+  src.connect(hp);hp.connect(vg);vg.connect(comp);bed.connect(bg);bg.connect(comp);comp.connect(mix.destination);src.start(0);bed.start(0);
+  status.textContent="Mezclando voz original e instrumentos…";
+  const final=await mix.startRendering(),finalWav=wav(final),bedWav=wav(backing);
+  link(out,"mezcla final WAV",finalWav,"nexora_mezcla_final_voz_original.wav");link(out,"acompañamiento instrumental WAV",bedWav,"nexora_acompanamiento.wav");link(out,"arreglo MIDI de cinco pistas",midiFile(a),"nexora_arreglo_5_pistas.mid");
+  try{status.textContent="Codificando MP3 320 kbps…";link(out,"mezcla final MP3 320 kbps",await mp3(final),"nexora_mezcla_final_320kbps.mp3")}catch(e){status.textContent="WAV y MIDI listos; MP3 no disponible en este navegador: "+e.message}
+  const audio=document.createElement("audio");audio.controls=true;audio.src=URL.createObjectURL(finalWav);audio.style.width="100%";preview.appendChild(audio);
+  const note=document.createElement("p");note.className="muted";note.textContent="La mezcla conserva la grabación original completa (voz y guitarra juntas); no es una voz aislada. El acompañamiento Bm–G–D–A a 72 BPM es una propuesta inicial, no una transcripción verificada. Todo el proceso se ejecuta en este navegador.";preview.appendChild(note);
+  status.textContent="Proceso terminado. Descarga y escucha los archivos antes de dar la mezcla por final.";
+ }catch(e){status.textContent="No se pudo completar: "+(e.message||String(e))}
+ finally{btn.disabled=false}
+});
