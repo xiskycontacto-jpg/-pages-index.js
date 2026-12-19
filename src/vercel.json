@@ -1,1 +1,26 @@
-{"functions":{"api/run.js":{"maxDuration":300},"api/orchestrate.js":{"maxDuration":300},"api/image.js":{"maxDuration":180}}}
+{
+  "functions": {
+    "api/run.js": {
+      "maxDuration": 300
+    },
+    "api/orchestrate.js": {
+      "maxDuration": 300
+    },
+    "api/image.js": {
+      "maxDuration": 180
+    }
+  },
+  "daemons": {
+    "music-audio": {
+      "root": "worker/audio/",
+      "entrypoint": "Dockerfile",
+      "command": [
+        "python",
+        "daemon.py"
+      ],
+      "instances": {
+        "fra1": 0
+      }
+    }
+  }
+}
