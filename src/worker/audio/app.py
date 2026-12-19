@@ -56,14 +56,21 @@ def run_job(job_id, payload):
         if duration<=0 or duration>3600: raise RuntimeError("Audio duration must be between 1 second and 60 minutes")
         wav=folder/"source.wav"
         subprocess.run(["ffmpeg","-y","-i",str(source),"-vn","-ac","2","-ar","44100","-c:a","pcm_s24le",str(wav)],check=True,capture_output=True,timeout=600)
-        update(job_id,"processing","stem_separation")
-        outdir=folder/"stems"
-        subprocess.run(["python","-m","demucs.separate","-n","htdemucs","-o",str(outdir),str(wav)],check=True,capture_output=True,text=True,timeout=7200)
-        candidates=list(outdir.rglob("*.wav"))
-        if not candidates: raise RuntimeError("Demucs finished without producing stems")
         final=folder/"delivery"; final.mkdir(exist_ok=True)
         shutil.copy2(wav,final/"original_source.wav")
-        for stem in candidates: shutil.copy2(stem,final/stem.name)
+        update(job_id,"processing","stem_separation")
+        outdir=folder/"stems"
+        candidates=[]
+        separation_error=None
+        try:
+            subprocess.run(["python","-m","demucs.separate","-n","htdemucs","-o",str(outdir),str(wav)],check=True,capture_output=True,text=True,timeout=7200)
+            candidates=list(outdir.rglob("*.wav"))
+            if not candidates:
+                separation_error="Demucs finished without producing stems"
+        except Exception as exc:
+            separation_error=str(exc)[:1000]
+        for stem in candidates:
+            shutil.copy2(stem,final/stem.name)
         update(job_id,"processing","arrangement")
         bpm=max(50,min(140,int(payload.get("bpm",76))))
         duration_bars=math.ceil(duration/(240.0/bpm))
@@ -94,7 +101,7 @@ def run_job(job_id, payload):
                 files.append({"name":p.name,"size":p.stat().st_size,"url":f"{BASE_URL}/files/{job_id}/{p.name}"})
         result={"duration_seconds":duration,"source_sample_rate":44100,"preserve_original_voice":True,
           "original_source":"original_source.wav","stems":[f["name"] for f in files if f["name"] not in {"reference_master.wav","arrangement.mid","original_source.wav"}],
-          "files":files,"arrangement":arrangement,"instrument_render":render_info,"mix":mix_info,
+          "files":files,"arrangement":arrangement,"stem_separation":{"status":"completed" if candidates else "unavailable","error":separation_error},"instrument_render":render_info,"mix":mix_info,
           "mastering_status":"loudness_normalized_reference_only"}
         update(job_id,"completed","delivery",result)
     except Exception as e:
