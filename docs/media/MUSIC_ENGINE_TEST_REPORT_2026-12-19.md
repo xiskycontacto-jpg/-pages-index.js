@@ -1,7 +1,7 @@
 # Prueba inicial del motor musical — 19-12-2026
 
 ## Archivo de entrada
-- Fuente: `maqueta_audio_original.wav` (extraída de la grabación original compartida).
+- Fuente: `maqueta_audio_original.wav`.
 - Duración: 269.421 s (4:29.4).
 - Formato: PCM 24-bit, 48 kHz, estéreo.
 - El original se conserva intacto.
@@ -14,27 +14,29 @@
 ## Resultado de la prueba MIDI local
 - Generado y reabierto correctamente con pretty_midi.
 - Duración MIDI: 269.867 s, aproximadamente la duración de la grabación.
-- Pistas de la prueba inicial: Piano (324 notas), Strings (123), Warm Bass (81), Soft Drums (972). La siguiente versión del motor añade una quinta pista de guitarra acústica sampleada; aún no se ha ejecutado la prueba de render del contenedor.
+- La prueba inicial tenía cuatro pistas (Piano 324 notas, Strings 123, Warm Bass 81, Soft Drums 972). La versión de motor actual añade una quinta pista de guitarra acústica sampleada.
 - MIDI: `arreglo_prueba_Bm_G_D_A.mid`.
 - El nombre General MIDI del bajo se corrigió a `Electric Bass (finger)`.
 
-## Cambios de motor registrados en GitHub
-- El worker ahora intenta localizar FluidR3Mono_GM.sf3 automáticamente o usa `NEXORA_SOUNDFONT_PATH`.
-- El Dockerfile instala FluidSynth y el paquete Debian `fluidr3mono-gm-soundfont`, cuyo banco Fluid R3 Mono se distribuye bajo MIT. El aviso de copyright del paquete se adjunta a la entrega cuando está disponible.
-- El build de Docker incluye una prueba de humo que compila Python, genera MIDI y exige renderizar un WAV con FluidSynth.
-- El worker conserva el original, continúa si Demucs falla, intenta generar cinco pistas muestreadas (piano, guitarra acústica, cuerdas, bajo y batería) y mezcla el stem vocal separado cuando existe.
-- La salida prevista incluye WAV master, MP3 320 kbps codificado desde el master, MIDI, original y stems. La ruta de descarga de Nexora admite WAV, MIDI, MP3 y aviso de licencia.
+## Cambios añadidos al motor
+- FluidSynth + FluidR3Mono_GM.sf3 para renderizar piano, guitarra acústica, cuerdas, bajo y batería desde MIDI.
+- Dockerfile con prueba de humo que compila el worker, genera MIDI de cinco pistas y exige un WAV renderizado.
+- Worker preparado como daemon de Vercel Queues; el job y el estado se guardan en Vercel Blob privado. Se elimina la dependencia de Neon y de un endpoint HTTP de worker.
+- Los archivos finales se suben a Blob privado; el panel los consulta y descarga con su clave.
+- La configuración del daemon está a cero instancias y la API rechaza nuevos trabajos hasta que se autorice su activación.
 
-## Límites que siguen pendientes de verificación
-- No se ha construido aquí la imagen Docker ni ejecutado el worker en un host persistente; la prueba de humo está añadida al Dockerfile, pero no se declara pasada.
+## Límites que siguen pendientes
+- La imagen Docker aún no tiene una construcción confirmada; GitHub Actions está ejecutando la prueba.
 - Demucs no pudo descargar sus pesos en la prueba local por falta de conectividad; no hay stems reales generados en esa prueba.
-- No se ha comprobado todavía el render FluidSynth en el contenedor final ni la calidad auditiva de la mezcla con la voz del usuario.
-- La cadena actual es un premaster técnico con compresión y loudness objetivo; no equivale a una masterización profesional revisada por oído.
-- El worker requiere un servicio de contenedor persistente con almacenamiento y variables seguras. Vercel serverless por sí solo no sustituye ese worker.
+- No se ha comprobado el render FluidSynth en el contenedor final ni la calidad auditiva de la mezcla con la voz del usuario.
+- El código mezcla la voz original aislada solo si Demucs entrega el stem vocals. Si no, entrega una previsualización claramente identificada, no una falsa mezcla final.
+- La cadena actual es un premaster automático, no masterización profesional revisada por oído.
+- El daemon no se ha arrancado; Vercel Daemons puede consumir cuotas/costes según el plan. Se mantiene pausado y no se ha autorizado gasto.
+- Falta que el usuario establezca `NEXORA_UPLOAD_PASSWORD`.
 
 ## Artefactos de la prueba inicial
-- `partitura_guia_arreglo_prueba.pdf`: guía armónica por compases, pistas y advertencias; no es transcripción nota-por-nota de la voz.
-- `arreglo_prueba_Bm_G_D_A.mid`: cuatro pistas MIDI editables.
+- `partitura_guia_arreglo_prueba.pdf`: guía armónica por compases y pistas; no es transcripción nota-por-nota de la voz.
+- `arreglo_prueba_Bm_G_D_A.mid`: cuatro pistas MIDI de la prueba inicial.
 
 ## Conclusión
-La prueba inicial confirma el generador MIDI multipista local. Los cambios de código preparan el render con instrumentos muestreados y la entrega vocal, pero todavía no confirman una producción final reproducible de extremo a extremo. No se ha contratado ningún servicio de pago.
+La prueba inicial confirma el generador MIDI multipista local. El código actual prepara una cadena completa con instrumentos sampleados, cola duradera, separación vocal, mezcla y exportación privada. Todavía no confirma una producción final reproducible de extremo a extremo. No se ha contratado ningún servicio de pago ni se ha activado el worker.
