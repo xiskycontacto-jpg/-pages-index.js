@@ -1,0 +1,26 @@
+name: Audio worker build test
+on:
+  push:
+    paths:
+      - "src/worker/audio/**"
+      - ".github/workflows/audio-worker-ci.yml"
+  pull_request:
+    paths:
+      - "src/worker/audio/**"
+      - ".github/workflows/audio-worker-ci.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-audio-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build and smoke-test sampled instrument renderer
+        uses: docker/build-push-action@v6
+        with:
+          context: ./src/worker/audio
+          file: ./src/worker/audio/Dockerfile
+          push: false
+          tags: nexora-audio-worker:ci
