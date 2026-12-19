@@ -1,5 +1,5 @@
 from __future__ import annotations
-import os, json, uuid, shutil, sqlite3, subprocess, threading, time
+import os, json, uuid, shutil, sqlite3, subprocess, threading, time, math
 from pathlib import Path
 from typing import Any
 import requests
@@ -62,10 +62,14 @@ def run_job(job_id, payload):
         candidates=list(outdir.rglob("*.wav"))
         if not candidates: raise RuntimeError("Demucs finished without producing stems")
         final=folder/"delivery"; final.mkdir(exist_ok=True)
+        shutil.copy2(wav,final/"original_source.wav")
         for stem in candidates: shutil.copy2(stem,final/stem.name)
         update(job_id,"processing","arrangement")
-        arrangement=build_arrangement(final,bpm=payload.get("bpm",76),
-            progression=payload.get("chord_progression"),bars=payload.get("bars",16))
+        bpm=max(50,min(140,int(payload.get("bpm",76))))
+        duration_bars=math.ceil(duration/(240.0/bpm))
+        bars=payload.get("bars") or min(128,max(4,duration_bars))
+        arrangement=build_arrangement(final,bpm=bpm,
+            progression=payload.get("chord_progression"),bars=bars)
         render_info={"status":"midi_only"}
         if arrangement.get("midi_path"):
             render_info=render_midi(Path(arrangement["midi_path"]),final/"instrumental_bed.wav")
@@ -89,7 +93,7 @@ def run_job(job_id, payload):
             if p.is_file() and p.suffix.lower() in {".wav",".mid"}:
                 files.append({"name":p.name,"size":p.stat().st_size,"url":f"{BASE_URL}/files/{job_id}/{p.name}"})
         result={"duration_seconds":duration,"source_sample_rate":44100,"preserve_original_voice":True,
-          "stems":[f["name"] for f in files if f["name"] not in {"reference_master.wav","arrangement.mid"}],
+          "original_source":"original_source.wav","stems":[f["name"] for f in files if f["name"] not in {"reference_master.wav","arrangement.mid","original_source.wav"}],
           "files":files,"arrangement":arrangement,"instrument_render":render_info,"mix":mix_info,
           "mastering_status":"loudness_normalized_reference_only"}
         update(job_id,"completed","delivery",result)
