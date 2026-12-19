@@ -52,3 +52,12 @@ Se añade `src/public/music-local.js` y se conecta desde `src/public/index.html`
 - El motor es una primera versión local. Debe probarse con la grabación real en el navegador objetivo antes de declararlo validado.
 
 La arquitectura de Vercel Queues/Daemons permanece apagada y no es necesaria para esta ruta local.
+
+
+## Estudio de grabación Nexora — interfaz de trabajo (19-12-2026)
+- El panel de Music & Video Producer se ha convertido en una primera estación de trabajo: grabación de micrófono mediante MediaRecorder, importación local, visualización de forma de onda, tempo ajustable, cuatro progresiones armónicas seleccionables, tres caracteres de arreglo y mesa de mezclas con mute/ganancia independiente para piano, guitarra, cuerdas, bajo y batería.
+- Los controles de volumen de la maqueta original y del acompañamiento afectan al render final. El motor local sigue generando WAV estéreo, WAV de acompañamiento, MIDI multipista, y MP3 si el codificador del navegador carga correctamente.
+- Archivos: `src/public/music-studio-ui.js` (captura de micrófono y forma de onda), `src/public/music-local.js` (arreglo/render), `src/public/index.html` (estación de trabajo).
+- La batería se sintetiza en Web Audio (bombo, caja y charles) y no requiere cargar un patch de batería de SoundFont.
+- Estado: código integrado en la rama principal y CI ampliado para revisar sintaxis y cableado. Falta validar grabación/render en navegador real y desplegar en un alojamiento autorizado para uso comercial. No se debe considerar aún un estudio de producción profesional validado.
+- Límites actuales: no hay grabación multipista simultánea, edición no destructiva, separación de voz, corrección de afinación, automatización de volumen, plugins VST/AU ni masterización auditiva profesional. La grabación de micrófono requiere permiso y HTTPS.
