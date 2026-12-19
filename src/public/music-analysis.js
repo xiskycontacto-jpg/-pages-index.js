@@ -47,10 +47,41 @@ async function analyse(file){
  const clean=chords.filter((x,i)=>i===0||x!==chords[i-1]);
  return {bpm,key,chords:clean,chroma,confidence:key.confidence,duration:buffer.duration};
 }
+function buildScoutOpinion(result){
+ const chords=result.chords||[],unique=[...new Set(chords)],counts=new Map();
+ for(const ch of chords)counts.set(ch,(counts.get(ch)||0)+1);
+ const repeated=[...counts.entries()].filter(([,n])=>n>1).sort((a,b)=>b[1]-a[1]);
+ const repetition=chords.length?1-unique.length/chords.length:0;
+ const bpm=result.bpm,tempoLabel=bpm<78?"lento / balada":bpm<105?"medio / pop orgánico":bpm<125?"medio-rápido / pop con pulso":"rápido / enérgico";
+ const key=NOTES[result.key.root]+" "+(result.key.mode==="minor"?"menor":"mayor");
+ const mood=result.key.mode==="minor"?"La tonalidad candidata menor puede favorecer una lectura íntima, nostálgica o cinematográfica; no obliga a que la producción sea triste.":"La tonalidad candidata mayor puede admitir una lectura luminosa, cálida o épica según melodía y letra.";
+ const routes=bpm<85?[
+ "Balada contemporánea: piano cercano, guitarra conservada, bajo cálido y cuerdas que entren gradualmente.",
+ "Pop cinematográfico: pulso de batería contenido, armonías amplias y un último estribillo que crezca.",
+ "Versión desnuda: voz y guitarra al frente, piano selectivo y silencios para que la letra respire."
+ ]:bpm<118?[
+ "Pop orgánico: batería definida, bajo melódico y guitarras con un motivo reconocible.",
+ "Balada a medio tiempo: reducir la sensación rítmica a la mitad y abrir espacio a la voz.",
+ "Pop alternativo: cambiar textura y patrón de batería para crear contraste sin tocar la melodía vocal."
+ ]:[
+ "Pop de energía: conservar el pulso, reforzar el groove y hacer más memorable el motivo instrumental.",
+ "Medio tiempo: probar una interpretación más amplia para dar peso emocional al estribillo.",
+ "Acústico íntimo: retirar capas y dejar que la interpretación original sea el gancho."
+ ];
+ const pattern=repeated.length?repeated.slice(0,3).map(([ch,n])=>ch+" ("+n+" bloques)").join(", "):"No aparece repetición clara en los bloques analizados.";
+ const confidence=result.confidence>.28?"moderada":"baja";
+ return "INFORME DEL CAZATALENTOS · PRIMERA ESCUCHA ANALÍTICA\n\n"+
+ "Mi opinión provisional: todavía no daría un sí o un no comercial. Hay que escuchar la melodía vocal y el estribillo; el análisis automático por sí solo no puede juzgar emoción, interpretación ni gancho. Sí podemos decidir qué pruebas de producción merecen hacerse.\n\n"+
+ "FICHA MUSICAL\nTempo estimado: "+bpm+" BPM ("+tempoLabel+").\nTonalidad candidata: "+key+"; confianza del detector: "+confidence+".\nAcordes aproximados por bloques de 8 s: "+chords.join(" · ")+".\nVariedad armónica observada: "+unique.length+" acordes distintos; repetición de etiquetas: "+Math.round(repetition*100)+"%.\nAcordes recurrentes: "+pattern+".\n\n"+
+ "LECTURA DE PRODUCTOR\n"+mood+" La repetición armónica puede ayudar a crear familiaridad, pero no demuestra que exista un estribillo pegadizo.\n\n"+
+ "TRES DIRECCIONES QUE YO PROBARÍA\n1. "+routes[0]+"\n2. "+routes[1]+"\n3. "+routes[2]+"\n\n"+
+ "PRUEBA DE GANCHO PENDIENTE\nHay que localizar la frase que se recuerda después de una escucha, comprobar si el estribillo llega con suficiente contraste, si el título/frase principal se entiende y si la melodía tiene un motivo reconocible. Este módulo aún no transcribe ni evalúa la melodía vocal; no voy a inventar una puntuación.\n\n"+
+ "CRITERIO DE ÉXITO\nNo copiar éxitos: buscar equilibrio entre familiaridad y rasgo propio. La investigación sobre canciones de Billboard encuentra que la diferenciación óptima importa junto con el contexto, y que no existe una fórmula que garantice un hit. La repetición lírica puede favorecer la fluidez y la memorabilidad, pero no basta por sí sola.\n\n"+
+ "SIGUIENTE DECISIÓN\nEscuchar original y tres maquetas A/B, manteniendo intacta la voz. El artista decide qué emoción, frase y elementos no se pueden tocar; yo defenderé una recomendación con argumentos y aceptaré correcciones.";
+}
 function show(result){
  const box=$("studioAnalysisResult");if(!box)return;
- const confidence=result.confidence>.28?"orientativa con confianza moderada":"de baja confianza; conviene confirmarla escuchando";
- box.textContent="Análisis automático (orientativo)\nTempo estimado: "+result.bpm+" BPM · Tonalidad candidata: "+NOTES[result.key.root]+" "+(result.key.mode==="minor"?"menor":"mayor")+" ("+confidence+").\nAcordes detectados por bloques de unos 8 segundos: "+result.chords.join(" · ")+".\n\nImportante: la grabación conserva voz y guitarra mezcladas. El análisis puede confundir acordes por la melodía, afinación o rasgueo; úsalo como punto de partida, no como verdad musical.";
+ box.textContent="ANÁLISIS MUSICAL\nTempo estimado: "+result.bpm+" BPM · Tonalidad candidata: "+NOTES[result.key.root]+" "+(result.key.mode==="minor"?"menor":"mayor")+".\nAcordes aproximados: "+result.chords.join(" · ")+".\n\n"+buildScoutOpinion(result)+"\n\nAviso: voz y guitarra siguen mezcladas. La estimación armónica puede confundirse por la melodía, afinación o rasgueo.";
  const tempo=$("studioBpm");if(tempo){tempo.value=Math.max(Number(tempo.min),Math.min(Number(tempo.max),result.bpm));$("studioBpmValue").textContent=tempo.value+" BPM"}
 }
 $("analyseMusic")?.addEventListener("click",async()=>{
