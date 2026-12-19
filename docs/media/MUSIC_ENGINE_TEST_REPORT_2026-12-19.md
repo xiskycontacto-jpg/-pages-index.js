@@ -26,13 +26,14 @@
 - La configuración del daemon está a cero instancias y la API rechaza nuevos trabajos hasta que se autorice su activación.
 
 ## Límites que siguen pendientes
-- La imagen Docker aún no tiene una construcción confirmada; GitHub Actions está ejecutando la prueba.
+- La primera construcción Docker terminó correctamente en GitHub Actions (run 50482270492): instaló FFmpeg/FluidSynth/FluidR3Mono, generó el MIDI de cinco pistas y renderizó el WAV de humo. Después se reforzó el Dockerfile para importar el daemon y se añadieron los SDK Python Blob/Queues; esa última variante aún necesita otra ejecución CI.
 - Demucs no pudo descargar sus pesos en la prueba local por falta de conectividad; no hay stems reales generados en esa prueba.
 - No se ha comprobado el render FluidSynth en el contenedor final ni la calidad auditiva de la mezcla con la voz del usuario.
 - El código mezcla la voz original aislada solo si Demucs entrega el stem vocals. Si no, entrega una previsualización claramente identificada, no una falsa mezcla final.
 - La cadena actual es un premaster automático, no masterización profesional revisada por oído.
-- El daemon no se ha arrancado; Vercel Daemons puede consumir cuotas/costes según el plan. Se mantiene pausado y no se ha autorizado gasto.
+- El daemon no se ha arrancado. La cuenta vinculada es Hobby, restringida a uso personal/no comercial. Nexora es un producto empresarial, así que no lo activamos bajo ese plan. Pro cuesta 20 USD/mes y su crédito incluido puede cubrir parte del uso, pero supondría una suscripción; no se ha aprobado ni realizado ese cambio.
 - Falta que el usuario establezca `NEXORA_UPLOAD_PASSWORD`.
+- El proyecto Vercel solo muestra `BLOB_READ_WRITE_TOKEN` entre las variables comprobadas; no se ha creado ni leído ningún secreto nuevo.
 
 ## Artefactos de la prueba inicial
 - `partitura_guia_arreglo_prueba.pdf`: guía armónica por compases y pistas; no es transcripción nota-por-nota de la voz.
