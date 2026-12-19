@@ -54,11 +54,18 @@ export default async function handler(req,res) {
   if(req.method!=="POST") return json(res,405,{ok:false,error:"Método no permitido"});
   const body=req.body||{};
   if(body.action!=="create") return json(res,400,{ok:false,error:"Acción no válida. Usa action=create."});
-  const inputUrl=safeHttpsUrl(body.input_url);
-  if(!inputUrl) return json(res,400,{ok:false,error:"Se requiere input_url HTTPS de un archivo de audio accesible. La carga directa desde Nexora aún requiere configurar el almacenamiento."});
+  const pathname=String(body.pathname||"");
+  if(!pathname||pathname.length>1000) return json(res,400,{ok:false,error:"Primero sube un archivo desde el Estudio musical."});
   const worker=process.env.AUDIO_WORKER_URL, token=process.env.AUDIO_WORKER_TOKEN;
   if(!worker||!token) return json(res,503,{ok:false,error:"Motor de audio no conectado: faltan AUDIO_WORKER_URL y AUDIO_WORKER_TOKEN. No se ha iniciado ningún procesamiento.",capabilities:await capabilities()});
   const id=crypto.randomUUID();
+  const host=process.env.VERCEL_URL||process.env.VERCEL_BRANCH_URL||process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  if(!host) return json(res,503,{ok:false,error:"No se pudo determinar la dirección segura de Nexora."});
+  const sqlForUpload=await ensure();
+  const uploads=await sqlForUpload`SELECT id,pathname FROM nexora_music_uploads WHERE pathname=${pathname} LIMIT 1`;
+  if(!uploads.length) return json(res,404,{ok:false,error:"No se encuentra el archivo privado. Vuelve a subirlo."});
+  const uploadId=uploads[0].id;
+  const inputUrl="https://"+host+"/api/music-file?id="+encodeURIComponent(uploadId);
   const request={
     style:String(body.style||"balada emotiva").slice(0,120),
     preserve_original_voice:body.preserve_original_voice!==false,
