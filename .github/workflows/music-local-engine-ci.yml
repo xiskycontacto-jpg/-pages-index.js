@@ -3,8 +3,12 @@ on:
   push:
     paths:
       - "src/public/music-local.js"
+      - "src/public/video-studio.js"
+      - "src/api/video.js"
       - "src/public/music-studio-ui.js"
       - "src/public/music-analysis.js"
+      - "src/public/video-studio.js"
+      - "src/api/video.js"
       - "src/public/index.html"
       - "src/api/run.js"
       - ".github/workflows/music-local-engine-ci.yml"
@@ -24,6 +28,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check Nexora video API syntax
+        run: node --check src/api/video.js
+      - name: Check Nexora video studio syntax
+        run: node --check src/public/video-studio.js
       - name: Check browser engine JavaScript syntax
         run: node --check src/public/music-local.js
       - name: Check musical analysis module syntax
@@ -48,3 +56,7 @@ jobs:
           grep -q 'id="studioBpm"' src/public/index.html
           grep -q 'data-track="piano"' src/public/index.html
           grep -q 'localMusicDownloads' src/public/index.html
+          grep -q 'id="videoPanel"' src/public/index.html
+          grep -q 'id="createVideo"' src/public/index.html
+          grep -q 'src="/video-studio.js"' src/public/index.html
+          grep -q 'Nexora Video Studio' src/api/video.js
