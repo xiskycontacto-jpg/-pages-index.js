@@ -30,6 +30,8 @@ jobs:
           node-version: 22
       - name: Check Nexora video API syntax
         run: node --check src/api/video.js
+      - name: Test Nexora video storyboard API
+        run: node --test src/api/video.test.js
       - name: Check Nexora video studio syntax
         run: node --check src/public/video-studio.js
       - name: Check browser engine JavaScript syntax
