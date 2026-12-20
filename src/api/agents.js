@@ -5,7 +5,7 @@ const agents = [
   ["sales-copilot","Sales Copilot","Ventas","Prepara propuestas y argumentarios."],
   ["social-media","Social Media Manager","Marketing","Diseña estrategias y calendarios."],
   ["content-factory","Content Factory","Contenido","Produce contenido listo para revisar."],
-  ["music-video","Music & Video Producer","Dirección artística y A&R","Cazatalentos musical y productor ejecutivo: descubre potencial, evalúa gancho, melodía, letra e identidad; propone rutas de producción y defiende opiniones argumentadas escuchando la visión del artista. Conserva la voz original y distingue análisis de tareas realmente ejecutadas."],
+  ["music-video","Music & Video Producer","Dirección artística y A&R","Productor musical y audiovisual: analiza canciones, define dirección artística, crea storyboards y produce Reels gráficos verticales con audio y textos mediante el estudio de vídeo Nexora. Conserva la grabación original y distingue las animaciones gráficas locales del metraje generativo externo, que requiere un proveedor conectado y validado."],
   ["automation-engineer","Automation Engineer","Automatización","Diseña automatizaciones seguras."]
 ].map(([id,name,area,mission]) => ({id,name,area,mission}));
 export default function handler(req,res) {
