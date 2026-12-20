@@ -103,7 +103,7 @@ async function render() {
   const lyrics = $v("videoLyrics").value;
   const button = $v("createVideo");
   state.busy = true; button.disabled = true; $v("videoDownloads").replaceChildren(); $v("videoPreview").replaceChildren();
-  let audioContext, audioElement, recorder, raf;
+  let audioContext, audioElement, recorder, mediaStream, raf;
   try {
     status("1/5 · Nexora está diseñando las escenas…");
     const planned = await requestPlan(title, artist, mood, duration, lyrics);
@@ -114,16 +114,16 @@ async function render() {
     const actualDuration = Math.min(duration, audioElement.duration - start);
     if (actualDuration < 5) throw new Error("El fragmento disponible es demasiado corto.");
     const canvas = $v("videoCanvas"), ctx = canvas.getContext("2d", { alpha: false });
-    const stream = canvas.captureStream(30);
+    mediaStream = canvas.captureStream(30);
     audioContext = new AudioContext();
     const source = audioContext.createMediaElementSource(audioElement);
     const destination = audioContext.createMediaStreamDestination();
     source.connect(destination); source.connect(audioContext.destination);
-    destination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
+    destination.stream.getAudioTracks().forEach(track => mediaStream.addTrack(track));
     const mime = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
     if (!mime) throw new Error("Este navegador no permite grabar vídeo WebM.");
     const chunks = [];
-    recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5000000, audioBitsPerSecond: 192000 });
+    recorder = new MediaRecorder(mediaStream, { mimeType: mime, videoBitsPerSecond: 5000000, audioBitsPerSecond: 192000 });
     recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
     const stopped = new Promise(resolve => { recorder.onstop = resolve; });
     const startedAt = performance.now();
@@ -163,6 +163,8 @@ async function render() {
   } finally {
     cancelAnimationFrame(raf);
     if (audioElement) { try { audioElement.pause(); } catch {} }
+    if (recorder && recorder.state === "recording") { try { recorder.stop(); } catch {} }
+    if (mediaStream) mediaStream.getTracks().forEach(track => { try { track.stop(); } catch {} });
     if (audioContext) { try { await audioContext.close(); } catch {} }
     state.busy = false; button.disabled = false;
   }
